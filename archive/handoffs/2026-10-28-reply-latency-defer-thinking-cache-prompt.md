@@ -1,4 +1,13 @@
-Model: Opus 5.5 to plan and build; Fable 5.1 to review the plan and the diff. The work touches the reply path every user message takes and `config/agents/synthesizer.md` (Red tier), so the judgement is the work: not delegated.
+Model: Opus 5.5 to plan and build; Fable 5.2 to review the plan and the diff. The work touches the reply path every user message takes and `config/agents/synthesizer.md` (Amber since 11-24, still never delegated), so the judgement is the work: not delegated.
+
+> **Updated 2026-12-01 (backlog sweep), read before planning.**
+> - Since this was written, Stage 4 (11-24) gave each specialist its fixed reads in code before
+>   it starts (`core/prefetch.py`, `360eb23`), removing a model round-trip per tool call. **Re-measure
+>   reply latency first**; the 10-28 figures below predate it and may already have moved.
+> - Agent files left Red tier on 11-24.
+> - The 12-01 sweep added two reply-side code passes after the Synthesizer
+>   (`_amend_action_receipts`, the schedule-change dispatch note); both are regex-only and cost
+>   no model time.
 
 # Reply latency: do after the reply what the reply doesn't need, then thinking and cache (paste into a fresh chat)
 
