@@ -173,5 +173,16 @@ for shape in ("USER_CORRECTION: None", "- USER_CORRECTION: N/A", "**USER_CORRECT
               "The note says no USER_CORRECTION: applies here"):
     check(f"not logged: {shape[:36]!r}", _logged(shape), [])
 
+print("\nUSER_CORRECTION: quoted/backticked non-answers and heading labels (12-01 verification N7)")
+for shape in ("USER_CORRECTION: `none`", "USER_CORRECTION: `N/A`", 'USER_CORRECTION: "none"',
+              "USER_CORRECTION: \u201cNone\u201d", "**USER_CORRECTION:** `None.`",
+              "## USER_CORRECTION: `none`", "### USER_CORRECTION: None"):
+    check(f"not logged: {shape[:36]!r}", _logged(shape), [])
+for shape in (f"## USER_CORRECTION: {_FIX}", f"### **USER_CORRECTION:** {_FIX}",
+              f"#USER_CORRECTION: {_FIX}"):
+    check(f"logged: {shape[:30]!r}", _logged(f"Routing done.\n{shape}\n"), [_FIX])
+check("logged, backticks dropped: `the user said 40`",
+      _logged(f"USER_CORRECTION: `{_FIX}`"), [_FIX])
+
 print(f"\n{passed} passed, {failed} failed, {passed + failed} total")
 sys.exit(1 if failed else 0)

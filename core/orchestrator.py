@@ -837,10 +837,11 @@ def _corrected_agents(persona: str | None = None) -> list[str]:
 
 
 # The Coordinator's USER_CORRECTION line, tolerating the markup a model puts on a label —
-# leading whitespace, a bullet (`-`, `*`, `•`, `>`, `1.`) and `**` around the label or its
-# colon — modelled on tools/specialist_requests._POS_LINE. A mention mid-sentence is not one.
+# leading whitespace, a bullet (`-`, `*`, `•`, `>`, `1.`) or a heading (`##`, 12-01
+# verification N7) and `**` around the label or its colon — modelled on
+# tools/specialist_requests._POS_LINE. A mention mid-sentence is not one.
 _USER_CORRECTION_LINE = re.compile(
-    r"^[ \t]*(?:(?:[-*•>]|\d+[.)])[ \t]*)?(?:\*\*)?[ \t]*USER_CORRECTION(?:\*\*)?[ \t]*:"
+    r"^[ \t]*(?:(?:[-*•>]|\d+[.)]|#+)[ \t]*)?(?:\*\*)?[ \t]*USER_CORRECTION(?:\*\*)?[ \t]*:"
     r"(?:\*\*)?[ \t]*(\S.*)$", re.MULTILINE)
 
 
@@ -873,8 +874,11 @@ def _handle_user_correction(coord_output: str, persona: str | None = None,
     if match:
         try:
             from tools.logger import write_quality_event, is_null_ish
-            detail = match.group(1).strip().strip("*_").strip()
-            if is_null_ish(detail):
+            detail = match.group(1).strip().strip("*_`").strip()
+            # Quotes and backticks around a non-answer (`` `none` ``, "“N/A”") are markup, not
+            # content (12-01 verification N7): the null-ish check reads the value inside them.
+            inner = detail.strip("`\"'\u201c\u201d\u2018\u2019 *_")
+            if is_null_ish(detail) or is_null_ish(inner):
                 return
             blamed = _corrected_agents(persona)
             write_quality_event("USER_CORRECTION",
@@ -7641,9 +7645,16 @@ _HORIZON_ITEMS_RE = _re.compile(
     # Same two forms as WISDOM_PROPOSAL: a fenced block, or a bare JSON array on the line.
     # The bare form is non-greedy to the first closing bracket — the schema is flat, so
     # there is nothing to nest, and an item's own `detail` cannot contain one unescaped.
-    r'HORIZON_ITEMS:\s*(?:```(?:json)?\s*(?P<fenced>.*?)```|(?P<bare>\[.*?\]))',
+    # The label may carry the markup `_HORIZON_LABEL_LINE_RE` accepts around it — bold or a
+    # backtick on either side, a space before the colon (12-01 verification N2) — so a form
+    # that line regex catches is parsed here rather than reported as a label with no array.
+    # A single backtick after the colon only, never a fence's first one.
+    r'HORIZON_ITEMS(?:\*\*|`)?[ \t]*:(?:\*\*|`(?!``))?\s*'
+    r'(?:```(?:json)?\s*(?P<fenced>.*?)```|(?P<bare>\[.*?\]))',
     _re.DOTALL,
 )
+# Any `HORIZON_ITEMS` label, in either markup — the cheap gate before the parse.
+_HORIZON_ANY_LABEL = _re.compile(r'HORIZON_ITEMS(?:\*\*|`)?[ \t]*:')
 # The key form inside a JSON object (Stage 5 #11): `"HORIZON_ITEMS": [ ... ]`. The array is read
 # with a real JSON decoder from its "[" (review item 13), never a regex to the first "]" — a
 # detail such as "tickets on the app [mobile]" holds one.
@@ -7689,7 +7700,7 @@ def _file_horizon_items(outputs: dict, persona: str | None = None) -> dict:
 
     cleaned: dict = {}
     for agent, text in outputs.items():
-        if not isinstance(text, str) or not ("HORIZON_ITEMS:" in text
+        if not isinstance(text, str) or not (_HORIZON_ANY_LABEL.search(text)
                                              or _HORIZON_KEY_HEAD.search(text)):
             cleaned[agent] = text
             continue
@@ -7712,6 +7723,11 @@ def _file_horizon_items(outputs: dict, persona: str | None = None) -> dict:
             try:
                 parsed = json.loads(raw)
             except json.JSONDecodeError as exc:
+                # `[none]` / `[n/a]` in the array's place says "nothing found", as it does as
+                # a bare value — not a decode failure (the label markup this regex now accepts,
+                # `**HORIZON_ITEMS:** [none]`, reached the placeholder rule before N2).
+                if _is_horizon_placeholder(raw):
+                    continue
                 # A specialist that wrote prose instead of JSON is a real regression in its
                 # agent file, not a user-visible fault — logged loudly, never raised, and
                 # recorded so a lost finding reaches the backlog with its raw text.
@@ -7775,17 +7791,45 @@ def _strip_horizon_key(text: str, spans: list) -> str:
     return text
 
 
-# A `HORIZON_ITEMS:` label as a field: at the start of its line, after optional whitespace, a
-# bullet (`-`/`*`) and bold (`**HORIZON_ITEMS:**`). A mention inside a sentence ("no
-# HORIZON_ITEMS: line needed") is not a label. `value` is the rest of the label's own line.
+# A `HORIZON_ITEMS:` label as a field: at the start of its line, after optional whitespace and
+# any of the markup a model puts in front of a field — a bullet (`-`/`*`/`+`/`•`), a numbered
+# item (`3.`/`3)`), a heading (`##`), a quote (`>`) — then bold or a backtick around the label,
+# and optional whitespace before the colon (12-01 verification N2: `## HORIZON_ITEMS:`,
+# `3. HORIZON_ITEMS:`, `> HORIZON_ITEMS:`, `` `HORIZON_ITEMS:` ``, `HORIZON_ITEMS :` returned
+# no record). A mention inside a sentence ("no HORIZON_ITEMS: line needed") is not a label.
+# `value` is the rest of the label's own line.
 _HORIZON_LABEL_LINE_RE = _re.compile(
-    r"^[ \t]*(?:[-*][ \t]*)?(?:\*\*)?HORIZON_ITEMS(?:\*\*)?:(?:\*\*)?[ \t]*(?P<value>[^\n]*)$",
+    r"^[ \t]*(?:(?:#+|>|[-*+\u2022]|\d+[.)])[ \t]*)*(?:\*\*|`)?HORIZON_ITEMS(?:\*\*|`)?"
+    r"[ \t]*:(?:\*\*|`)?[ \t]*(?P<value>[^\n]*)$",
     _re.M)
-# A value that only says "nothing found": empty or punctuation only, or a first word of
-# none / no / nothing / n/a / nil (also null / empty), any tail, optionally bracketed or bold —
-# "none found this week", "No new items.", "(none)", "N/A — nothing found", "**none**".
-_HORIZON_PLACEHOLDER_RE = _re.compile(
-    r"^[\s(\[{*_`\"'.\-—–]*(?:(?:none|no|nothing|n/a|nil|null|empty)\b.*)?$", _re.I | _re.S)
+# A value that only says "nothing found" (12-01 verification N1 — the earlier "first word, any
+# tail" rule silently dropped real findings: "No-claims bonus renewal due 2026-12-20", "No. 12
+# bus pass expires 2026-12-31", "nothing urgent, though the passport expires 2027-02-01",
+# "none, but see below"). A placeholder is: empty or wrapper punctuation only; or the word
+# none / no / nothing / n/a / nil / null / empty as a WHOLE word — not the `No-`/`No.`/`No/`
+# start of a noun — optionally followed by a short tail with no digit and no contrast word
+# (`_HORIZON_TAIL_CONTRAST`). Anything else is content, recorded as unmatched.
+_HORIZON_PLACEHOLDER_HEAD = _re.compile(
+    r"^[\s(\[{*_`\"'.\-\u2014\u2013]*"
+    r"(?:(?P<word>none|no|nothing|n/a|nil|null|empty)(?![-./]?\w)(?P<tail>.*))?$",
+    _re.I | _re.S)
+_HORIZON_TAIL_CONTRAST = _re.compile(
+    r"\b(?:but|though|although|except|however|apart\s+from|other\s+than)\b", _re.I)
+_HORIZON_TAIL_MAX = 60
+
+
+def _is_horizon_placeholder(value: str) -> bool:
+    """True when a `HORIZON_ITEMS:` value says only "nothing found" (see the regex above)."""
+    m = _HORIZON_PLACEHOLDER_HEAD.match(value or "")
+    if not m:
+        return False
+    if m.group("word") is None:
+        return True                                   # empty, or wrapper punctuation only
+    tail = m.group("tail") or ""
+    return (len(tail.strip()) <= _HORIZON_TAIL_MAX and not _re.search(r"\d", tail)
+            and not _HORIZON_TAIL_CONTRAST.search(tail))
+
+
 # The next labelled field (`WISDOM_PROPOSAL:`, `**NEXT:**`) — the label was left empty.
 _NEXT_FIELD_RE = _re.compile(r"^(?:[-*][ \t]*)?(?:\*\*)?[A-Z][A-Z_ ]+(?:\*\*)?:")
 _HORIZON_RAW_CAP = 300
@@ -7810,7 +7854,7 @@ def _unmatched_horizon_labels(rest: str) -> list[str]:
             value = next((ln.strip() for ln in after.splitlines() if ln.strip()), "")
             if _NEXT_FIELD_RE.match(value):
                 continue
-        if _HORIZON_PLACEHOLDER_RE.match(value):
+        if _is_horizon_placeholder(value):
             continue
         out.append(m.group(0).strip()[:_HORIZON_RAW_CAP])
     return out
