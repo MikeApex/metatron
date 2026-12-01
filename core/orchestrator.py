@@ -6170,13 +6170,16 @@ def _evidence_blocks(agent: str, *, flags: str, headline: str, user_turn: bool,
     run_subagent follow-up, so the two cannot drift. Blocking personal specialists only: never
     the Research Agent (review L2), the Diarist, a fire-and-forget run or a code-only agent, and
     never the fixed tone-only Mental Wellbeing directive of a scheduled brief or close (Stage 2
-    D4: it raises nothing). A quick-mode run skips the proactive scan these feed, so a directive
-    carrying the quick-mode line gets none (plan § #9; inert while _QUICK_MODE_LIVE is False)."""
-    if fire_and_forget or quick_prefixed or agent not in _EVIDENCE_AGENTS:
+    D4: it raises nothing). A directive carrying the quick-mode line (plan § #9; inert while
+    _QUICK_MODE_LIVE is False) skips the proactive scan the headline feeds, so it loses the
+    headline only: the Coordinator's PROACTIVE_FLAGS are short and can carry a clinical signal
+    it noticed, so Physical Health and Mental Wellbeing still get them on a quick run. A
+    run_subagent follow-up never carries the line (_specialist_directive is its only producer)."""
+    if fire_and_forget or agent not in _EVIDENCE_AGENTS:
         return ""
     if agent == "mental_wellbeing" and not user_turn and session in _FIXED_SESSION_KINDS:
         return ""
-    return "\n\n".join(x for x in (flags, headline) if x)
+    return "\n\n".join(x for x in (flags, "" if quick_prefixed else headline) if x)
 
 
 def subagent_evidence(agent_name: str) -> str:
