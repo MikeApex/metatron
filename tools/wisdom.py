@@ -524,6 +524,7 @@ def find_related_wisdom(value: str, domain: str) -> list[dict]:
 # The model is core/memory.py's process singleton — never a second SentenceTransformer
 # (~80 MB per construction; the mistake 13134bc removed from find_duplicate_wisdom).
 
+_KEEP_NEWEST = 5                  # of READ_CAP, always the newest — the rest by relevance
 _VECTOR_CACHE: dict = {}          # sha256(text) -> unit vector (float32, 384)
 _VECTOR_CACHE_MAX = 5000          # ~7.7 MB at 384 float32; cleared whole when crossed
 _vector_cache_lock = threading.Lock()
@@ -640,12 +641,17 @@ def read_wisdom(
         query = (query or "").strip() if isinstance(query, str) else ""
         if query:
             try:
-                head = _rank_by_relevance(matched, query)[:READ_CAP]
+                # The newest few always come too (2026-12-01 review): a vague turn must not
+                # cost a fact the user stated this week its place to an older, wordier one.
+                ranked = _rank_by_relevance(matched, query)
+                head = ranked[:READ_CAP - _KEEP_NEWEST]
+                head += [e for e in matched if e not in head][:READ_CAP - len(head)]
                 head.append({
                     "key": "_truncated",
                     "value": (
                         f"{len(matched) - READ_CAP} less relevant entries not shown "
-                        f"(showing the {READ_CAP} most relevant to this query). "
+                        f"(showing the {READ_CAP - _KEEP_NEWEST} most relevant to this query and the "
+                        f"{_KEEP_NEWEST} newest). "
                         f"Narrow by domain to see more."
                     ),
                 })

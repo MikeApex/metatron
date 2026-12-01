@@ -1297,7 +1297,17 @@ half (b) is now part of the Pro-routing decision. Evidence and trail:
   must route through `core/memory.py`'s cached `_get_model()` singleton, never instantiate
   `SentenceTransformer` inline (~80MB per call — the mistake `13134bc` just removed).
   @kind: feature
-  @waiting: a domain read hits the 15-entry cap in real use
+  **✅ Built 2026-12-01 (not deployed).** The waiting condition had arrived: on the VM
+  `relationships` held 23 entries and `work` 19, against the 15-entry cap.
+  - Past the cap, a read with a query returns the 10 entries most relevant to it plus the 5
+    newest, instead of the 15 newest. The Coordinator's pre-fetch passes the user's turn, so
+    the main path uses it.
+  - Below the cap, or with no query, nothing changes.
+  - Vectors are cached in process through `core/memory._get_model()`; nothing goes into the log
+    index. Any failure falls back to newest-first.
+  - `tests/test_wisdom_relevance.py` 7/7.
+  - **Closes on:** after deploy, a question about one of the oldest relationship facts brings it
+    back (`/monitor/tool` `read_wisdom` with `query`).
   *filed 2026-08-15 at Mike's explicit request, because it existed only in a plan narrative*
 
 - **[DB-1029-20] Anyone who got code running on the VM could control the whole Google Cloud

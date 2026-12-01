@@ -6843,7 +6843,8 @@ _actions_log = logging.getLogger("metatron.actions")
 _actions_log.setLevel(logging.INFO)
 
 
-def _resolve_knowledge(coord_output: str, persona: str | None = None) -> list[dict]:
+def _resolve_knowledge(coord_output: str, persona: str | None = None,
+                       query: str = "") -> list[dict]:
     """
     Parse KNOWLEDGE_TO_LOAD from Coordinator output and fetch those wisdom entries.
 
@@ -6908,7 +6909,8 @@ def _resolve_knowledge(coord_output: str, persona: str | None = None) -> list[di
             # crowded domain return 15 entries and starve the other two entirely.
             entries: list[dict] = []
             for domain in wanted:
-                for entry in read_wisdom(domains=[domain]):
+                # [DB-0815-13] past the read cap, the user's turn picks which entries come.
+                for entry in read_wisdom(domains=[domain], query=query):
                     if entry.get("key") == "_truncated":
                         continue
                     entries.append({**entry, "domain": entry.get("domain") or domain})
@@ -9495,7 +9497,8 @@ def run_pipeline_session(user_input: str,
 
         # Fetch the standing knowledge the Coordinator selected, before dispatch — the
         # specialists that read those subjects get them appended to their directives.
-        knowledge = {} if nudge else _resolve_knowledge(coord_output, persona=persona)
+        knowledge = {} if nudge else _resolve_knowledge(
+        coord_output, persona=persona, query="" if is_proactive else user_input)
         # The user's logs this turn — started, on their way, read. Mirrors the streaming twin.
         data_turn = None if nudge else _resolve_data_objects(
             coord_output, persona=persona,
@@ -9866,7 +9869,8 @@ def _run_pipeline_session_stream_inner(
     # Knowledge fetch mirrors run_pipeline_session() exactly. THIS IS THE PATH THAT MATTERS:
     # the server streams, so a feature wired only into the non-streaming function is live in
     # tests and dead in production. Any change to the knowledge wiring changes both.
-    knowledge = {} if nudge else _resolve_knowledge(coord_output, persona=persona)
+    knowledge = {} if nudge else _resolve_knowledge(
+        coord_output, persona=persona, query="" if is_proactive else user_input)
     # The user's logs this turn — mirrors the non-streaming twin exactly.
     data_turn = None if nudge else _resolve_data_objects(
         coord_output, persona=persona,

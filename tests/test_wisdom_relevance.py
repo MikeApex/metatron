@@ -154,6 +154,15 @@ def _relevant_old_entry():
         assert got[-1]["key"] == "_truncated" and "most relevant" in got[-1]["value"]
 
 
+@check("the newest entries always come too, so a vague turn cannot cost a recent fact")
+def _newest_kept():
+    with _temp_store(_domain(20)):
+        newest = _keys(WIS.read_wisdom(domains=["relationships"]))[:WIS._KEEP_NEWEST]
+        got = _keys(WIS.read_wisdom(domains=["relationships"], query=QUERY))
+        assert all(k in got for k in newest), (newest, got)
+        assert got[0] == OLD_KEY and len(got) == WIS.READ_CAP and len(set(got)) == len(got)
+
+
 @check("a revised fact never appears twice — one entry, new value only")
 def _revised_fact_once():
     with _temp_store(_domain(20)):
