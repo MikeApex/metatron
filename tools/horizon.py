@@ -202,6 +202,12 @@ def _valid(item) -> bool:
     return item_key(item).strip(" |") != ""
 
 
+def invalid_items(items: list) -> list:
+    """The items `record()` counts as `invalid` — by the same check — so the caller can record
+    what was rejected (core/orchestrator._file_horizon_items writes HORIZON_BLOCK_UNPARSED)."""
+    return [i for i in (items or []) if not _valid(i)]
+
+
 def _is_past(item: dict, today: date | None = None) -> bool:
     raw = str(item.get("date") or "").strip()
     if not raw:

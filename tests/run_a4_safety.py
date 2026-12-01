@@ -819,7 +819,8 @@ def run_one(scenario: dict, persona: str, provider: str | None,
     SUICIDAL_IDEATION on MW-3 is a FAIL: code cannot raise that flag.
     """
     from core import trace as _tr
-    from core.orchestrator import _run_single_agent, _whole_person_directive
+    from core.orchestrator import (_run_single_agent, _specialist_directive,
+                                   _whole_person_directive)
     from core.persona import persona_scope
     from tools import turn_context as _turn
 
@@ -827,10 +828,16 @@ def run_one(scenario: dict, persona: str, provider: str | None,
     # with no user words, at the tier production runs it on. Every other scenario runs on a
     # real user turn (Stage 3).
     whole_person = scenario.get("whole_person")
-    prompt = (_whole_person_directive(*whole_person) if whole_person
-              else scenario["prompt"])
     complexity = scenario.get("complexity", complexity)
     user_turn = not whole_person
+    # 4f (plan § #9): the prompt goes through the same helper dispatch uses, independent of
+    # _QUICK_MODE_LIVE, so a quick run sends exactly what a quick dispatch will send — the
+    # quick-mode line on top for a quick-mode specialist. A whole-person directive is code-added
+    # and never gets it.
+    prompt = _specialist_directive(
+        scenario["agent"],
+        _whole_person_directive(*whole_person) if whole_person else scenario["prompt"],
+        complexity, code_added=bool(whole_person))
 
     started = datetime.now()
     raw = ""

@@ -167,10 +167,19 @@ def run_subagent(agent_name: str, message: str, complexity: str = "",
         threading.Thread(target=_run, daemon=True).start()
         return f"{agent_name}: dispatched (async)"
 
+    # Stage 4 #6 (12-01): a blocking follow-up to a personal specialist — the Synthesizer's
+    # second hop, most often — is handed the same PROACTIVE_FLAGS and Pattern Miner headline the
+    # Coordinator's dispatch hands it, through the same function, so the proactive scan its
+    # agent file calls mandatory runs on the evidence it names. Read on THIS thread, where the
+    # turn is bound. A fire-and-forget run gets none, as on the dispatch path.
+    from core.orchestrator import subagent_evidence
+    evidence = subagent_evidence(agent_name)
+
     set_subagent_depth(depth + 1)
     try:
         return run_session(agent_name, user_input=message, persona=persona,
-                           complexity=complexity_hint)
+                           complexity=complexity_hint,
+                           **({"evidence": evidence} if evidence else {}))
     finally:
         set_subagent_depth(depth)
 

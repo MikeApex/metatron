@@ -758,12 +758,19 @@ def load_goals(persona: str | None = None) -> str:
 
 
 def _load_coordinator_context(persona: str | None = None) -> str:
-    """Pre-load Pattern Miner insights — the one context source not already in the system prompt."""
+    """Pre-load Pattern Miner insights — the one context source not already in the system prompt.
+
+    Under the same age rule as the Synthesizer's headline (core/prefetch.report_is_current:
+    dated, at most HEADLINE_MAX_AGE_DAYS old by the persona's local date). Until 2026-12-01 the
+    latest report was pasted however old it was, so a report from a stopped weekly job read to
+    the Coordinator as this week's patterns. A stale, undated or future-dated report is omitted,
+    as the headline omits it."""
     persona_str = resolve_persona(persona)
     try:
+        from core.prefetch import local_today, report_is_current
         from tools.pattern_miner import read_recent_insights
         insights = read_recent_insights(n=1, persona=persona_str)
-        if insights:
+        if insights and report_is_current(insights[0], local_today(persona_str)):
             return f"## Pattern Miner Report (most recent)\n{json.dumps(insights[0], indent=2, ensure_ascii=False)}"
     except PersonaError:
         raise
@@ -6112,6 +6119,81 @@ _CACHED_SPECIALISTS = {
 # construction. Exactly the eight personal specialists.
 _EVIDENCE_AGENTS = frozenset(_CACHED_SPECIALISTS)
 
+# --- 4f (#9): quick mode — BUILT, NOT SWITCHED ON -------------------------------------------
+# The specialists whose agent file has a `## Quick mode` section that a quick dispatch should
+# trigger. Logistics has one and is excluded (ruling 4-8; its section is deleted in C33).
+QUICK_MODE_AGENTS = frozenset({
+    "physical_health", "mental_wellbeing", "relationships", "work_vocation", "finance",
+    "recreation_hobbies", "learning_growth",
+})
+# Off until the gate in the Stage 4 plan § #9 has run (the clinical-quick A4 suite with the
+# prefix, then this flag, then the pipeline suite). While False, a Coordinator dispatch's
+# directive is byte-identical to before: `mode` picks the model tier only.
+_QUICK_MODE_LIVE = False
+_QUICK_MODE_LINE = "mode: quick"
+
+
+def _specialist_directive(agent: str, directive: str, complexity: str | None, *,
+                          code_added: bool = False) -> str:
+    """The ONLY producer of the quick-mode line (plan § #9, review S1): `directive` with the
+    quick-mode line on top for a quick dispatch to a QUICK_MODE_AGENTS specialist, else
+    unchanged. `code_added`: a spec code wrote, not the Coordinator — the scheduled brief/close
+    dispatches of Physical Health and Mental Wellbeing (Mental Wellbeing's is quick for the
+    model tier, and its fixed tone-only directive must not be reshaped) and the `delegated` log
+    reader, whose `quick` picks the tier only. Those never get the line. The A4 runner
+    (tests/run_a4_safety.py run_one) calls this too, so the gate sends what dispatch sends."""
+    if complexity == "quick" and agent in QUICK_MODE_AGENTS and not code_added:
+        return f"{_QUICK_MODE_LINE}\n\n{directive}"
+    return directive
+
+
+# A spec dict key marking a spec code added (never honoured from the Coordinator's JSON).
+_CODE_ADDED_KEY = "_code_added"
+
+# #6 (4e) evidence for this turn, on the bound turn: the Coordinator's parsed PROACTIVE_FLAGS,
+# the Pattern Miner headline (None until read), and what decides the exclusions. Written by
+# _dispatch_from_coordinator; read by a run_subagent follow-up (subagent_evidence).
+_EVIDENCE_SLOT = "evidence"
+
+
+def _evidence_blocks(agent: str, *, flags: str, headline: str, user_turn: bool,
+                     session: str | None, fire_and_forget: bool = False,
+                     quick_prefixed: bool = False) -> str:
+    """The evidence a specialist is handed — the PROACTIVE_FLAGS block, then the Pattern Miner
+    headline, "\\n\\n"-joined — or "". One function for the Coordinator's dispatch and a
+    run_subagent follow-up, so the two cannot drift. Blocking personal specialists only: never
+    the Research Agent (review L2), the Diarist, a fire-and-forget run or a code-only agent, and
+    never the fixed tone-only Mental Wellbeing directive of a scheduled brief or close (Stage 2
+    D4: it raises nothing). A quick-mode run skips the proactive scan these feed, so a directive
+    carrying the quick-mode line gets none (plan § #9; inert while _QUICK_MODE_LIVE is False)."""
+    if fire_and_forget or quick_prefixed or agent not in _EVIDENCE_AGENTS:
+        return ""
+    if agent == "mental_wellbeing" and not user_turn and session in _FIXED_SESSION_KINDS:
+        return ""
+    return "\n\n".join(x for x in (flags, headline) if x)
+
+
+def subagent_evidence(agent_name: str) -> str:
+    """The flags and headline for a blocking run_subagent call (tools/subagent.py) — the same
+    evidence, through the same function, that the Coordinator's dispatch hands the agent. Read
+    from this turn's evidence slot; "" when no Coordinator dispatch ran this turn (a nudge, a
+    single-agent job, no bound turn). Never raises."""
+    try:
+        turn = _turn.current()
+        ev = turn.get(_EVIDENCE_SLOT) if isinstance(turn, dict) else None
+        if not isinstance(ev, dict) or agent_name not in _EVIDENCE_AGENTS:
+            return ""
+        if ev.get("headline") is None:
+            ev["headline"] = _pattern_headline(ev.get("persona"))
+        return _evidence_blocks(agent_name, flags=ev.get("flags") or "",
+                                headline=ev.get("headline") or "",
+                                user_turn=bool(ev.get("user_turn")), session=ev.get("session"))
+    except PersonaError:
+        raise
+    except Exception as exc:  # noqa: BLE001 — evidence is a hint, never a cost
+        logger.warning(f"[PIPELINE] follow-up evidence for {agent_name}: {exc}")
+        return ""
+
 
 def _research_refusal(query: str, persona: str | None) -> str | None:
     """The refusal a Research query gets before it leaves (Stage 5 #17), or None. Any failure
@@ -6141,9 +6223,15 @@ def _run_single_agent(agent_name: str, user_input: str,
                       bare: bool = False,
                       attachments: list[dict] | None = None,
                       thinking_budget: int | None = None,
-                      prefetch: str | None = None) -> str:
+                      prefetch: str | None = None,
+                      evidence: str = "") -> str:
     """
     Run one agent pass and return its raw output (no filter applied).
+
+    evidence: the #6 flags/headline a run_subagent follow-up is handed (subagent_evidence),
+    appended after the directive — kept apart from `user_input` so the PREFETCHED block's
+    name resolution reads the directive alone (Stage 4 #12), as on the dispatch path.
+    Specialists only; "" adds nothing.
     Used internally by run_session and run_pipeline_session.
 
     bare=True: load only the agent instruction file — no constitution, no personal
@@ -6262,7 +6350,8 @@ def _run_single_agent(agent_name: str, user_input: str,
                 logger.warning(f"[prefetch] {agent_name}: {exc}")
                 prefetch = ""
         head = "\n\n---\n\n".join(x for x in (clock, prefetch) if x)
-        augmented_input = f"{head}\n\n---\n\n{user_input}" if head else user_input
+        body = f"{user_input}\n\n{evidence}" if evidence else user_input
+        augmented_input = f"{head}\n\n---\n\n{body}" if head else body
         context_sections = {"agent_file": agent, "goals": goals, "clock": clock}
         if prefetch:
             context_sections["prefetch"] = prefetch
@@ -7614,6 +7703,14 @@ def _file_horizon_items(outputs: dict, persona: str | None = None) -> dict:
                 continue
             items.extend(parsed if isinstance(parsed, list) else [parsed])
 
+        # A `HORIZON_ITEMS:` label that neither form matched — prose, a list, an unclosed fence —
+        # is a block nothing tried to decode, so the decode-failure event above never saw it.
+        # Its text stays where it is (the Synthesizer can still read it); the event records the
+        # loss. A placeholder ("none") is not a finding and records nothing.
+        for raw in _unmatched_horizon_labels(rest):
+            logger.warning(f"[horizon] {agent} HORIZON_ITEMS label with no JSON array")
+            _record_unparsed_horizon(agent, raw, why=_HORIZON_WHY_NO_ARRAY)
+
         if items:
             try:
                 with persona_scope(resolve_persona(persona)):
@@ -7622,6 +7719,21 @@ def _file_horizon_items(outputs: dict, persona: str | None = None) -> dict:
                        f"{tally['invalid']} invalid")
             except Exception as exc:  # noqa: BLE001
                 logger.warning(f"[horizon] {agent} filing failed: {exc}")
+                # No resolvable persona means no store for the event either: swallowed, as
+                # before this event existed.
+                if not isinstance(exc, PersonaError):
+                    _record_unparsed_horizon(
+                        agent, json.dumps(items, ensure_ascii=False, default=str),
+                        why=(f"could not be filed ({type(exc).__name__}); none of its "
+                             f"{len(items)} item(s) were filed"))
+            else:
+                if tally.get("invalid"):
+                    from tools.horizon import invalid_items
+                    _record_unparsed_horizon(
+                        agent, json.dumps(invalid_items(items), ensure_ascii=False, default=str),
+                        why=(f"had {tally['invalid']} of {len(items)} item(s) failing the "
+                             f"schema (a title is required; date and precursor_by are "
+                             f"YYYY-MM-DD or empty); those items were not filed"))
 
         cleaned[agent] = _strip_horizon_key(rest, spans).strip()
 
@@ -7646,16 +7758,42 @@ def _strip_horizon_key(text: str, spans: list) -> str:
     return text
 
 
-def _record_unparsed_horizon(agent: str, raw: str) -> None:
-    """HORIZON_BLOCK_UNPARSED — shaped like CONTEXT_BLOCK_UNPARSED: a finding block that was not
-    valid JSON, with its raw text, so it reaches DEV_BACKLOG.md through the sync. Never raises."""
+# A label whose value only says "nothing found" — never recorded as a lost block.
+_HORIZON_PLACEHOLDER_RE = _re.compile(
+    r"^(?:none|n/?a|nothing|no items?|no findings?|empty|null|-|—)?[.\s]*$", _re.I)
+_HORIZON_WHY_DECODE = "was not valid JSON; its findings were not filed"
+_HORIZON_WHY_NO_ARRAY = ("carried no JSON array (prose, a list or an unclosed fence); its "
+                         "findings were not filed")
+
+
+def _unmatched_horizon_labels(rest: str) -> list[str]:
+    """The text after each `HORIZON_ITEMS:` label left in `rest` (both decodable forms already
+    removed), up to 300 characters — skipping a label whose first non-empty line is a
+    placeholder or the next labelled field. A label left here matched neither form, so nothing
+    else records it."""
+    out: list[str] = []
+    for m in _re.finditer(r"HORIZON_ITEMS:", rest):
+        after = rest[m.end():m.end() + 300]
+        first = next((ln.strip() for ln in after.splitlines() if ln.strip()), "")
+        if _HORIZON_PLACEHOLDER_RE.match(first) or _re.match(r"^[A-Z][A-Z_ ]+:", first):
+            continue
+        out.append(after)
+    return out
+
+
+def _record_unparsed_horizon(agent: str, raw: str, why: str = _HORIZON_WHY_DECODE) -> None:
+    """HORIZON_BLOCK_UNPARSED — shaped like CONTEXT_BLOCK_UNPARSED: a finding block that could
+    not be filed, with its raw text (first 300 characters), so it reaches DEV_BACKLOG.md through
+    the sync. `why` names the failure: not valid JSON (the default), a label carrying no array,
+    schema-invalid items, or the ledger write raising. Each block is recorded by exactly one of
+    those paths. Never raises."""
     try:
         from tools.logger import write_quality_event as _wqe
         _wqe(
             event_type="HORIZON_BLOCK_UNPARSED",
             source_agent=agent,
-            detail=(f"HORIZON_ITEMS block from {agent} was not valid JSON; its findings were not "
-                    f"filed. Raw block (first 300 chars): {str(raw).strip()[:300]}"),
+            detail=(f"HORIZON_ITEMS block from {agent} {why}. "
+                    f"Raw block (first 300 chars): {str(raw).strip()[:300]}"),
             session_id=datetime.now().strftime("%Y-%m-%dT%H:%M:%S"),
         )
     except PersonaError:
@@ -8127,8 +8265,9 @@ def _whole_person_specialists(specialists: list, session: str | None,
             out.append(sp)
             continue
         present.add(agent)
+        # Code-shaped (4f): the mode picks the model tier only; no quick-mode line.
         sp = {**sp, "agent": agent, "mode": _WHOLE_PERSON_MODE[agent],
-              "fire_and_forget": False}
+              "fire_and_forget": False, _CODE_ADDED_KEY: True}
         if agent == "mental_wellbeing":
             _trace(f"[PIPELINE] whole-person: mental_wellbeing directive replaced "
                    f"(was: {str(sp.get('directive', ''))[:300]!r})")
@@ -8143,7 +8282,7 @@ def _whole_person_specialists(specialists: list, session: str | None,
     for agent in ("mental_wellbeing", "physical_health"):
         if agent not in present:
             out.append({"agent": agent, "mode": _WHOLE_PERSON_MODE[agent],
-                        "fire_and_forget": False,
+                        "fire_and_forget": False, _CODE_ADDED_KEY: True,
                         "directive": _whole_person_directive(agent, session)})
             _trace(f"[PIPELINE] whole-person: added {agent}")
     return out
@@ -8379,6 +8518,24 @@ def _dispatch_from_coordinator(
             specialists = []
     if not isinstance(specialists, list):
         specialists = []
+    # The code-added marker is code's to set, never the Coordinator's.
+    specialists = [{k: v for k, v in sp.items() if k != _CODE_ADDED_KEY}
+                   if isinstance(sp, dict) else sp for sp in specialists]
+
+    # #6: the Coordinator's PROACTIVE_FLAGS, parsed once — for the blocking personal specialists
+    # below, and stored on the turn for a run_subagent follow-up later in it (subagent_evidence),
+    # so it is stored even when nothing is dispatched here.
+    try:
+        from core.prefetch import flags_block as _flags_block
+        _flags = _flags_block(coord_output)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning(f"[PIPELINE] PROACTIVE_FLAGS not parsed: {exc}")
+        _flags = ""
+    _bound = _turn.current()
+    _evidence = {"flags": _flags, "headline": None, "user_turn": user_turn,
+                 "session": session, "persona": persona}
+    if isinstance(_bound, dict):
+        _bound[_EVIDENCE_SLOT] = _evidence
 
     # A log entry on its way needs a Diarist even when the Coordinator listed none.
     _adding = (data_turn or {}).get("adding") or []
@@ -8393,7 +8550,7 @@ def _dispatch_from_coordinator(
                 normalize_agent_name(str(sp.get("agent", "")), dict(_AGENT_NAME_MAP))
                 == _r["agent"] for sp in specialists if isinstance(sp, dict)):
             specialists.append({"agent": _r["agent"], "mode": "quick",
-                                "fire_and_forget": False,
+                                "fire_and_forget": False, _CODE_ADDED_KEY: True,
                                 "directive": f"The user said: {user_text}"})
     # [DB-1128-01] A user turn stating a change to a standing schedule ("the class is no longer on
     # Friday mornings", "it's moved to 4:45") reaches Logistics, by code — live 11-28 the
@@ -8458,16 +8615,10 @@ def _dispatch_from_coordinator(
     def _normalize_agent(name: str) -> str:
         return normalize_agent_name(name, name_map)
 
-    # #6: the Coordinator's PROACTIVE_FLAGS, parsed once, for the blocking personal specialists.
-    try:
-        from core.prefetch import flags_block as _flags_block
-        _flags = _flags_block(coord_output)
-    except Exception as exc:  # noqa: BLE001
-        logger.warning(f"[PIPELINE] PROACTIVE_FLAGS not parsed: {exc}")
-        _flags = ""
     # #6 (4e): the latest Pattern Miner report's headline, read once — "" when it is missing,
-    # shapeless or older than 14 days. Same recipients as the flags.
+    # shapeless or older than 14 days. Same recipients as the flags (_evidence_blocks).
     _headline = _pattern_headline(persona)
+    _evidence["headline"] = _headline
 
     for spec in specialists:
         if not isinstance(spec, dict):
@@ -8483,6 +8634,7 @@ def _dispatch_from_coordinator(
         mode = spec.get("mode", "")
         is_ff = spec.get("fire_and_forget", False) or agent == "diarist"
         complexity: str | None = mode if mode in ("quick", "deep") else None
+        code_added = bool(spec.get(_CODE_ADDED_KEY))
 
         if not agent or not directive:
             continue
@@ -8530,17 +8682,21 @@ def _dispatch_from_coordinator(
             directive = (f"{directive}\n\nTHE USER'S OWN WORDS THIS TURN (what any time or "
                          f"place in the directive points from): {user_text[:2000]}")
 
-        # #6: signals the specialist is told to weigh must be signals it was handed. Blocking
-        # personal specialists only — never the Research Agent (review L2), the Diarist, a
-        # fire-and-forget run or a code-only agent — and never the fixed tone-only Mental
-        # Wellbeing directive of a scheduled brief or close (Stage 2 D4: it raises nothing).
-        _evidence_ok = (not is_ff and agent in _EVIDENCE_AGENTS
-                        and not (agent == "mental_wellbeing" and not user_turn
-                                 and session in _FIXED_SESSION_KINDS))
-        if _flags and _evidence_ok:
-            directive = f"{directive}\n\n{_flags}"
-        if _headline and _evidence_ok:
-            directive = f"{directive}\n\n{_headline}"
+        # 4f: the quick-mode line, live only (inert while _QUICK_MODE_LIVE is False — the
+        # directive is then exactly what it was).
+        quick_prefixed = False
+        if _QUICK_MODE_LIVE:
+            _shaped = _specialist_directive(agent, directive, complexity, code_added=code_added)
+            quick_prefixed = _shaped != directive
+            directive = _shaped
+
+        # #6: signals the specialist is told to weigh must be signals it was handed — see
+        # _evidence_blocks for who gets them (the same function a run_subagent follow-up uses).
+        _ev = _evidence_blocks(agent, flags=_flags, headline=_headline, user_turn=user_turn,
+                               session=session, fire_and_forget=is_ff,
+                               quick_prefixed=quick_prefixed)
+        if _ev:
+            directive = f"{directive}\n\n{_ev}"
 
         if is_ff:
             # Collected, NOT started — see the deferral note below the blocking loop.
@@ -8583,7 +8739,8 @@ def _dispatch_from_coordinator(
                             pre = _prefetch.build(
                                 agent_name, own_directive, user_text, persona, user_turn,
                                 calendar_future=(calendar_future
-                                                 if agent_name == "logistics" else None))
+                                                 if agent_name == "logistics" else None),
+                                local=_prefetch.routes_local(agent_name))
                         except Exception as exc:  # noqa: BLE001
                             logger.warning(f"[prefetch] {agent_name}: {exc}")
                             pre = ""
@@ -8678,7 +8835,8 @@ def _dispatch_from_coordinator(
                 # Coordinator's own directive too — never from the code-appended blocks in `d`.
                 try:
                     from core import prefetch as _prefetch
-                    pre = _prefetch.build(a, o, user_text, persona, user_turn)
+                    pre = _prefetch.build(a, o, user_text, persona, user_turn,
+                                          local=_prefetch.routes_local(a))
                 except Exception as exc:  # noqa: BLE001 — a hint, never a cost
                     logger.warning(f"[prefetch] {a}: {exc}")
                     pre = ""
@@ -10312,12 +10470,16 @@ def run_session(agent_name: str, user_input: str,
                 history: list[dict] | None = None,
                 bare: bool = False, proactive: bool = False,
                 thinking_budget: int | None = None,
-                scheduled_job: bool = False, prefetch: str | None = None) -> str:
+                scheduled_job: bool = False, prefetch: str | None = None,
+                evidence: str = "") -> str:
     """
     Run a single conversation session.
 
     `prefetch`: a specialist's PREFETCHED block already built by the caller (the pipeline's
     fire-and-forget dispatch); None builds it in _run_single_agent, as before.
+
+    `evidence`: a run_subagent follow-up's #6 flags/headline (subagent_evidence) — passed
+    through to _run_single_agent, which puts it after the directive.
 
     When agent_name is "coordinator", runs the full Coordinator → Synthesizer
     pipeline automatically. For all other agents, runs a single agent pass.
@@ -10380,7 +10542,7 @@ def run_session(agent_name: str, user_input: str,
                 persona=bound, provider=provider,
                 model_override=model_override, complexity=complexity,
                 history=history, bare=bare, thinking_budget=thinking_budget,
-                prefetch=prefetch,
+                prefetch=prefetch, **({"evidence": evidence} if evidence else {}),
             )
             # `user_input` is this entry point's own argument — the message being
             # answered. The filter only acts on the Synthesizer at all, and the

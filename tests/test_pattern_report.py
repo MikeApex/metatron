@@ -599,9 +599,10 @@ def _():
     assert len(data["patterns"]) == len(seed["patterns"]) + 3
 
 
-@check("8b. no marker, no procedure: a user's-turn run, a proactive run without the scheduler's "
+@check("8b. no marker, no report: a user's-turn run, a proactive run without the scheduler's "
        "marker (a fire-and-forget hand-off), a marked run whose job is another agent's, and a "
-       "Coordinator dispatch on a proactive pipeline get no bulk reads and write nothing")
+       "Coordinator dispatch on a proactive pipeline write nothing — and, since 12-01, do get "
+       "the bulk reads their agent file says are in their input")
 def _():
     got: list[str] = []
 
@@ -642,7 +643,7 @@ def _():
             TR.set_trace(None)
             TR._set_current_agent(None)
         assert _insights(sb) == [] and _events(sb) == [], (_insights(sb), _events(sb))
-    assert len(got) == 4 and all("[PREFETCHED" not in u for u in got), [u[:200] for u in got]
+    assert len(got) == 4 and all("[PREFETCHED" in u for u in got), [u[:200] for u in got]
 
 
 if __name__ == "__main__":

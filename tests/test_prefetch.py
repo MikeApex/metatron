@@ -76,12 +76,13 @@ def _():
     allowed = ORC._EVIDENCE_AGENTS | PF._ANALYSIS_AGENTS
     assert set(cfg["agents"]) <= allowed, set(cfg["agents"]) - allowed
     for agent in cfg["agents"]:
-        # The Pattern Miner's reads are made on its own scheduled run only (4e).
+        # The Pattern Miner's reads are made on every run of it since 12-01 (4e made them on
+        # its scheduled run only, while its agent file promised the block on every run).
         analysis = agent in PF._ANALYSIS_AGENTS
         if analysis:
-            assert PF.plan_for(agent, cfg) == [], "pattern_miner prefetched outside its run"
+            assert [e["read"] for e in PF.plan_for(agent, cfg)] == _yaml_kinds(agent), \
+                "pattern_miner not prefetched outside its scheduled run"
             TR.start_request_trace("weekly", PERSONA, is_proactive=True)
-            assert PF.plan_for(agent, cfg) == [], "proactive alone is not the scheduler's job"
             TR.get_trace().scheduled_job = "weekly_pattern_miner"
         try:
             got = [e["read"] for e in PF.plan_for(agent, cfg)]
@@ -263,7 +264,8 @@ def _():
 def _():
     seen: list = []
     with sandbox(), _stub_readers(seen):
-        for agent in ("coordinator", "synthesizer", "diarist", "pattern_miner", "day_planner",
+        # The Pattern Miner left this list on 12-01: every run of it gets its reads (#20b).
+        for agent in ("coordinator", "synthesizer", "diarist", "day_planner",
                       "tone_profiler", "goals_interviewer"):
             assert PF.plan_for(agent) == [], agent
             assert PF.build(agent, "d", "", PERSONA, now=NOW) == "", agent
@@ -833,6 +835,168 @@ def _():
         assert synth.count(head) == 1, (stream, synth[-1500:])
         assert head in s.last("physical_health"), stream
         assert "PATTERN MINER HEADLINE" not in s.last("coordinator")
+
+
+@check("#6.4d (12-01) the Coordinator's Pattern Miner report is held to the headline's age rule: "
+       "omitted when older than 14 days, future-dated, undated or missing")
+def _():
+    now = datetime(2026, 11, 20, 10, 15)
+    with sandbox() as sb, patched([(PF, "_local_now", lambda: now)]):
+        assert ORC._load_coordinator_context(PERSONA) == ""                    # missing
+        _report(sb, "2026-11-06", _OBS)                                        # exactly 14
+        got = ORC._load_coordinator_context(PERSONA)
+        assert got.startswith("## Pattern Miner Report (most recent)") and "2026-11-06" in got
+        (sb["data"] / "insights" / "2026-11-06.json").unlink()
+        _report(sb, "2026-11-05", _OBS)                                        # 15 days old
+        assert ORC._load_coordinator_context(PERSONA) == "", "a stale report reached the Coordinator"
+        _report(sb, "2026-11-21", _OBS)                                        # future-dated
+        assert ORC._load_coordinator_context(PERSONA) == ""
+        for p in (sb["data"] / "insights").glob("*.json"):
+            p.unlink()
+        (sb["data"] / "insights" / "2026-11-19.json").write_text(json.dumps(
+            {"observations": _OBS}))                                           # undated
+        assert ORC._load_coordinator_context(PERSONA) == ""
+        # The same rule as the headline, by construction.
+        _report(sb, "2026-11-19", _OBS)
+        assert ORC._load_coordinator_context(PERSONA) != ""
+        assert PF.pattern_headline(PERSONA, today=now.date()) != ""
+
+
+_FOLLOW_COORD = ("PROACTIVE_FLAGS:\n- sleep log — three short nights this week\n\n"
+                 "SPECIALISTS_TO_CALL: []\n")
+_HEAD = "PATTERN MINER HEADLINE (weekly report of 2026-11-15 — x):\n- y (confidence: strong)"
+
+
+def _follow_up(coord: str, agents: tuple, *, user_turn: bool = True, session=None,
+               ff: bool = False) -> dict:
+    """Run the Coordinator's dispatch on a bound turn, then a run_subagent call per agent, the way
+    the Synthesizer's tool round makes it; returns what run_session was handed per agent."""
+    import tools.subagent as SA
+    seen: dict = {}
+
+    def fake_session(agent_name, user_input="", **k):
+        seen[agent_name] = {"message": user_input, **k}
+        return "ok"
+    with patched([(ORC, "run_session", fake_session),
+                  (ORC, "_run_single_agent", lambda *a, **k: "ok"),
+                  (ORC, "_pattern_headline", lambda p: _HEAD),
+                  (PF, "build", lambda *a, **k: "")]):
+        with T.turn_scope(user_turn=user_turn):
+            if coord is not None:
+                ORC._dispatch_from_coordinator(coord, persona=PERSONA, user_turn=user_turn,
+                                               user_text="x" if user_turn else "",
+                                               session=session)
+            for a in agents:
+                SA.run_subagent(a, f"follow up for {a}", fire_and_forget=ff)
+        if ff:
+            deadline = time.monotonic() + 5
+            while len(seen) < len(agents) and time.monotonic() < deadline:
+                time.sleep(0.02)
+    return seen
+
+
+@check("#6.5 (12-01) a run_subagent follow-up to a personal specialist gets the same flags and "
+       "headline as the Coordinator's dispatch — even when the Coordinator dispatched nobody")
+def _():
+    with sandbox():
+        seen = _follow_up(_FOLLOW_COORD, ("physical_health", "finance", "research_agent"))
+    ev = seen["physical_health"].get("evidence", "")
+    assert PF.PROACTIVE_FLAGS_HEADING in ev and "three short nights" in ev and _HEAD in ev, seen
+    assert ev.index(PF.PROACTIVE_FLAGS_HEADING) < ev.index(_HEAD)
+    assert seen["physical_health"]["message"] == "follow up for physical_health"
+    assert seen["finance"].get("evidence") == ev
+    assert "evidence" not in seen["research_agent"], seen["research_agent"]
+    # Byte-identical to what dispatch appends: the same function builds both.
+    assert ev == ORC._evidence_blocks("physical_health", flags=PF.flags_block(_FOLLOW_COORD),
+                                      headline=_HEAD, user_turn=True, session=None)
+
+
+@check("#6.5b no follow-up evidence: a fire-and-forget run, no Coordinator dispatch this turn, "
+       "no bound turn, and Mental Wellbeing on a scheduled brief")
+def _():
+    with sandbox():
+        ff = _follow_up(_FOLLOW_COORD, ("physical_health",), ff=True)
+        none_ran = _follow_up(None, ("physical_health",))
+        sched = _follow_up(_FOLLOW_COORD, ("mental_wellbeing", "physical_health"),
+                           user_turn=False, session="morning_brief")
+        user = _follow_up(_FOLLOW_COORD, ("mental_wellbeing",))
+    assert "evidence" not in ff["physical_health"], ff
+    assert "evidence" not in none_ran["physical_health"], none_ran
+    assert "evidence" not in sched["mental_wellbeing"], sched
+    assert _HEAD in sched["physical_health"].get("evidence", ""), sched
+    assert _HEAD in user["mental_wellbeing"].get("evidence", ""), user
+    assert ORC.subagent_evidence("physical_health") == ""                 # no turn bound
+
+
+@check("#6.5c both twins, through the real _run_single_agent: a Synthesizer follow-up's evidence "
+       "follows its directive in the specialist's input, and the PREFETCHED build resolves names "
+       "from the directive alone (#12)")
+def _():
+    from tests.support.stage3_fixtures import Script, collect_stream, coordinator_package, \
+        pipeline
+    import tools.subagent as SA
+    coord = ("PROACTIVE_FLAGS:\n- sleep log — three short nights this week\n\n"
+             + coordinator_package([]))
+    real_build = PF.build
+    for stream in (False, True):
+        built: list = []
+
+        def spy_build(agent, directive="", *a, **k):
+            built.append((agent, directive))
+            return real_build(agent, directive, *a, **k)
+
+        def consult():
+            return SA.run_subagent("physical_health", "Check the sleep pattern.")
+
+        def synth_stream(*a, **k):
+            consult()
+            yield "Noted."
+        s = Script({"coordinator": coord, "physical_health": "SLEEP: ok"},
+                   side_effects={"synthesizer": consult})
+        extra = [(ORC, "_pattern_headline", lambda p: _HEAD), (PF, "build", spy_build)]
+        if stream:
+            extra.append((ORC, "_openai_compat_stream", synth_stream))
+        with sandbox(), pipeline(s, extra=extra):
+            if stream:
+                collect_stream(ORC.run_pipeline_session_stream("hi", persona=PERSONA,
+                                                               provider="openai"))
+            else:
+                ORC.run_pipeline_session("hi", persona=PERSONA, provider="openai")
+        got = s.last("physical_health")
+        assert "Check the sleep pattern.\n\n" + PF.PROACTIVE_FLAGS_HEADING in got, \
+            (stream, got[-800:])
+        assert got.rstrip().endswith(_HEAD), (stream, got[-400:])
+        ph = [d for a, d in built if a == "physical_health"]
+        assert ph == ["Check the sleep pattern."], (stream, built)
+
+
+@check("#20b (12-01) a Pattern Miner run that is not the scheduled job gets its PREFETCHED block, "
+       "without the 60 s duplicate-scan budget; the scheduled job keeps it")
+def _():
+    calls: list = []
+
+    def slow(agent, e, ctx):
+        calls.append(e["read"])
+        time.sleep(0.6)
+        return ("wisdom_duplicates heading", "late", False)
+
+    def quick(kind):
+        return lambda agent, e, ctx: (f"{kind} heading", f"{kind} body", False)
+    readers = {k: quick(k) for k in PF._READERS}
+    readers["wisdom_duplicates"] = slow
+    cfg = PF.load_config()
+    cfg = {**cfg, "read_timeout_s": 0.2}
+    with sandbox(), patched([(PF, "_READERS", readers), (PF, "load_config", lambda: cfg)]):
+        off = PF.build("pattern_miner", "d", "", PERSONA, now=NOW, local=False)
+        TR.start_request_trace("weekly", PERSONA, is_proactive=True)
+        TR.get_trace().scheduled_job = "weekly_pattern_miner"
+        try:
+            on = PF.build("pattern_miner", "d", "", PERSONA, now=NOW, local=False)
+        finally:
+            TR.set_trace(None)
+    assert off.startswith("[PREFETCHED") and "wisdom heading" in off, off[:300]
+    assert "(not read in advance: call `find_duplicate_wisdom`)" in off, off
+    assert "### wisdom_duplicates heading\nlate" in on, on
 
 
 # --- #15: skill-practice habits --------------------------------------------------------------
