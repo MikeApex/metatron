@@ -276,6 +276,17 @@ cap, and the builds freed the room. Reasoning: `archive/log/` § 2026-11-26.*
   **Re-checked 2026-11-26:** still none — no route in `core/server.py` clears the cookie (no `delete_cookie`), no sign-out control in `static/index.html`. Prepared attack brief: `archive/handoffs/2026-10-30-backlog-attack-signout-calendar-text-forward-trail-prompt.md` § A.
   @kind: feature
   *raised by Mike 2026-10-28 · triaged to Now rank 10 by Mike 2026-10-29*
+  **✅ Built 2026-12-01 (`b533ea8` on the sweep branch, merged; not deployed).**
+  - Tapping the name, or Sign out in the ⚙ panel's new Account section, asks to confirm, then
+    clears the HttpOnly cookie through `POST /auth/logout`, forgets the stored token, drops this
+    browser's push subscription (owner-only) and reloads to an empty sign-in screen.
+  - A failed sign-in as someone else no longer brings the first person back.
+  - `tests/test_sign_out.py` 8/8 (6 failed on old code); headless-Chrome run 18/18 on the Mac.
+  - Known limits: tokens are signed, not stored, so a copied token stays valid until expiry
+    (a password reset revokes all). The open route lets another site sign a user out — a
+    nuisance, not a leak.
+  - **Mike:** `./deploy.sh` first, then rebuild and sideload the APK. On the phone, sign out,
+    sign in, and confirm notifications still arrive.
 
 ## Later
 
@@ -550,22 +561,6 @@ with a date.** Nothing new joins this group open-ended.*
   specialists", and "without a routing miss". The guard now refuses those phrasings, with 0 of 6
   real misses from the same window refused (`tests/test_routing_miss_success.py` 8/8; committed,
   not deployed). Close at the 12-10 read if nothing else describes success.
-
-- **[DB-1029-10] A calendar event Metatron writes puts the place in the title, not the
-  location, and calls Mike "user" on his real calendar.** Filed with Mike's agreement, 2026-10-27. Event "Benny and user at Canary Wharf" (11:30, Metatron calendar, written 09:58 from Mike's "Benny and I need to be at Canary Wharf by 11:30"): `location` empty, so the day planner planned no "leave for" row; and "user" — internal vocabulary — is now on Mike's real calendar. Also seen the same day: Logistics called `update_calendar_event` with uid `"..."` (a placeholder, 11:49). Fix where events are written (the calendar tools / Logistics conduct): a place the user names goes in `location`; titles use the user's name or none; a check keeps internal words out of event titles. Evidence: `archive/PROJECT_LOG.md` § 2026-10-27.
-  **Re-checked 2026-10-29:** nothing in `tools/caldav.py` or `logistics.md` yet keeps a named place
-  out of the title or internal words out of event text.
-  @kind: bug
-  *filed 2026-10-27 with Mike's agreement · triaged to Now rank 9 by Mike 2026-10-29*
-  **✅ Built 2026-11-26 — the cause was a missing parameter.** `write_calendar_event` had no
-  `location` at all (signature and schema), so a named place could only go in the title. Now
-  (`c193243`): an optional `location`, written as `LOCATION:` and given to the conflict/travel
-  check; `902bf1b`: a title carrying the internal word "user" is refused, as is a placeholder uid
-  (`"..."`, `"<uid>"`…) on update/delete; `logistics.md` names the field and says a named place goes
-  there. `tests/test_caldav_event_titles.py` 7/7. Known trade-off: a genuine "User group meetup"
-  title is refused and must be reworded. Fable-reviewed 2026-11-26. **Closes on:** after deploy, the
-  next event Metatron creates from a named place has it in `location` and the day plan gives it a
-  leave-for row. `due: 2026-12-10`
 
 - **[DB-1126-05] First interviews were meant to show the interviewer what was said and not kept —
   it never ran, for anyone.** Capture fidelity went on 11-21 (`f878ead`); its live check 1 passed
@@ -1026,6 +1021,14 @@ with a date.** Nothing new joins this group open-ended.*
   break a large goal into dated steps. **Open:** a one-off complex obligation that is not a goal
   ("the mover's claim") — whether it gets the same breakdown is unobserved.
 
+  **QA 2026-12-01 (`danny_park`, one turn, ~$0.05): not met.**
+  - "I need to deal with the movers' damage claim…" got two good detail questions and one
+    task (Finance: "Track reimbursement…", due 12-15), but no step breakdown (`plan_project`
+    not called).
+  - The reply also claimed "I set a target… submitted by December 8", which matches nothing
+    written: a wrong-detail false receipt (`[DB-1128-02]` class; its new check covers missing
+    writes, not wrong dates).
+  - Next: route a one-off multi-step obligation to `plan_project` the way a large goal is.
 - **[DB-0827-09] Accountability Index — measure which stated intentions, goals and planned
   events actually happened in a period**, reading both the user's follow-through and Metatron's
   intended effect. Raised by Mike 2026-08-26 while fixing the Diarist's plan-vs-event confusion.

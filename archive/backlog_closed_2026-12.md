@@ -98,3 +98,12 @@ The two birthday-greeting entries stay in the Inbox pending Mike's decision 6.
 
 Grouped in the sweep note at the head of `## Machine log` and in the plan § A-1.6.
 `.dev_backlog_seen` keeps them from being re-added.
+
+### ✅ `[DB-1029-10]` A calendar event put the place in the title and called the user "user"
+
+Closed on a live pass, 2026-12-01. QA sent as `mike` (authorised): "put lunch with Alex Tester at
+Dishoom King's Cross on Thursday 10 December at 1pm". The trace shows `write_calendar_event` with
+`location: "Dishoom King's Cross"`, the title "Lunch with Alex Tester", and success. The event was
+deleted in the next turn (trace: `delete_calendar_event` uid `85bec372…`, success). The 11-26 fix
+was a missing `location` parameter (`c193243`). The leave-for row was not observed, because the
+test event was removed before its day.
