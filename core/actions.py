@@ -125,6 +125,9 @@ ACTION_TOOLS: frozenset[str] = frozenset({
     # the store says about them, so it is an action on the same reading as write_wisdom —
     # not a read that happens to leave a trace. Unclassified since 2026-09-05.
     "record_wisdom_response",
+    # retire_wisdom_entries removes a remembered fact from the store (archived, not destroyed)
+    # when the user asks Metatron to forget it — granted to the Synthesizer 2026-12-01.
+    "retire_wisdom_entries",
     "write_insight_report",
     # Goals, config, identity
     "write_goals", "update_goal",

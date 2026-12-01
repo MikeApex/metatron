@@ -1490,8 +1490,9 @@ def register_tools() -> tuple[list[dict], dict]:
     from tools.wisdom import (
         write_wisdom, read_wisdom, WRITE_WISDOM_SCHEMA, READ_WISDOM_SCHEMA,
         find_duplicate_wisdom, merge_wisdom_entries, record_wisdom_response,
+        retire_wisdom_entries,
         FIND_DUPLICATE_WISDOM_SCHEMA, MERGE_WISDOM_ENTRIES_SCHEMA,
-        RECORD_WISDOM_RESPONSE_SCHEMA,
+        RECORD_WISDOM_RESPONSE_SCHEMA, RETIRE_WISDOM_ENTRIES_SCHEMA,
     )
     from tools.pattern_miner import (
         get_log_window, write_insight_report, read_recent_insights,
@@ -1644,7 +1645,7 @@ def register_tools() -> tuple[list[dict], dict]:
         SEARCH_CONVERSATIONS_SCHEMA,
         WRITE_WISDOM_SCHEMA, READ_WISDOM_SCHEMA,
         FIND_DUPLICATE_WISDOM_SCHEMA, MERGE_WISDOM_ENTRIES_SCHEMA,
-        RECORD_WISDOM_RESPONSE_SCHEMA,
+        RECORD_WISDOM_RESPONSE_SCHEMA, RETIRE_WISDOM_ENTRIES_SCHEMA,
         SEARCH_MEMORY_SCHEMA,
         READ_CONTEXT_TRACKER_SCHEMA, WRITE_CONTEXT_TRACKER_SCHEMA,
         WRITE_PERSONA_SCHEMA,
@@ -1714,6 +1715,7 @@ def register_tools() -> tuple[list[dict], dict]:
         "find_duplicate_wisdom": find_duplicate_wisdom,
         "merge_wisdom_entries": merge_wisdom_entries,
         "record_wisdom_response": record_wisdom_response,
+        "retire_wisdom_entries": retire_wisdom_entries,
         "search_memory": search_memory,
         "read_context_tracker": read_context_tracker,
         # Stage 2 M6: the TOOL merges into `patterns` (and clinical threads, add-only) only;

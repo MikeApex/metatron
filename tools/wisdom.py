@@ -1211,6 +1211,31 @@ WRITE_WISDOM_SCHEMA = {
 # instructed to call this, and the handler was registered, but with no schema it was never
 # advertised — so the model could not emit the call, and every answer to "I've noticed you
 # tend to X — is that right?" was lost.
+# Granted 2026-12-01 (sweep QA): asked to "remove anything you noted about X", the Synthesizer
+# delegated, the specialist said "cleared", and the fact stayed — no agent held a way to remove a
+# remembered fact, so every "forget that" was answered with a false receipt.
+RETIRE_WISDOM_ENTRIES_SCHEMA = {
+    "name": "retire_wisdom_entries",
+    "description": (
+        "Remove remembered facts from what you know, when the USER asks you to forget or remove "
+        "them, or says they were wrong or only a test. Nothing is destroyed: they move to the "
+        "archive with the reason. Read them first (read_wisdom) so you pass their exact keys. "
+        "Never retire a fact on your own judgement — correct a wrong one with write_wisdom "
+        "instead. Say it is removed only if the result says 'Retired'."
+    ),
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "keys": {"type": "array", "items": {"type": "string"},
+                     "description": "The exact keys of the entries to remove, as read."},
+            "reason": {"type": "string",
+                       "description": "The user's own words asking for it, verbatim."},
+        },
+        "required": ["keys", "reason"],
+    },
+}
+
+
 RECORD_WISDOM_RESPONSE_SCHEMA = {
     "name": "record_wisdom_response",
     "description": (

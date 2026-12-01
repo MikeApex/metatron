@@ -83,7 +83,7 @@ agents:
     # so it is the one writer (Mike: spending "sits first and foremost with Finance and Synth" —
     # Finance reads the result beside its figures, it does not write). Inert while
     # `satisfaction_gap` is off.
-    allowed_tools: [run_subagent, run_model_conference, write_persona, write_profile, read_profile, write_config, write_wishes, read_wishes, generate_emergency_card, write_quality_event, write_schedule, list_schedules, delete_schedule, update_goal, open_task, update_task, list_tasks, read_wisdom, write_wisdom, teach_intake, record_wisdom_response, pause_routine, resume_routine, list_routines, set_day_shape, request_replan, answer_event, answer_ask, lookup_public_fact, record_signal, note_expectation, read_day_plan, plan_project, read_plan, list_data_objects, read_data_object, amend_data_object]
+    allowed_tools: [run_subagent, run_model_conference, write_persona, write_profile, read_profile, write_config, write_wishes, read_wishes, generate_emergency_card, write_quality_event, write_schedule, list_schedules, delete_schedule, update_goal, open_task, update_task, list_tasks, read_wisdom, write_wisdom, teach_intake, record_wisdom_response, retire_wisdom_entries, pause_routine, resume_routine, list_routines, set_day_shape, request_replan, answer_event, answer_ask, lookup_public_fact, record_signal, note_expectation, read_day_plan, plan_project, read_plan, list_data_objects, read_data_object, amend_data_object]
 
   # ── Data and analysis ────────────────────────────────────────────────────────
 
