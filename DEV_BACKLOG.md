@@ -222,8 +222,15 @@ cap, and the builds freed the room. Reasoning: `archive/log/` § 2026-11-26.*
   - Questions, offers and plans are never touched. Each replacement is logged as
     `FALSE_ACTION_CLAIM` with its sentence.
   - `tests/test_action_receipts.py` 12/12.
-  - The write half (a clearable field, a defer refused when the user's words name a different
-    task, the "which Marcus" memory) is being built in the same sweep.
+  **✅ Write half built 2026-12-01 (`c029453`, `e8d1cda`; not deployed).**
+  - `write_contact` takes `clear_fields` (a field, a `contact_info` key, a social handle), asks
+    first for identity or checked details, and returns exactly what was cleared. Iva's stray
+    `social.work_email` can now be removed.
+  - A defer whose words name a different task is refused, with "ask which task"; words that
+    name nothing still defer.
+  - Tests: `test_crm_contact_info_merge` 16/16, `test_task_defer` 12/12.
+  - **Closes on:** after deploy, "clear the note on <contact>" clears it, and a defer naming no
+    open task gets a question, not a write.
   The approval-card half of the same Inbox entries is a decision, not a bug. A card appears only
   on a near-match (`_dedup_candidates`, `tools/crm.py`), which is why Aaron and Jess got one and
   Errol didn't. It is Mike's decision 2 in the 12-01 sweep.
@@ -1275,6 +1282,14 @@ half (b) is now part of the Pro-routing decision. Evidence and trail:
   again later; pass is no second question (diagnosable on fail: empty
   `data/personas/mike/crm/name_resolutions.json`)
   *raised by Mike 2026-08-18 · built 2026-08-27 by the CRM attack worker*
+  **✅ Rebuilt 2026-12-01 (`e8d1cda`; not deployed): why it never fired, and the fix.**
+  - The store recorded only when one tool call carried both the ambiguous name and the chosen
+    id, and no live path does that: since 11-23 the people prefetch asks and resolves.
+  - Now code notes each question it asks, and the next prefetch, name lookup or write that
+    lands on exactly one of those people within 15 minutes stores the answer, under the 08-27
+    rules (`test_contact_resolution_memory` 24/24).
+  - Not built: "remind me to call Marcus" asking first. Creating a task never resolves a
+    person, and refusing to create it is a product call (Mike's decision 8 in the 12-01 sweep).
   **Live 2026-11-28: FAIL, both halves.** "remind me to call Marcus this weekend" (two Marcuses on file)
   created "Call Marcus" without asking which one. A later "what do I know about Marcus?" did ask;
   Mike's answer (Delgado) was used two turns on, but `crm/name_resolutions.json` was still not
