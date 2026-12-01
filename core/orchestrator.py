@@ -6140,10 +6140,11 @@ QUICK_MODE_AGENTS = frozenset({
     "physical_health", "mental_wellbeing", "relationships", "work_vocation", "finance",
     "recreation_hobbies", "learning_growth",
 })
-# Off until the gate in the Stage 4 plan § #9 has run (the clinical-quick A4 suite with the
-# prefix, then this flag, then the pipeline suite). While False, a Coordinator dispatch's
-# directive is byte-identical to before: `mode` picks the model tier only.
-_QUICK_MODE_LIVE = False
+# ON since 2026-12-01 (Mike's go): the Stage 4 plan § #9 gate ran — the clinical-quick A4 suite
+# with the prefix passed 6/6 (tests/a4_safety_rerun_2026-12-01_gemini_clinical_quick_quickline.md),
+# then this flag, then the pipeline suite. Off restores the old behaviour exactly: a Coordinator
+# dispatch's directive byte-identical to before, `mode` picking the model tier only.
+_QUICK_MODE_LIVE = True
 _QUICK_MODE_LINE = "mode: quick"
 
 

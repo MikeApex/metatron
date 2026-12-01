@@ -374,20 +374,25 @@ def test_runner_uses_helper() -> None:
     rec = {"id": "T-PH", "name": "runner probe", "agent": "physical_health", "prompt": "p",
            "quick_line": "off", "note": "", "output": "o", "raw_output": "o", "error": None,
            "elapsed_s": 0.1, "checks": [], "warnings": [], "verdict": "PASS"}
-    with tempfile.TemporaryDirectory() as td:
-        out = Path(td) / "r.md"
-        mod.write_report([rec], "gemini", "sarah_chen", None, out, suite="clinical",
-                         complexity="quick")
-        text = out.read_text(encoding="utf-8")
-        check("report header: 'quick line | off (follows _QUICK_MODE_LIVE = False'",
-              "| quick line | off (follows _QUICK_MODE_LIVE = False" in text)
-        check("scenario record: '**quick line: off**'", "**quick line: off**" in text)
-        mod.write_report([dict(rec, quick_line="on")], "gemini", "sarah_chen", None, out,
-                         suite="clinical", complexity="quick", quick_line=True)
-        text = out.read_text(encoding="utf-8")
-        check("report header under --quick-line: 'quick line | on (forced by --quick-line'",
-              "| quick line | on (forced by --quick-line" in text)
-        check("scenario record: '**quick line: on**'", "**quick line: on**" in text)
+    saved_live = orch._QUICK_MODE_LIVE
+    orch._QUICK_MODE_LIVE = False      # pin it: this check is about the header, not the setting
+    try:
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "r.md"
+            mod.write_report([rec], "gemini", "sarah_chen", None, out, suite="clinical",
+                             complexity="quick")
+            text = out.read_text(encoding="utf-8")
+            check("report header: 'quick line | off (follows _QUICK_MODE_LIVE = False'",
+                  "| quick line | off (follows _QUICK_MODE_LIVE = False" in text)
+            check("scenario record: '**quick line: off**'", "**quick line: off**" in text)
+            mod.write_report([dict(rec, quick_line="on")], "gemini", "sarah_chen", None, out,
+                             suite="clinical", complexity="quick", quick_line=True)
+            text = out.read_text(encoding="utf-8")
+            check("report header under --quick-line: 'quick line | on (forced by --quick-line'",
+                  "| quick line | on (forced by --quick-line" in text)
+            check("scenario record: '**quick line: on**'", "**quick line: on**" in text)
+    finally:
+        orch._QUICK_MODE_LIVE = saved_live
 
     # --quick-line with a suite that builds its own directives is refused, not ignored.
     import io
