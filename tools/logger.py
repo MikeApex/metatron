@@ -792,8 +792,9 @@ def write_log(content: dict | None = None, log_date: str = "") -> str:
         if drift_days > 7:
             return (f"Error: log_date {log_date!r} is {drift_days} days from today "
                     f"({today}) — refused as a likely hallucinated "
-                    f"date rather than a real backdate. Use the date from your clock "
-                    f"line, or omit log_date to default to today.")
+                    f"date rather than a real backdate. Omit log_date to default to the "
+                    f"user's day ({today}), or use the date your clock line says you are "
+                    f"logging under.")
 
     logs_dir = _logs_dir()
     logs_dir.mkdir(parents=True, exist_ok=True)

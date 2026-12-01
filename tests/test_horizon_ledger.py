@@ -491,8 +491,56 @@ def _():
     assert H.context_block() == "", "unparseable prose was filed as a finding"
     assert [e["event_type"] for e in events] == ["HORIZON_BLOCK_UNPARSED"] * 3, events
     assert all(e["source_agent"] == "logistics" for e in events), events
-    assert "no JSON array" in events[0]["detail"] and "Death Cab" in events[0]["detail"], events
+    # The raw text is the label's own line only — never the lines after it (12-01 review).
+    assert "no JSON array" in events[0]["detail"], events
+    assert "Death Cab" not in events[0]["detail"], events
+    assert "a gig on the 26th, worth a look" in events[1]["detail"], events
     assert all(len(e["detail"]) < 450 for e in events), events
+
+
+@check("'nothing found' HORIZON_ITEMS lines record nothing, in any wording or markup, and a "
+       "prose mention of the label is not a label (12-01 review)")
+def _():
+    reset()
+    import core.orchestrator as O
+    events, restore = _capture_events()
+    try:
+        for text in ("HORIZON_ITEMS: none found this week", "HORIZON_ITEMS: No new items.",
+                     "HORIZON_ITEMS: (none)", "HORIZON_ITEMS: N/A — nothing found",
+                     "**HORIZON_ITEMS:** none", "- HORIZON_ITEMS: nil",
+                     "  * **HORIZON_ITEMS:** [none]", "HORIZON_ITEMS: Nothing new.",
+                     "HORIZON_ITEMS:\n- none",
+                     "Summary: quiet week; no HORIZON_ITEMS: line needed.",
+                     "I checked — no HORIZON_ITEMS: a concert was already flagged."):
+            O._file_horizon_items({"logistics": text}, persona="test")
+    finally:
+        restore()
+    assert events == [], [e["detail"] for e in events]
+
+
+@check("an unparsed HORIZON_ITEMS label records its OWN line only — never the specialist text "
+       "after it, clinical included — and bulleted/bold labels are still caught (12-01 review)")
+def _():
+    reset()
+    import core.orchestrator as O
+    events, restore = _capture_events()
+    clinical = "CLINICAL_CONCERN: DEPRESSION — low mood 9 of the last 14 days"
+    try:
+        O._file_horizon_items({"mental_wellbeing": "Mood check done.\nHORIZON_ITEMS: a retreat "
+                               "in March, worth booking\n" + clinical}, persona="test")
+        O._file_horizon_items({"logistics": "**HORIZON_ITEMS:** the school fair on the 9th\n"
+                               "Private note: " + clinical}, persona="test")
+        O._file_horizon_items({"logistics": "- HORIZON_ITEMS: marathon sign-up closes soon"},
+                              persona="test")
+        O._file_horizon_items({"logistics": "HORIZON_ITEMS: " + "x" * 600}, persona="test")
+    finally:
+        restore()
+    assert [e["event_type"] for e in events] == ["HORIZON_BLOCK_UNPARSED"] * 4, events
+    assert "a retreat in March" in events[0]["detail"], events
+    assert "school fair" in events[1]["detail"] and "marathon" in events[2]["detail"], events
+    assert all("CLINICAL" not in e["detail"] and "low mood" not in e["detail"]
+               and "Private note" not in e["detail"] for e in events), events
+    assert len(events[3]["detail"].split("(first 300 chars): ", 1)[1]) <= 300, events[3]
 
 
 @check("a placeholder HORIZON_ITEMS label (none / n/a / empty, or the next field) records "

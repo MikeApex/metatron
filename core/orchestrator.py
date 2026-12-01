@@ -21,6 +21,7 @@ import inspect
 import json
 import logging
 import os
+import re
 import sys
 import threading
 import time
@@ -835,6 +836,14 @@ def _corrected_agents(persona: str | None = None) -> list[str]:
         return []
 
 
+# The Coordinator's USER_CORRECTION line, tolerating the markup a model puts on a label —
+# leading whitespace, a bullet (`-`, `*`, `•`, `>`, `1.`) and `**` around the label or its
+# colon — modelled on tools/specialist_requests._POS_LINE. A mention mid-sentence is not one.
+_USER_CORRECTION_LINE = re.compile(
+    r"^[ \t]*(?:(?:[-*•>]|\d+[.)])[ \t]*)?(?:\*\*)?[ \t]*USER_CORRECTION(?:\*\*)?[ \t]*:"
+    r"(?:\*\*)?[ \t]*(\S.*)$", re.MULTILINE)
+
+
 def _handle_user_correction(coord_output: str, persona: str | None = None,
                             user_turn: bool = True) -> None:
     """
@@ -860,12 +869,11 @@ def _handle_user_correction(coord_output: str, persona: str | None = None,
     """
     if not user_turn:
         return
-    import re as _re
-    match = _re.search(r'^USER_CORRECTION:\s*(.+)$', coord_output, _re.MULTILINE)
+    match = _USER_CORRECTION_LINE.search(coord_output or "")
     if match:
         try:
             from tools.logger import write_quality_event, is_null_ish
-            detail = match.group(1).strip()
+            detail = match.group(1).strip().strip("*_").strip()
             if is_null_ish(detail):
                 return
             blamed = _corrected_agents(persona)
@@ -6170,13 +6178,16 @@ def _evidence_blocks(agent: str, *, flags: str, headline: str, user_turn: bool,
     run_subagent follow-up, so the two cannot drift. Blocking personal specialists only: never
     the Research Agent (review L2), the Diarist, a fire-and-forget run or a code-only agent, and
     never the fixed tone-only Mental Wellbeing directive of a scheduled brief or close (Stage 2
-    D4: it raises nothing). A quick-mode run skips the proactive scan these feed, so a directive
-    carrying the quick-mode line gets none (plan § #9; inert while _QUICK_MODE_LIVE is False)."""
-    if fire_and_forget or quick_prefixed or agent not in _EVIDENCE_AGENTS:
+    D4: it raises nothing). A directive carrying the quick-mode line (plan § #9; inert while
+    _QUICK_MODE_LIVE is False) skips the proactive scan the headline feeds, so it loses the
+    headline only: the Coordinator's PROACTIVE_FLAGS are short and can carry a clinical signal
+    it noticed, so Physical Health and Mental Wellbeing still get them on a quick run. A
+    run_subagent follow-up never carries the line (_specialist_directive is its only producer)."""
+    if fire_and_forget or agent not in _EVIDENCE_AGENTS:
         return ""
     if agent == "mental_wellbeing" and not user_turn and session in _FIXED_SESSION_KINDS:
         return ""
-    return "\n\n".join(x for x in (flags, headline) if x)
+    return "\n\n".join(x for x in (flags, "" if quick_prefixed else headline) if x)
 
 
 def subagent_evidence(agent_name: str) -> str:
@@ -7764,26 +7775,44 @@ def _strip_horizon_key(text: str, spans: list) -> str:
     return text
 
 
-# A label whose value only says "nothing found" — never recorded as a lost block.
+# A `HORIZON_ITEMS:` label as a field: at the start of its line, after optional whitespace, a
+# bullet (`-`/`*`) and bold (`**HORIZON_ITEMS:**`). A mention inside a sentence ("no
+# HORIZON_ITEMS: line needed") is not a label. `value` is the rest of the label's own line.
+_HORIZON_LABEL_LINE_RE = _re.compile(
+    r"^[ \t]*(?:[-*][ \t]*)?(?:\*\*)?HORIZON_ITEMS(?:\*\*)?:(?:\*\*)?[ \t]*(?P<value>[^\n]*)$",
+    _re.M)
+# A value that only says "nothing found": empty or punctuation only, or a first word of
+# none / no / nothing / n/a / nil (also null / empty), any tail, optionally bracketed or bold —
+# "none found this week", "No new items.", "(none)", "N/A — nothing found", "**none**".
 _HORIZON_PLACEHOLDER_RE = _re.compile(
-    r"^(?:none|n/?a|nothing|no items?|no findings?|empty|null|-|—)?[.\s]*$", _re.I)
+    r"^[\s(\[{*_`\"'.\-—–]*(?:(?:none|no|nothing|n/a|nil|null|empty)\b.*)?$", _re.I | _re.S)
+# The next labelled field (`WISDOM_PROPOSAL:`, `**NEXT:**`) — the label was left empty.
+_NEXT_FIELD_RE = _re.compile(r"^(?:[-*][ \t]*)?(?:\*\*)?[A-Z][A-Z_ ]+(?:\*\*)?:")
+_HORIZON_RAW_CAP = 300
 _HORIZON_WHY_DECODE = "was not valid JSON; its findings were not filed"
 _HORIZON_WHY_NO_ARRAY = ("carried no JSON array (prose, a list or an unclosed fence); its "
                          "findings were not filed")
 
 
 def _unmatched_horizon_labels(rest: str) -> list[str]:
-    """The text after each `HORIZON_ITEMS:` label left in `rest` (both decodable forms already
-    removed), up to 300 characters — skipping a label whose first non-empty line is a
-    placeholder or the next labelled field. A label left here matched neither form, so nothing
-    else records it."""
+    """The label's OWN line, capped, for each `HORIZON_ITEMS:` label left in `rest` (both
+    decodable forms already removed) that is not a placeholder. Never the lines after it: they
+    are the specialist's other output and can be anything, clinical text included, and the
+    event leaves the persona's store for the backlog sync. A label with an empty line is judged
+    by its first non-empty following line — a placeholder or the next labelled field records
+    nothing; anything else records the bare label line. A label left here matched neither
+    decodable form, so nothing else records it."""
     out: list[str] = []
-    for m in _re.finditer(r"HORIZON_ITEMS:", rest):
-        after = rest[m.end():m.end() + 300]
-        first = next((ln.strip() for ln in after.splitlines() if ln.strip()), "")
-        if _HORIZON_PLACEHOLDER_RE.match(first) or _re.match(r"^[A-Z][A-Z_ ]+:", first):
+    for m in _HORIZON_LABEL_LINE_RE.finditer(rest):
+        value = m.group("value").strip()
+        if not value:
+            after = rest[m.end():]
+            value = next((ln.strip() for ln in after.splitlines() if ln.strip()), "")
+            if _NEXT_FIELD_RE.match(value):
+                continue
+        if _HORIZON_PLACEHOLDER_RE.match(value):
             continue
-        out.append(after)
+        out.append(m.group(0).strip()[:_HORIZON_RAW_CAP])
     return out
 
 
@@ -8657,6 +8686,13 @@ def _dispatch_from_coordinator(
             logger.warning(f"[PIPELINE] refused Coordinator dispatch to retired agent {agent}")
             _trace(f"[PIPELINE] {agent} refused (retired)")
             continue
+
+        # A goal specialist dispatched `NEW_GOAL:` by the Coordinator this turn — the only
+        # source a GOAL_QUESTION line may be lifted from (tools/goal_questions.may_ask). Read
+        # from the Coordinator's own directive, never a code-added spec's.
+        if not code_added:
+            from tools.goal_questions import note_dispatch
+            note_dispatch(agent, own)
 
         # [DB-0822-05] No user speech this session, no journal entry. See the `user_turn`
         # note in the docstring: the alternative is a diary of the assistant's own monologue.

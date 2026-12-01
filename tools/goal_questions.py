@@ -22,6 +22,12 @@ The carry, as code:
 3. `tools.project_plan` passes them to the Project Planner as evidence in `end_state`.
 
 Rules:
+- Only from the six goal specialists (`GOAL_DOMAINS`), and only from one whose Coordinator
+  directive THIS turn opened with `NEW_GOAL:` — recorded at dispatch by `note_dispatch()` on the
+  turn (12-01 review: a GOAL_QUESTION line from any specialist, Mental Wellbeing included, was
+  lifted and attached to whatever goal the request created). Any other agent's GOAL_QUESTION
+  line is left in its output untouched: not lifted, not stored. A question that trips
+  `tools.untrusted.contains_injection_markers` is dropped; every question is capped at 300.
 - Never on a turn with no user words, and never with no turn bound (fail closed, as
   turn_context): a scheduled session's specialists cannot put questions on a goal.
 - Never overwrites: existing entries are kept exactly as they are and in order; new ones are only
@@ -48,6 +54,12 @@ CAP = 6
 _TEXT_MAX = 300
 _TURN_KEY = "goal_questions"
 _SPENT_KEY = "goal_questions_spent_on"
+# The specialists asked for a new goal's questions (coordinator.md § a newly stated goal; each
+# of their agent files carries the GOAL_QUESTION instruction). No other agent's line is lifted.
+GOAL_DOMAINS = frozenset({"finance", "learning_growth", "physical_health", "relationships",
+                          "recreation_hobbies", "work_vocation"})
+NEW_GOAL_PREFIX = "NEW_GOAL:"
+_ASKED_KEY = "goal_question_agents"     # on the turn: the agents dispatched NEW_GOAL this turn
 
 
 def _turn() -> dict | None:
@@ -66,17 +78,73 @@ def _entry_text(e) -> str:
     return str(e.get("text") or "") if isinstance(e, dict) else str(e or "")
 
 
+def _opens_new_goal(directive) -> bool:
+    """The Coordinator's own directive opens with `NEW_GOAL:` (leading whitespace and bold
+    tolerated) — checked on the directive as the Coordinator wrote it, before code appends any
+    block or the quick-mode line."""
+    if not isinstance(directive, str):
+        return False
+    return directive.lstrip().lstrip("*").lstrip().startswith(NEW_GOAL_PREFIX)
+
+
+def note_dispatch(agent: str, directive) -> None:
+    """Record, on the bound turn, that `agent` was dispatched a `NEW_GOAL:` directive this turn
+    — the one thing that lets its GOAL_QUESTION lines be lifted (`may_ask`). Called by
+    core/orchestrator._dispatch_from_coordinator for each Coordinator spec. Nothing when no turn
+    is bound, the turn has no user words, or the agent is not a goal specialist. Never raises."""
+    try:
+        turn = _turn()
+        if (not turn or not turn.get("user_turn") or agent not in GOAL_DOMAINS
+                or not _opens_new_goal(directive)):
+            return
+        asked = turn.get(_ASKED_KEY)
+        if not isinstance(asked, list):
+            asked = turn[_ASKED_KEY] = []
+        if agent not in asked:
+            asked.append(agent)
+    except Exception:  # noqa: BLE001 — a missed note only means its questions are not kept
+        return
+
+
+def may_ask(agent: str) -> bool:
+    """May `agent`'s GOAL_QUESTION lines be lifted this turn: a goal specialist, dispatched
+    `NEW_GOAL:` on this (user) turn. False with no turn bound — fail closed."""
+    turn = _turn()
+    if not turn or not turn.get("user_turn") or agent not in GOAL_DOMAINS:
+        return False
+    return agent in (turn.get(_ASKED_KEY) or [])
+
+
+def clean(text) -> str:
+    """A question as it may be shown and stored: whitespace collapsed, capped at 300; "" when
+    it is empty or trips contains_injection_markers (specialist output can carry text it read
+    from elsewhere — a calendar invite, a web page)."""
+    text = " ".join(str(text or "").split())[:_TEXT_MAX]
+    if not text:
+        return ""
+    try:
+        from tools.untrusted import contains_injection_markers
+        if contains_injection_markers(text):
+            return ""
+    except Exception:  # noqa: BLE001 — fail closed: an unchecked question is not kept
+        return ""
+    return text
+
+
 def bind(questions: list[tuple[str, str]]) -> int:
     """Hold this request's lifted (domain, question) pairs on the bound turn, deduplicated —
     a second lift in the same request adds to them. Nothing when no turn is bound or the turn
-    carries no user words. Returns how many are held."""
+    carries no user words; a pair whose domain may not ask this turn (`may_ask`), or whose
+    question `clean` empties, is skipped. Returns how many are held."""
     turn = _turn()
     if not turn or not turn.get("user_turn") or not questions:
         return 0
     held = turn.setdefault(_TURN_KEY, [])
     seen = {_key(q["text"]) for q in held}
     for domain, text in questions:
-        text = " ".join(str(text or "").split())[:_TEXT_MAX]
+        if not may_ask(str(domain)):
+            continue
+        text = clean(text)
         k = _key(text)
         if k and k not in seen:
             held.append({"domain": str(domain), "text": text})
@@ -113,6 +181,8 @@ def attach(goal: dict, today: date | None = None) -> int:
     for q in qs:
         if len(cur) + len(new) >= CAP:
             break
+        if q.get("domain") not in GOAL_DOMAINS or not clean(q.get("text")):
+            continue
         k = _key(q.get("text"))
         if not k or k in have:
             continue
@@ -126,13 +196,19 @@ def attach(goal: dict, today: date | None = None) -> int:
 
 
 def for_planner(goal: dict) -> list[str]:
-    """The goal's open questions as plain lines for the planner's input — `domain: text`."""
+    """The goal's open questions as plain lines for the planner's input — `domain: text`. An
+    entry is capped at 300 and dropped when it trips the injection markers; a code-written
+    entry (it has a domain) from outside `GOAL_DOMAINS` is dropped — only an unrelated
+    specialist's line lifted before the 12-01 gate can carry one. A hand-written entry (no
+    domain) is kept."""
     raw = goal.get("open_questions")
     out = []
     for e in raw if isinstance(raw, list) else []:
-        text = _entry_text(e).strip()
+        text = clean(_entry_text(e))
         if not text:
             continue
         dom = str(e.get("domain") or "").strip() if isinstance(e, dict) else ""
+        if dom and dom not in GOAL_DOMAINS:
+            continue
         out.append(f"{dom}: {text}" if dom else text)
     return out[:CAP * 2]

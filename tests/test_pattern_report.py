@@ -15,7 +15,7 @@ from __future__ import annotations
 import json
 import os
 import sys
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -644,6 +644,53 @@ def _():
             TR._set_current_agent(None)
         assert _insights(sb) == [] and _events(sb) == [], (_insights(sb), _events(sb))
     assert len(got) == 4 and all("[PREFETCHED" in u for u in got), [u[:200] for u in got]
+
+
+@check("D1. a report written while the server's date is a day ahead of the user's is dated with "
+       "the user's local date, so report_is_current keeps it (12-01 review: it read as future-"
+       "dated and was dropped for hours)")
+def _():
+    import tools.ambient as AMB
+    import tools.pattern_miner as PM
+    user_now = datetime.combine(TODAY - timedelta(days=1), datetime.min.time()).replace(hour=20)
+    with sandbox() as sb, patched([(AMB, "_now_local", lambda: user_now)]):
+        status = PR.write_from_reply(REPLY, _rec(), PERSONA)            # no `today` passed
+        files = _insights(sb)
+        want = (TODAY - timedelta(days=1)).isoformat()
+        assert [f.name for f in files] == [f"{want}.json"], (files, status)
+        report = json.loads(files[0].read_text())
+        assert report["date"] == want, report["date"]
+        assert PF.report_is_current(report, PF.local_today(PERSONA)), report["date"]
+        # The insight writer's own default is the same basis.
+        PM.write_insight_report("", {"observations": []}, persona=PERSONA)
+        assert [f.name for f in _insights(sb)] == [f"{want}.json"], _insights(sb)
+    # No persona bound and no zone: the server's date, never an exception.
+    assert PM.report_day(None) in (TODAY, date.today())
+
+
+@check("D2. accountability's as_of defaults to the user's day (the day files' basis), the "
+       "server's date with no persona")
+def _():
+    import tools.accountability as ACC
+    import tools.obligations as O
+    late = datetime.combine(TODAY, datetime.min.time()).replace(hour=1, minute=30)
+    with sandbox(clock=late) as sb:
+        (sb["data"] / "tasks.yaml").write_text(
+            "settings:\n  day_starts: \"04:00\"\ntasks: []\n")
+        O._DAY_STARTS_CACHE.update(key=None)
+        assert ACC._user_today(PERSONA) == TODAY - timedelta(days=1)
+        seen = {}
+        real = ACC.read_intentions
+        ACC.read_intentions = lambda persona, since_date=None, root=None: (
+            seen.update(since=since_date) or [])
+        try:
+            ACC.build_index(PERSONA, calendar_events=[], obligations=[], gate_verdicts=[],
+                            trailing_days=7)
+        finally:
+            ACC.read_intentions = real
+        assert seen["since"] == (TODAY - timedelta(days=8)).isoformat(), seen
+    O._DAY_STARTS_CACHE.update(key=None)
+    assert ACC._user_today("no-such-persona-xyz") == date.today()
 
 
 if __name__ == "__main__":

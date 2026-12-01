@@ -206,11 +206,31 @@ def config() -> dict:
         data = yaml.safe_load(_CONFIG.read_text()) or {}
     except Exception as exc:  # noqa: BLE001
         logger.warning(f"[capture] config unreadable, capture off: {exc}")
-        return dict(_DEFAULTS)
+        return {**_DEFAULTS, _FILE_MODES: {}}
     merged = {**_DEFAULTS, **{k: v for k, v in data.items() if v is not None}}
     merged["minimums"] = {**_DEFAULTS["minimums"], **(data.get("minimums") or {})}
     merged["modes"] = {**_DEFAULTS["modes"], **(data.get("modes") or {})}
+    merged[_FILE_MODES] = dict(data.get("modes") or {})
     return merged
+
+
+# The modes capture.yaml itself names — not the defaults merged under them. {} when the file
+# could not be read. Only a mode named here can close a measurement window (_closes_window).
+_FILE_MODES = "_file_modes"
+
+
+def _closes_window(agent: str, cfg: dict) -> bool:
+    """True only when the config was read AND names this agent's mode as `shadow` (with capture
+    enabled): the one signal that the note was judged not ready. An unreadable file, the master
+    `enabled: false`, mode `off`, or a mode the file never named leaves every window as it is —
+    one turn with capture unreadable or switched off must not wipe the open windows (12-01
+    review). A cfg built without the file key (a test stub) is read as naming its own modes."""
+    if not cfg.get("enabled"):
+        return False
+    named = cfg.get(_FILE_MODES, cfg.get("modes")) or {}
+    if agent not in named:
+        return False
+    return mode(agent, {**cfg, "modes": named}) == "shadow"
 
 
 def enabled() -> bool:
@@ -289,12 +309,15 @@ def window_day(persona: str, agent: str, today: date | None = None,
     The window opens on the first turn the agent is seen in mode `on` — not when capture first
     ran — so 14 days of shadow (where every turn is measured anyway) never use it up and a
     later flip to `on` still gets its holdouts. It is kept on disk, so a restart or redeploy
-    never reopens it. A turn seen in shadow or off CLOSES an open window (kept in
+    never reopens it. A turn seen in an explicit `shadow` CLOSES an open window (kept in
     `window_history`); the next `on` turn opens a fresh one. Deliberate: a flip back to shadow
     means the note was judged not ready, and the comparison is of the note as it stands after
     the flip, so the earlier days are not carried over. Cost: a fifth of that user's turns go
-    without prevention for another `window_days`."""
+    without prevention for another `window_days`. Anything else that is not `on` — the file
+    unreadable, capture switched off, mode `off` — leaves the window as it is
+    (_closes_window)."""
     today = today or _now().date()
+    cfg = cfg or config()
     on = mode(agent, cfg) == "on"
     path = _dir(persona) / "state.json"
     with _locked(persona):
@@ -304,7 +327,7 @@ def window_day(persona: str, agent: str, today: date | None = None,
         win = wins.get(agent)
         if on and not win:
             win = wins[agent] = {"opened": today.isoformat()}
-        elif not on and win:
+        elif not on and win and _closes_window(agent, cfg):
             state.setdefault("window_history", []).append(
                 {"agent": agent, **win, "closed": today.isoformat()})
             del wins[agent]
@@ -1620,7 +1643,8 @@ def window_lines(persona: str, cfg: dict | None = None, today: date | None = Non
                      if day < n_days else f"complete since {until.isoformat()}")
         src = " (migrated from first_day)" if win.get("from") == "first_day" else ""
         if m != "on":
-            prior += f"; mode now {m} — closes on its next turn"
+            prior += (f"; mode now {m} — closes on its next turn" if _closes_window(agent, cfg)
+                      else f"; mode now {m} — kept open (only a turn in shadow closes it)")
         out.append(f"  {agent} window: opened {win.get('opened')}{src}, {state_txt}{prior}")
         if agent == "synthesizer":
             rows = [r for r in read_outcomes(persona) if r.get("agent") == agent

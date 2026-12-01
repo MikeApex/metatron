@@ -88,6 +88,20 @@ def get_log_window(
 # Insight reports
 # ---------------------------------------------------------------------------
 
+def report_day(persona: str | None = None) -> date:
+    """The date a Pattern Miner report is filed under: the persona's LOCAL calendar date —
+    core.prefetch.local_today, the same basis report_is_current checks a report's age against
+    (12-01 review). The server's date put a report written after the server's midnight but
+    before the user's a day ahead of the user's date, so report_is_current read it as from the
+    future and the Coordinator and the headline dropped it for hours. The server's calendar
+    date when no persona is bound or the zone cannot be read. Never raises."""
+    try:
+        from core.prefetch import local_today
+        return local_today(persona)
+    except Exception:  # noqa: BLE001
+        return date.today()
+
+
 def write_insight_report(date_str: str, content: dict, persona: str = "") -> str:
     """
     Write a Pattern Miner analysis report.
@@ -102,7 +116,7 @@ def write_insight_report(date_str: str, content: dict, persona: str = "") -> str
         Confirmation string with file path.
     """
     if not date_str:
-        date_str = date.today().isoformat()
+        date_str = report_day(persona or None).isoformat()
 
     insights_dir = _persona_dir(persona or None) / "insights"
     insights_dir.mkdir(parents=True, exist_ok=True)

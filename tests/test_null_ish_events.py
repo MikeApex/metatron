@@ -145,5 +145,33 @@ PROSE = """
 """
 check("prose \"same session:\" does not count", sync.count_states(PROSE)["session"], 0)
 
+print("\nUSER_CORRECTION is logged through the markup a model puts on the label (12-01 review)")
+from unittest import mock                                  # noqa: E402
+import core.orchestrator as _orch                          # noqa: E402
+import tools.logger as _logger                             # noqa: E402
+
+
+def _logged(coord_output: str) -> list:
+    seen: list = []
+    with mock.patch.object(_logger, "write_quality_event",
+                           side_effect=lambda *a, **k: seen.append(a) or "ok"), \
+            mock.patch.object(_orch, "_corrected_agents", return_value=["finance"]):
+        _orch._handle_user_correction(coord_output, None, user_turn=True)
+    return [a[2] for a in seen]
+
+
+_FIX = "the user said the amount was 40, not 14"
+for shape in (f"USER_CORRECTION: {_FIX}", f"- USER_CORRECTION: {_FIX}",
+              f"* USER_CORRECTION: {_FIX}", f"**USER_CORRECTION:** {_FIX}",
+              f"**USER_CORRECTION**: {_FIX}", f"  - **USER_CORRECTION:** {_FIX}",
+              f"\tUSER_CORRECTION: {_FIX}"):
+    check(f"logged: {shape[:28]!r}", _logged(f"Routing done.\n{shape}\nPROACTIVE_FLAGS:\n"),
+          [_FIX])
+for shape in ("USER_CORRECTION: None", "- USER_CORRECTION: N/A", "**USER_CORRECTION:** none",
+              "**USER_CORRECTION:** *None*", "* USER_CORRECTION: [not applicable]",
+              "USER_CORRECTION:\nPROACTIVE_FLAGS: none",
+              "The note says no USER_CORRECTION: applies here"):
+    check(f"not logged: {shape[:36]!r}", _logged(shape), [])
+
 print(f"\n{passed} passed, {failed} failed, {passed + failed} total")
 sys.exit(1 if failed else 0)

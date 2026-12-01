@@ -1701,9 +1701,12 @@ _DELETED: dict[tuple[str, str], dict] = {}
 
 
 def _note_deleted(uid: str, event: dict) -> None:
+    """Noted already reduced (tools.logistics_log.calendar_title / iso_start): the title to a
+    conservative plain form or "", the start to an ISO date or date-time or ""."""
     from core.persona import current_persona
-    _DELETED[(current_persona() or "", uid)] = {"title": str(event.get("title") or ""),
-                                               "start": str(event.get("start") or "")}
+    from tools.logistics_log import calendar_title, iso_start
+    _DELETED[(current_persona() or "", uid)] = {"title": calendar_title(event.get("title")),
+                                               "start": iso_start(event.get("start"))}
     while len(_DELETED) > _DELETED_CAP:
         _DELETED.pop(next(iter(_DELETED)))
 
