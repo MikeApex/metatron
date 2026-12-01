@@ -449,8 +449,11 @@ the condition has not arrived, push the date rather than closing the item.
     candidates are carried to the next turn, not scored as missed).
   - On his yes:
     - flip `_CLARIFY_HOLD_LIVE` (`core/orchestrator.py`);
-    - apply the two drafted Coordinator lines (plan § 3, D1–D2);
-    - delete `scripts/session_shape_baseline.py`.
+    - apply the two drafted Coordinator lines (plan § 3, D1–D2).
+  - **Keep `scripts/session_shape_baseline.py` after the flip** (Mike, 12-01, reversing the
+    plan's "delete it"): it is the only meter of a `[CONTEXT]` block that is partly salvaged —
+    `CONTEXT_BLOCK_UNPARSED` counts only blocks nothing could recover. Same ruling: the block
+    stays prose, not a function call (sweep #4, second half) — 0 of 200 replies lossy, 11-24 → 12-01.
   - Undo is the one flag.
   @kind: feature
   **12-01, Mike asked to see them: none was a question.** The parser read the NEXT line when the

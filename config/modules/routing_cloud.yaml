@@ -83,7 +83,11 @@ agents:
     # so it is the one writer (Mike: spending "sits first and foremost with Finance and Synth" —
     # Finance reads the result beside its figures, it does not write). Inert while
     # `satisfaction_gap` is off.
-    allowed_tools: [run_subagent, run_model_conference, write_persona, write_profile, read_profile, write_config, write_wishes, read_wishes, generate_emergency_card, write_quality_event, write_schedule, list_schedules, delete_schedule, update_goal, open_task, update_task, list_tasks, read_wisdom, write_wisdom, teach_intake, record_wisdom_response, retire_wisdom_entries, pause_routine, resume_routine, list_routines, set_day_shape, request_replan, answer_event, answer_ask, lookup_public_fact, record_signal, note_expectation, read_day_plan, plan_project, read_plan, list_data_objects, read_data_object, amend_data_object]
+    # run_model_conference grant removed 2026-12-01: no routing file has the `providers:`
+    # block it reads, so every tier fell back to a provider the orchestrator refuses and
+    # every call returned an error. The tool stays registered; it is planned (ROADMAP A7
+    # check 9) and documented as such in synthesizer.md until it is rebuilt on routed models.
+    allowed_tools: [run_subagent, write_persona, write_profile, read_profile, write_config, write_wishes, read_wishes, generate_emergency_card, write_quality_event, write_schedule, list_schedules, delete_schedule, update_goal, open_task, update_task, list_tasks, read_wisdom, write_wisdom, teach_intake, record_wisdom_response, retire_wisdom_entries, pause_routine, resume_routine, list_routines, set_day_shape, request_replan, answer_event, answer_ask, lookup_public_fact, record_signal, note_expectation, read_day_plan, plan_project, read_plan, list_data_objects, read_data_object, amend_data_object]
 
   # ── Data and analysis ────────────────────────────────────────────────────────
 
@@ -363,7 +367,10 @@ agents:
     # every outbound message behind one owner and one gate; the tool resolves the event
     # itself in Python so this agent needs no calendar grant to use it.
     # request_build granted 2026-09-24 — reasoning on mental_wellbeing above.
-    allowed_tools: [read_log, write_log, write_journal, write_contact, read_contact, list_contacts, log_interaction, search_contacts, merge_contacts, unmerge_contacts, import_contacts_file, read_profile, write_profile, send_email, send_calendar_invite, search_memory, get_tone_shape, read_wisdom, read_intake_queue, read_agent_config, write_agent_config, apply_crm_proposals, request_build, read_data_object]
+    # import_contacts_file grant removed 2026-12-01: never named in relationships.md, and it
+    # opens any server path it is given with no containment, while nothing hands the model a
+    # real path for a file the user sent. It stays a code/CLI import (tools/contacts_import.py).
+    allowed_tools: [read_log, write_log, write_journal, write_contact, read_contact, list_contacts, log_interaction, search_contacts, merge_contacts, unmerge_contacts, read_profile, write_profile, send_email, send_calendar_invite, search_memory, get_tone_shape, read_wisdom, read_intake_queue, read_agent_config, write_agent_config, apply_crm_proposals, request_build, read_data_object]
 
   finance:
     provider: gemini

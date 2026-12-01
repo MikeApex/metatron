@@ -53,7 +53,8 @@ agents:
     local: true
     # read_wisdom + write_wisdom granted 2026-08-15 — see routing_cloud.yaml. Kept in parity.
     # note_expectation granted 2026-11-24 — see routing_cloud.yaml. Parity.
-    allowed_tools: [run_subagent, run_model_conference, write_persona, write_profile, read_profile, write_config, write_wishes, read_wishes, generate_emergency_card, write_quality_event, write_schedule, list_schedules, delete_schedule, update_goal, open_task, update_task, list_tasks, read_wisdom, write_wisdom, teach_intake, record_wisdom_response, retire_wisdom_entries, pause_routine, resume_routine, list_routines, set_day_shape, request_replan, answer_event, answer_ask, lookup_public_fact, record_signal, note_expectation, read_day_plan, plan_project, read_plan, list_data_objects, read_data_object, amend_data_object]
+    # run_model_conference grant removed 2026-12-01 — see routing_cloud.yaml. Parity.
+    allowed_tools: [run_subagent, write_persona, write_profile, read_profile, write_config, write_wishes, read_wishes, generate_emergency_card, write_quality_event, write_schedule, list_schedules, delete_schedule, update_goal, open_task, update_task, list_tasks, read_wisdom, write_wisdom, teach_intake, record_wisdom_response, retire_wisdom_entries, pause_routine, resume_routine, list_routines, set_day_shape, request_replan, answer_event, answer_ask, lookup_public_fact, record_signal, note_expectation, read_day_plan, plan_project, read_plan, list_data_objects, read_data_object, amend_data_object]
 
   # ── Data and analysis (local: reads/writes personal logs) ───────────────────
 
@@ -197,7 +198,8 @@ agents:
     # see routing_cloud.yaml. Kept in parity.
     # send_calendar_invite granted 2026-09-07 — see routing_cloud.yaml. Kept in parity.
     # request_build granted 2026-09-24 — reasoning on mental_wellbeing above.
-    allowed_tools: [read_log, write_log, write_journal, write_contact, read_contact, list_contacts, log_interaction, search_contacts, merge_contacts, unmerge_contacts, import_contacts_file, read_profile, write_profile, send_email, send_calendar_invite, search_memory, get_tone_shape, read_wisdom, read_intake_queue, read_agent_config, write_agent_config, apply_crm_proposals, request_build, read_data_object]
+    # import_contacts_file grant removed 2026-12-01 — see routing_cloud.yaml. Parity.
+    allowed_tools: [read_log, write_log, write_journal, write_contact, read_contact, list_contacts, log_interaction, search_contacts, merge_contacts, unmerge_contacts, read_profile, write_profile, send_email, send_calendar_invite, search_memory, get_tone_shape, read_wisdom, read_intake_queue, read_agent_config, write_agent_config, apply_crm_proposals, request_build, read_data_object]
 
   finance:
     local: true
