@@ -829,6 +829,42 @@ def test_report_names_the_window_it_reads():
         CFG["modes"], capture._now = saved
 
 
+def test_report_flags_a_window_that_aged_without_measured_turns():
+    """12-01 verification N5: a kept window ages by the calendar while capture is off or
+    unreadable, so the report read "complete" with no measured turns behind it. It now says how
+    many turns the window measured, and flags it when fewer than one per elapsed day or the
+    agent is not `on` now. Holdout drawing is unchanged."""
+    _reset()
+    saved = (CFG["modes"], capture._now)
+    try:
+        CFG["modes"] = {"synthesizer": "on", "goals_interviewer": "on"}
+        capture._now = _at(40)                                  # 2026-12-11, window opens
+        for i in range(2):
+            capture.note_for_synthesizer(P, _done_job(f"a{i}", []), None)
+        out = capture.report(P)
+        line = next(ln for ln in out.splitlines() if "synthesizer window:" in ln)
+        assert "day 1 of 14" in line and "2 measured turn(s)" in line, line
+        assert "aged" not in line, line                        # day 0: nothing has aged yet
+        # Fourteen days pass with capture off (no turn rows): "complete", and flagged.
+        capture._now = _at(40 + 14)
+        line = next(ln for ln in capture.report(P).splitlines() if "synthesizer window:" in ln)
+        assert "complete since 2026-12-25" in line, line
+        assert "(window aged while not on — 2 rows measured)" in line, line
+        # A window measured on every day it has been open is not flagged ...
+        _reset()
+        for d in range(5):
+            capture._now = _at(40 + d)
+            capture.note_for_synthesizer(P, _done_job(f"d{d}", []), None)
+        line = next(ln for ln in capture.report(P).splitlines() if "synthesizer window:" in ln)
+        assert "5 measured turn(s)" in line and "aged" not in line, line
+        # ... unless the agent is not `on` now (capture switched off keeps the window open).
+        CFG["modes"] = {"synthesizer": "off", "goals_interviewer": "on"}
+        line = next(ln for ln in capture.report(P).splitlines() if "synthesizer window:" in ln)
+        assert "(window aged while not on — 5 rows measured)" in line, line
+    finally:
+        CFG["modes"], capture._now = saved
+
+
 def test_default_modes_and_master_switch():
     assert capture._DEFAULTS["modes"] == {"synthesizer": "shadow", "goals_interviewer": "on"}
     assert capture.mode("synthesizer", {**CFG, "enabled": False}) == "off"

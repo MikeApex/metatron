@@ -1645,9 +1645,23 @@ def window_lines(persona: str, cfg: dict | None = None, today: date | None = Non
         if m != "on":
             prior += (f"; mode now {m} — closes on its next turn" if _closes_window(agent, cfg)
                       else f"; mode now {m} — kept open (only a turn in shadow closes it)")
-        out.append(f"  {agent} window: opened {win.get('opened')}{src}, {state_txt}{prior}")
+        # A window keeps ageing by the calendar while capture is off, unreadable or this
+        # agent's mode is not `on` — no turn is measured then — so "complete" alone can mean
+        # fourteen days with nothing measured (12-01 verification N5). Say how many turns the
+        # window actually measured, and flag it when that is fewer than one per elapsed day
+        # or the agent is not `on` now. Read from the rows already stamped with this window;
+        # no per-day bookkeeping.
+        rows_all = read_outcomes(persona)
+        measured = sum(1 for r in rows_all if r.get("agent") == agent
+                       and r.get("row") == "turn" and r.get("window") == win.get("opened")
+                       and r.get("outcome") in ("ran", "late"))
+        elapsed = min(day, n_days)
+        aged = (f" (window aged while not on — {measured} rows measured)"
+                if elapsed >= 1 and (m != "on" or measured < elapsed) else "")
+        out.append(f"  {agent} window: opened {win.get('opened')}{src}, {state_txt}, "
+                   f"{measured} measured turn(s){aged}{prior}")
         if agent == "synthesizer":
-            rows = [r for r in read_outcomes(persona) if r.get("agent") == agent
+            rows = [r for r in rows_all if r.get("agent") == agent
                     and r.get("row") == "candidate" and r.get("window") == win.get("opened")
                     and r.get("holdout")]
             saved = sum(1 for r in rows if r.get("outcome") == "held_out_saved")

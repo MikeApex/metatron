@@ -518,6 +518,90 @@ def _():
     assert events == [], [e["detail"] for e in events]
 
 
+@check("a real finding that merely starts with none/no/nothing is recorded, not dropped as a "
+       "placeholder (12-01 verification N1)")
+def _():
+    reset()
+    import core.orchestrator as O
+    events, restore = _capture_events()
+    findings = ("HORIZON_ITEMS: No-claims bonus renewal due 2026-12-20",
+                "HORIZON_ITEMS: No. 12 bus pass expires 2026-12-31",
+                "HORIZON_ITEMS: nothing urgent, though the passport expires 2027-02-01",
+                "HORIZON_ITEMS: none, but see below\nThe school trip deposit is due Friday.",
+                "HORIZON_ITEMS: Nothing new except the boiler service in March",
+                "HORIZON_ITEMS: no new items apart from the dentist recall",
+                "HORIZON_ITEMS: None this week. However the car tax renewal letter came",
+                "HORIZON_ITEMS: No events in the calendar; the gym membership auto-renews soon "
+                "and costs more")
+    try:
+        for text in findings:
+            O._file_horizon_items({"logistics": text}, persona="test")
+    finally:
+        restore()
+    assert [e["event_type"] for e in events] == ["HORIZON_BLOCK_UNPARSED"] * len(findings), (
+        [e["detail"] for e in events])
+    assert "No-claims bonus" in events[0]["detail"], events[0]
+    assert "passport" in events[2]["detail"] and "but see below" in events[3]["detail"], events
+    # the label's own line only — the prose after it stays out of the record
+    assert "school trip" not in events[3]["detail"], events[3]
+
+
+@check("a HORIZON_ITEMS label as a heading, numbered item, quote, backticked or with a space "
+       "before the colon is still a label; its parsable forms are parsed once (12-01 "
+       "verification N2)")
+def _():
+    reset()
+    import core.orchestrator as O
+    events, restore = _capture_events()
+    try:
+        for text in ("## HORIZON_ITEMS: a gig on the 26th", "3. HORIZON_ITEMS: a gig on the 26th",
+                     "> HORIZON_ITEMS: a gig on the 26th", "`HORIZON_ITEMS:` a gig on the 26th",
+                     "HORIZON_ITEMS : a gig on the 26th", "**HORIZON_ITEMS**: a gig on the 26th",
+                     "> - **HORIZON_ITEMS:** a gig on the 26th"):
+            O._file_horizon_items({"logistics": text}, persona="test")
+        n_prose = len(events)
+        # the same markup around a placeholder records nothing
+        for text in ("## HORIZON_ITEMS: none", "3. HORIZON_ITEMS: none found",
+                     "> HORIZON_ITEMS: n/a", "`HORIZON_ITEMS:` none", "HORIZON_ITEMS : nil",
+                     "## HORIZON_ITEMS: [n/a]", "**HORIZON_ITEMS**: [none]"):
+            O._file_horizon_items({"logistics": text}, persona="test")
+        n_after_placeholders = len(events)
+    finally:
+        restore()
+    assert n_prose == 7 and n_after_placeholders == 7, [e["detail"] for e in events]
+    assert all("no JSON array" in e["detail"] and "a gig on the 26th" in e["detail"]
+               for e in events), events
+
+    # Parsable forms under that markup are FILED, and not reported a second time as a label
+    # with no array.
+    arr = json.dumps([DEATH_CAB])
+    for text in (f"## HORIZON_ITEMS: {arr}", f"3. HORIZON_ITEMS: {arr}",
+                 f"> HORIZON_ITEMS: {arr}", f"`HORIZON_ITEMS:` {arr}",
+                 f"HORIZON_ITEMS : {arr}", f"**HORIZON_ITEMS:** {arr}",
+                 f"**HORIZON_ITEMS**: {arr}",
+                 f"## HORIZON_ITEMS:\n```json\n{arr}\n```",
+                 f"`HORIZON_ITEMS:`\n```json\n{arr}\n```",
+                 json.dumps({"summary": "ok", "HORIZON_ITEMS": [DEATH_CAB]})):
+        reset()
+        events, restore = _capture_events()
+        try:
+            cleaned = O._file_horizon_items({"logistics": "Done.\n" + text}, persona="test")
+        finally:
+            restore()
+        assert events == [], (text, [e["detail"] for e in events])
+        assert len(ledger()) == 1, (text, ledger())
+        assert "Death Cab" not in cleaned["logistics"], (text, cleaned)
+    # A malformed array under heading markup is recorded once, as a decode failure.
+    reset()
+    events, restore = _capture_events()
+    try:
+        O._file_horizon_items({"logistics": '## HORIZON_ITEMS: [{"title": Gig}]'},
+                              persona="test")
+    finally:
+        restore()
+    assert len(events) == 1 and "not valid JSON" in events[0]["detail"], events
+
+
 @check("an unparsed HORIZON_ITEMS label records its OWN line only — never the specialist text "
        "after it, clinical included — and bulleted/bold labels are still caught (12-01 review)")
 def _():

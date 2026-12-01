@@ -169,6 +169,21 @@ def _():
         assert any(e.get("text") == "late reflection" for e in got.get("entries", [])), got
 
 
+@check("L10. read_journal_range() with no end reads up to the user's day, not the server's date "
+       "(12-01 verification N3)")
+def _():
+    from tools.diarist import read_journal_range, write_journal
+    with sandbox(clock=LATE) as s:
+        _day_starts(s["data"], "04:00")
+        write_journal("late reflection")
+        got = read_journal_range()
+        assert got["error"] == "", got
+        assert got["end"] == DAY.isoformat(), got
+        assert [d["date"] for d in got["days"]] == [DAY.isoformat()], got
+        # a start derived from the default end counts back from the user's day too
+        assert got["start"] == (DAY - timedelta(days=89)).isoformat(), got
+
+
 if __name__ == "__main__":
     for name, ok, detail in _results:
         print(f"  {'PASS' if ok else 'FAIL'}  {name}" + (f"\n        {detail}" if detail else ""))

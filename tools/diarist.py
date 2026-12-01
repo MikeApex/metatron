@@ -156,7 +156,8 @@ def read_journal_range(start: str = "", end: str = "", max_entries: int = 0) -> 
         start: First date, YYYY-MM-DD, inclusive. Empty means as far back as the
                window ceiling allows from `end` — the widest this tool will
                serve, so a presence check finds the corpus if there is one.
-        end:   Last date, YYYY-MM-DD, inclusive. Empty means today.
+        end:   Last date, YYYY-MM-DD, inclusive. Empty means the user's today
+               (tools.logger.log_today — the day write_journal files under).
         max_entries: Cap on entries returned. 0 or less uses the default of 50;
                anything above 200 is capped at 200. When the window holds more,
                the MOST RECENT are kept — matching get_log_window, so the
@@ -196,7 +197,14 @@ def read_journal_range(start: str = "", end: str = "", max_entries: int = 0) -> 
                 "truncated": False, "note": note, "error": error}
 
     try:
-        last = date.fromisoformat(end) if end else date.today()
+        if end:
+            last = date.fromisoformat(end)
+        else:
+            # The user's day (tools.logger.log_today), as write_journal files under — not the
+            # server's date, which runs a day ahead between midnight and a later day start and
+            # would put today's entries outside a default window's end (12-01 verification N3).
+            from tools.logger import log_today
+            last = date.fromisoformat(log_today())
     except ValueError:
         return _blank(start, end, error=f"end {end!r} is not an ISO date (YYYY-MM-DD).")
 
