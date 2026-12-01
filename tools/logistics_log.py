@@ -12,7 +12,7 @@ Never a tool, never in a schema.
 What a user notices:
 - **M13.** The day's log says what Logistics actually did — the events it put on the calendar
   or took off it, the reminders it set, the horizon items it filed, the invitations that went
-  (title, date and how many; never an address or a note) — written from the calls that ran, not from
+  (title, date and how many times; never an address or a note) — written from the calls that ran, not from
   the model's recollection of them, and kept across every run that day. (Logistics no longer
   needs a model round to write it: measured, it spent one on 57 of 99 calls.)
 - **M12.** Nothing here records a "pending" item. Waiting on someone else is a ledger `waiting`
@@ -54,9 +54,17 @@ LISTS = (*ACTION_LISTS, "coordination_opportunities")
 MAX_COORDINATION = 5
 _TEXT_CHARS = 300
 # A title read back from the calendar rather than given by the model (a deleted event, an
-# invited one) was written by whoever owns that event — possibly a stranger's invite. Kept
-# shorter, and dropped entirely when it carries an instruction-like phrase.
-_CALENDAR_TITLE_CHARS = 120
+# invited one) was written by whoever owns that event — possibly a stranger's invite — and the
+# day log is read back into every head-layer prompt unwrapped (load_recent_context dumps it;
+# no day-log field is wrapped in <untrusted_content>). So it is reduced to a conservative plain
+# form: letters, digits, spaces and the punctuation below only, at most 80 characters, and
+# dropped entirely when it carries an instruction-like phrase (12-01 review).
+_CALENDAR_TITLE_CHARS = 80
+_TITLE_PUNCT = frozenset(".,:;'\"()&/-\u2013+!?#@")
+# An ISO date or date-time, as tools/caldav._parse_ical_dt emits it; anything else (its
+# unparsed fallback returns the raw value) is dropped.
+_ISO_START_RE = re.compile(
+    r"\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?(?:Z|[+-]\d{2}:?\d{2})?)?")
 
 _WRITE_LOCK = threading.Lock()      # read-append-write of today's sub-dict is one step
 _REVERIFY_LOCKS: dict[str, threading.Lock] = {}   # per persona: one user never waits on another
@@ -98,15 +106,41 @@ def _short(value) -> str:
     return text[:_TEXT_CHARS]
 
 
-def _calendar_title(value) -> str:
-    """A title the calendar holds (not one the model sent), shortened; "" when it carries an
-    instruction-like phrase — the day log is read back into prompts unwrapped."""
-    text = _short(value)[:_CALENDAR_TITLE_CHARS]
+def calendar_title(value) -> str:
+    """A title the calendar holds (not one the model sent), in a conservative plain form:
+    newlines and tabs become spaces, control and format characters are dropped, as is anything
+    that is not a letter, digit, space or basic punctuation (.,:;'"()&/-–+!?#@); whitespace
+    collapsed; at most 80 characters. "" when the raw or reduced text carries an
+    instruction-like phrase — the day log is read back into prompts unwrapped. Also used by
+    tools/caldav._note_deleted, so what is noted is already reduced."""
+    if value is None or isinstance(value, (dict, list)):
+        return ""
+    import unicodedata
+    raw = unicodedata.normalize("NFC", str(value))
+    kept = "".join(ch if (ch.isalnum() or ch in _TITLE_PUNCT) else
+                   (" " if ch.isspace() else "") for ch in raw)
+    text = " ".join(kept.split())[:_CALENDAR_TITLE_CHARS].strip()
     try:
         from tools.untrusted import contains_injection_markers
-        if contains_injection_markers(text):
+        if contains_injection_markers(raw[:2000]) or contains_injection_markers(text):
             return ""
     except Exception:  # noqa: BLE001
+        return ""
+    return text
+
+
+
+def iso_start(value) -> str:
+    """`value` when it is an ISO date or date-time that parses, else "" — an event's start
+    read back from the calendar is stored only in that shape."""
+    if not isinstance(value, str):
+        return ""
+    text = value.strip()
+    if not _ISO_START_RE.fullmatch(text):
+        return ""
+    try:
+        datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
         return ""
     return text
 
@@ -124,11 +158,12 @@ def _removed_row(tc, a: dict) -> dict | None:
         gone = deleted_event(str(a.get("uid") or ""))
     except Exception:  # noqa: BLE001
         gone = {}
-    title = _calendar_title(gone.get("title"))
+    title = calendar_title(gone.get("title"))
     if title:
         row["title"] = title
-    if gone.get("start"):
-        row["start"] = _short(gone.get("start"))
+    start = iso_start(gone.get("start"))
+    if start:
+        row["start"] = start
     return row
 
 
@@ -230,10 +265,20 @@ def _key(list_name: str, row: dict) -> tuple:
     return ("coordination", str(row.get("text") or "").casefold())
 
 
+def _sends(row: dict) -> int:
+    """How many times this invitation went — `sends`, or a pre-rename row's `recipients`."""
+    try:
+        return max(1, int(row.get("sends") or row.get("recipients") or 1))
+    except (TypeError, ValueError):
+        return 1
+
+
 def _append(new: dict[str, list[dict]]) -> dict | None:
     """Read today's `logistics.recorded_by_code`, append `new` de-duplicated, write it back.
-    A second invitation to the same event adds to that row's `recipients` count rather than
-    a row of its own. Returns what was written, or None when nothing was new."""
+    A second invitation to the same event adds to that row's `sends` count rather than a row
+    of its own — it counts sends, not people: the same person invited twice is two sends, and
+    no address is kept to tell them apart. A row written before the rename carries
+    `recipients`, read as its send count. Returns what was written, or None when nothing was new."""
     from tools.logger import read_log, write_log
     stamp = datetime.now().isoformat(timespec="seconds")
     with _WRITE_LOCK:
@@ -251,9 +296,9 @@ def _append(new: dict[str, list[dict]]) -> dict | None:
                 if k in index:
                     if name == "invites_sent":
                         prior = rows[index[k]]
-                        rows[index[k]] = {**prior, "at": stamp, "recipients":
-                                          int(prior.get("recipients") or 1)
-                                          + int(row.get("recipients") or 1)}
+                        sends = _sends(prior) + _sends(row)
+                        rows[index[k]] = {**{f: v for f, v in prior.items()
+                                             if f != "recipients"}, "at": stamp, "sends": sends}
                         added += 1
                     continue
                 index[k] = len(rows)
@@ -284,19 +329,20 @@ def record_run(agent_rec, output: str, user_turn: bool) -> dict | None:
 
 def record_invite_sent(result) -> dict | None:
     """An invitation the user approved and the server sent (tools.confirm.execute), appended to
-    today's `invites_sent`: the event's uid, title and start, and a recipient count — never the
-    address or the covering note. Only a result with status `invitation_sent` counts. The
+    today's `invites_sent`: the event's uid, title and start, and a send count (`sends`) — never
+    the address or the covering note. Only a result with status `invitation_sent` counts. The
     persona is bound by the caller. Returns what was written, or None. Never raises."""
     try:
         if not (isinstance(result, dict) and result.get("status") == "invitation_sent"):
             return None
         row = {"tool": "send_calendar_invite", "uid": _short(result.get("uid")),
-               "recipients": 1}
-        title = _calendar_title(result.get("event"))
+               "sends": 1}
+        title = calendar_title(result.get("event"))
         if title:
             row["title"] = title
-        if result.get("start"):
-            row["start"] = _short(result.get("start"))
+        start = iso_start(result.get("start"))
+        if start:
+            row["start"] = start
         return _append({"invites_sent": [row]})
     except Exception as exc:  # noqa: BLE001 — bookkeeping must never fail the send's report
         logger.warning(f"[logistics_log] invitation not recorded: {exc}")
