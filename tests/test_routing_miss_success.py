@@ -121,6 +121,31 @@ NOISE_CAUGHT = [
     "successfully handled anticipatory logistics pass without routing error.",
     "User uploaded a Cheder schedule PDF to add to their schedule. Coordinator routed to "
     "Logistics and Diarist without routing error.",
+    # 2026-12-01 sweep — live 11-28 / 12-01, verbatim.
+    "User said 'over and out' to close the conversation; no routing or specialist needed.",
+    "User noted today is an ambitious day with household and admin tasks, walking back from "
+    "school run, and monitoring how tasks take. Coordinator routed to relevant domain "
+    "specialists and diarist.",
+    "user corrected the previous tool call failure regarding the Boots errand, and this turn "
+    "continues task management and laundry folding without a routing miss.",
+]
+
+# 2026-12-01 sweep: real misses from the same 11-27 -> 12-01 window, verbatim. None may be
+# refused by the widened phrasing above.
+GENUINE_1201 = [
+    "User asked 'what do I know about Marcus?' but the coordinator failed to route to the "
+    "Relationships specialist to look up Marcus in the contact store.",
+    "User stated Manny's swim class moved to 4:45pm-6:00pm starting December 4th; coordinator "
+    "routed correctly to Logistics and Diarist, but missed checking if a capability gap "
+    "existed (recurring event update with specific time range).",
+    "Coordinator failed to surface anticipatory logistics check-in because scheduled session "
+    "prompt was treated as user-facing instead of routing to Logistics specialist",
+    "User requested going through 40 odd contact items one by one, but the request was routed "
+    "incorrectly, missing Relationships specialist.",
+    "User stated an electrician appointment is referred to in email/appointment logs, but "
+    "Coordinator missed locating it in context, requiring Work & Vocation / Logistics to "
+    "search messages or records.",
+    "Coordinator should have routed to the correct specialist (Relationships) for the contact.",
 ]
 
 # Noise the guard deliberately does NOT catch: these assert nothing about success, they
@@ -166,9 +191,15 @@ def _():
 @check("measured precision on the live corpus is stated, not assumed")
 def _():
     caught = sum(1 for d in NOISE_CAUGHT + NOISE_UNCAUGHT if asserts_routing_success(d))
-    rejected_genuine = sum(1 for d in GENUINE if asserts_routing_success(d))
+    rejected_genuine = sum(1 for d in GENUINE + GENUINE_1201 if asserts_routing_success(d))
     assert rejected_genuine == 0, rejected_genuine
-    assert caught == 8, f"expected 8 of 13 noise events caught, got {caught}"
+    assert caught == 11, f"expected 11 of 16 noise events caught, got {caught}"
+
+
+@check("the 2026-12-01 window's real misses are kept under the widened phrasing")
+def _():
+    wrongly = [d for d in GENUINE_1201 if asserts_routing_success(d)]
+    assert not wrongly, "\n".join(f"  - {d[:120]}" for d in wrongly)
 
 
 @check("a detail that claims success AND names a failure is kept — ambiguity keeps the event")

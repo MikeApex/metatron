@@ -500,6 +500,12 @@ with a date.** Nothing new joins this group open-ended.*
   0/10 genuine refused. Fable-reviewed 2026-11-26. **Closes on:** a week of `quality_events.json`
   after deploy with no `ROUTING_MISS` from a scheduler-opened session unless it names a missed
   specialist. `due: 2026-12-10`
+  **12-01 read (VM, 19 events since 11-27): the scheduled-session class is met.** Both
+  scheduler-opened rows name a missed Logistics, which is kept by design. Three user-turn rows
+  still only said routing worked: "no routing or specialist needed", "routed to relevant domain
+  specialists", and "without a routing miss". The guard now refuses those phrasings, with 0 of 6
+  real misses from the same window refused (`tests/test_routing_miss_success.py` 8/8; committed,
+  not deployed). Close at the 12-10 read if nothing else describes success.
 
 - **[DB-1029-10] A calendar event Metatron writes puts the place in the title, not the
   location, and calls Mike "user" on his real calendar.** Filed with Mike's agreement, 2026-10-27. Event "Benny and user at Canary Wharf" (11:30, Metatron calendar, written 09:58 from Mike's "Benny and I need to be at Canary Wharf by 11:30"): `location` empty, so the day planner planned no "leave for" row; and "user" — internal vocabulary — is now on Mike's real calendar. Also seen the same day: Logistics called `update_calendar_event` with uid `"..."` (a placeholder, 11:49). Fix where events are written (the calendar tools / Logistics conduct): a place the user names goes in `location`; titles use the user's name or none; a check keeps internal words out of event titles. Evidence: `archive/PROJECT_LOG.md` § 2026-10-27.

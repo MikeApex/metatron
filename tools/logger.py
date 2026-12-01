@@ -110,7 +110,18 @@ def is_null_ish(text: str) -> bool:
 _SUCCESS_CLAIM_RE = re.compile(
     r"\b(successful(?:ly)?|correctly|appropriately|properly|as required|as expected|"
     r"valid(?:ly)?|without (?:a |any )?(?:routing )?(?:error|miss|issue|problem)s?|"
-    r"no (?:routing )?(?:error|miss|issue)s?)\b", re.I)
+    r"no (?:routing )?(?:error|miss|issue)s?|"
+    # 2026-12-01 sweep, verbatim live phrasings the adverb list missed: "no routing or
+    # specialist needed" and "routed to relevant domain specialists".
+    r"no (?:routing(?: or specialists?)?|specialists?) (?:was |were |is |are )?(?:needed|required)|"
+    r"routed (?:\w+ )?to (?:the )?(?:relevant|appropriate|correct|right) (?:domain )?"
+    r"(?:specialists?|agents?))\b", re.I)
+
+# A detail that says in so many words that there was no routing miss is not a routing miss,
+# whatever else it mentions. Live 2026-12-01: "user corrected the previous tool call failure
+# ... without a routing miss" — the failure word is about a tool call, and the ambiguity rule
+# below would otherwise keep it.
+_EXPLICIT_NO_MISS_RE = re.compile(r"\b(?:without (?:a |any )?routing miss|no routing miss)\b", re.I)
 
 # "Agents not called successfully" is a failure report that happens to contain the word
 # "successfully" — a real 2026-06-26 event, and the one case that made a naive keyword
@@ -136,6 +147,8 @@ def asserts_routing_success(detail: str) -> bool:
     complaint is ambiguous, and ambiguity resolves in favour of keeping the event.
     """
     text = detail or ""
+    if _EXPLICIT_NO_MISS_RE.search(text):
+        return True
 
     claims_success = False
     for m in _SUCCESS_CLAIM_RE.finditer(text):
