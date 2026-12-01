@@ -398,3 +398,49 @@ missed standing changes; all were fixed in `c15a56f`, and every scenario is pinn
 - A complex one-off obligation is not broken into steps, even on the user's yes. `[DB-0902-04]`
 - Reply latency (`[DB-1029-09]`) was not started. It is the largest build and needs its own chat
   from the 10-28 handoff.
+
+---
+
+## Round 2 — after Mike's deploy of `d7e57d1` and his ten answers (same day)
+
+### Mike's answers
+1. Funnel, only if secure → a security build and an assessment (a worktree worker); the switch is
+   his.
+2. A card for every new contact → built (`4ab56ed`).
+3. Calendar guests stay email-only → closed.
+4. Regional rail → left for another time.
+5. ok.
+6. Birthdays and festivities → filed as `[DB-1201-03]` and `[DB-1201-04]`.
+7. "Show me" → **none of the 7 flagged questions was a question.** The parser read the next line
+   when the field was empty, so it is fixed (`fda8998`). Re-measure after deploy before any
+   go-live.
+8. Create the task, then ask which person → built (`e5b8be4`).
+9. Shown as 13 candidate tasks; Mike to decide each one.
+10. Enforce → his VM step.
+
+### Built in round 2 (not deployed)
+- Every new contact gets a card. An ambiguous person in a task title asks which one.
+- The clarification parser is fixed.
+- The weekly follow-through waits for the evening close, so it is no longer used up by the morning
+  brief (`1094190`).
+- **A corrected reply is now saved** (`9298837`). Before this, every reply corrected after it
+  streamed vanished from history and reload.
+- **"Forget that" works** (`a11e474`). No agent could remove a remembered fact, so the reply
+  claimed it had.
+- The latency handoff is brought up to date.
+
+### Live QA on the deployed build (8 turns on `danny_park`, 5 on `mike`; spend ≈ $0.6)
+- **Pass:**
+  - a note cleared for real (`clear_fields`, "Cleared: notes.");
+  - a defer that named no task was answered honestly;
+  - a blocked day was recorded (`what: blocked`);
+  - a stated weekly change moved the series (same uid, now Wednesday). Test series deleted.
+- **Found, and fixed this round:** the corrected reply that was never saved; "forget" claimed but
+  impossible.
+- **Found, left for Mike** (observations, not filed):
+  - the cleared contact note survived as a separate remembered fact;
+  - on the blocked day, the Marcus call was moved to Thursday unasked (it was said in the reply);
+  - the Coordinator filed a "defer capability" build request although defer exists;
+  - the moved series kept a Thursday start date, so some calendars may show one stray occurrence;
+  - one test fact ("test pottery class moved…") remains on `mike` until the new forget tool is
+    deployed. Ask Metatron to forget it then.
