@@ -121,7 +121,17 @@ MACHINE_TYPES = {"TOOL_DENIED", "RULE_CONFLICT", "SELF_APPLIED", "UNGROUNDED_ANS
                  # Stage 5 M19, 2026-11-24 (tools/reply_checks.check_filler): a reply opened a
                  # sentence with a listed filler phrase ("Enjoy the museum"). Detection only —
                  # the count is what shows whether the Synthesizer's rule is holding.
-                 "FILLER_PHRASE"}
+                 "FILLER_PHRASE",
+                 # Goal turns, 2026-11-25 (tools/goal_claims.after_reply, ruling 6): a goal
+                 # turn asked several questions at once. Measured, never rewritten — which
+                 # question to keep is a judgement — so the count is the whole signal.
+                 # Emitted unregistered until 2026-12-01; the reconciliation test caught it.
+                 "GOAL_TURN_MULTI_QUESTION",
+                 # 2026-12-01 (core/orchestrator._run_coordinator): the Coordinator's package
+                 # stopped at the output ceiling with no parseable SPECIALISTS_TO_CALL, so the
+                 # turn would have run with no specialist — no medication check, no clinical
+                 # flag. Retried once; the detail says whether the retry routed.
+                 "ROUTING_PACKAGE_CUT"}
 
 WANTED = USER_TYPES | MACHINE_TYPES
 
@@ -202,6 +212,8 @@ LABELS = {
     "PATTERN_REPORT_MISSING": "the weekly pattern analysis wrote no report",
     "HORIZON_BLOCK_UNPARSED": "a specialist's upcoming-items block was lost, unparsed",
     "FILLER_PHRASE": "a reply used a filler phrase the rules forbid",
+    "GOAL_TURN_MULTI_QUESTION": "a goal turn asked several questions at once",
+    "ROUTING_PACKAGE_CUT": "the routing was cut off — specialists may not have run",
 }
 
 ROOT = Path(__file__).resolve().parent.parent
