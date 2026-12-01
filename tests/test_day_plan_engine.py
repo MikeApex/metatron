@@ -734,6 +734,10 @@ def _():
     _no_gates()
     _flags(nudges=True, owns_checkins=True)
     plan = D.current(_PERSONA)
+    # The fixture's only task nudges today are a medicine and a deadline due today — both kept
+    # by design (the next check pins that). Here the silencing itself is under test.
+    _keep = D._is_medication
+    D._is_medication = lambda ref: False
     task = next(s for s in plan["suggestions"] if s.get("ref") and "copy" in s)
     travel = next(s for s in plan["suggestions"] if "leave" in s["why"])
     out = DS.set_day_shape("day_overrides", {"date": plan["day"], "what": "blocked",
@@ -753,6 +757,28 @@ def _():
     _CLOCK["now"] = datetime.fromisoformat(travel["at"]) + timedelta(minutes=1)
     out = D.nudge_tick()
     assert isinstance(out, dict) and "physio" in out["body"], out
+    D._is_medication = _keep
+
+
+@check("blocked day, Fable review 12-01: an unlinked medicine and a deadline due today are kept; "
+       "holds false undoes the block")
+def _():
+    d, ids = _ready("blocked_keep")
+    with P.persona_scope(_PERSONA):
+        meds = O.open_task("Take blood pressure pills", kind="habit", every="day", times=1)
+        due_today = O.open_task("Pay the parking fine", kind="deadline", due="2026-10-26")
+        later = O.open_task("Renew the passport", kind="deadline", due="2026-11-30")
+    tid = lambda r: r.split()[1]
+    assert D._is_medication(tid(meds)), "unlinked medicine silenced"
+    assert D._is_medication(tid(due_today)), "a deadline due today silenced"
+    assert not D._is_medication(tid(later))
+    day = "2026-10-26"
+    DS.set_day_shape("day_overrides", {"date": day, "what": "blocked", "holds": True},
+                     evidence="day off")
+    assert DS.day_blocked(datetime.fromisoformat(day).date(), _PERSONA)
+    DS.set_day_shape("day_overrides", {"date": day, "what": "blocked", "holds": False},
+                     evidence="actually I'm working")
+    assert not DS.day_blocked(datetime.fromisoformat(day).date(), _PERSONA)
 
 
 @check("blocked day [DB-1201-01]: a day not set aside nudges exactly as before")

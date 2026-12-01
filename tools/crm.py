@@ -1591,7 +1591,13 @@ def write_contact(
                             contact.pop("verified_details", None)
                     contact["updated"] = today
                     _save_contacts(contacts)
-                    if not _bulk:  # an import is not the user answering anything
+                    # An import is not the user answering anything; nor is a background
+                    # tone-profile write (tools/tone.py writes `tone_shape` alone) — Fable
+                    # review 2026-12-01 #5.
+                    if not _bulk and not (tone_shape and not any((
+                            name, first_name, last_name, nickname, referred_to_as, notes,
+                            contact_info, important_dates, tags, clear_fields, how_met,
+                            relationship_type, employer, occupation))):
                         _settle_ids.append(contact_id)
                     _out = [contact_id]
                     if _cleared:
@@ -1881,7 +1887,9 @@ def read_contact(contact_id: str = "", name: str = "") -> str:
             result = _shown(remembered).copy()
             result["_resolution_note"] = _resolution_note(name, remembered)
             return json.dumps(result, indent=2)
-        _settle_questions([matches[0].get("id")], "read_contact")
+        # A lookup by full name does NOT settle an open question (Fable review 2026-12-01 #5):
+        # a model reading each candidate by name to describe them would store the first one
+        # read as the user's answer. The user's own words settle it, through the prefetch.
         return json.dumps(_shown(matches[0]), indent=2)
 
     return "Error: provide either contact_id or name"

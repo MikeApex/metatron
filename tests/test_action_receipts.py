@@ -111,7 +111,9 @@ def _():
 @check("'deferred X until Monday' is replaced when every defer was refused")
 def _():
     calls = [call("update_task", {"action": "defer", "task_id": "ob_1"},
-                  "error: the request names nothing in this task's title", ok=False)]
+                  "error: not deferred — the user's words (\"don't show me the spare-room cables "
+                  "task\") do not name ob_1 (\"Post the job\"). Ask the user which task.",
+                  ok=False)]
     text = "Deferred the spare-room cables task until Monday. Enjoy the evening."
     out = AR.amend(text, calls)
     assert "Deferred the spare-room" not in out and "nothing was deferred" in out, out
@@ -127,6 +129,67 @@ def _():
     assert AR.amend("Want me to defer it until Monday?",
                     [call("update_task", {"action": "defer"}, "error: x", ok=False)]) == \
         "Want me to defer it until Monday?"
+
+
+# --- Fable review 2026-12-01: each confirmed false rewrite, pinned ---------------------------
+
+@check("Fable #1: an honest 'can't be deferred' / 'I'll have it deferred' is never rewritten")
+def _():
+    calls = [call("update_task", {"action": "defer", "task_id": "ob_h"},
+                  "error: a habit cannot be deferred — its days would be recorded as missed",
+                  ok=False)]
+    for text in ("That one is a habit, so it can't be deferred, but I can record the days "
+                 "you're skipping.",
+                 "It's past its deadline so it can't be deferred.",
+                 "I'll have it deferred once you tell me which task."):
+        assert AR.amend(text, calls) == text, text
+    # Even the naming refusal does not touch a sentence that says nothing was deferred.
+    named = [call("update_task", {"action": "defer"}, "error: not deferred — the user's words "
+                  "do not name ob_1", ok=False)]
+    assert AR.amend("It isn't deferred yet — which task did you mean?", named) == \
+        "It isn't deferred yet — which task did you mean?"
+
+
+@check("Fable #2: a true removal by replacement, a negation, or the user's own deletion stands")
+def _():
+    calls = [call("write_contact", {"contact_id": "c3", "tags": ["friend"]}, "Updated Sam")]
+    for text in ("I removed the 'work' tag from Sam's contact.",
+                 "Sam's old number has been removed and the new one saved.",
+                 "I haven't removed the note.",
+                 "You mentioned you deleted his number from your phone."):
+        assert AR.amend(text, calls) == text, text
+    # A new note replacing the old one is a real removal.
+    assert AR.amend("I removed the old note and saved the new one.",
+                    [call("write_contact", {"contact_id": "c3", "notes": "Prefers calls"},
+                          "Updated")]) == "I removed the old note and saved the new one."
+
+
+@check("Fable #3: a failure on one target beside a success on another is never 'a second try'")
+def _():
+    a = [call("update_task", {"action": "defer", "task_id": "ob_cables"}, "error: x", ok=False),
+         call("update_task", {"action": "done", "task_id": "ob_dentist"}, "ob_dentist done")]
+    text = "The defer failed — I couldn't find a cables task."
+    assert AR.amend(text, a) == text
+    b = [call("write_contact", {"contact_id": "c1"}, "Error: x", ok=False),
+         call("write_contact", {"contact_id": "c2"}, "Updated")]
+    assert AR.amend("The update to Ana's record failed.", b) == "The update to Ana's record failed."
+
+
+@check("rule 4: 'I've set December 8 as the target' with no write carrying that date is replaced "
+       "(live 12-01, twice); a date a write carries stands")
+def _():
+    opened = [call("open_task", {"what": "Track reimbursement", "due": "2026-12-15"}, "opened")]
+    text = ("I've set next Tuesday, December 8, as the target to have all the paperwork "
+            "submitted. Snap a few photos first.")
+    out = AR.amend(text, opened)
+    assert "December 8" not in out and "haven't actually put a date" in out, out
+    assert "Snap a few photos first." in out, out
+    t2 = "I set a target on your schedule to get the claim submitted by next Tuesday, December 8."
+    assert "haven't actually put a date" in AR.amend(t2, opened)
+    good = [call("open_task", {"what": "Submit the claim", "due": "2026-12-08"}, "opened")]
+    assert AR.amend(text, good) == text
+    assert AR.amend("Shall I set December 8 as the target?", opened) == \
+        "Shall I set December 8 as the target?"
 
 
 # --- general -----------------------------------------------------------------------------------

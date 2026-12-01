@@ -33,22 +33,31 @@ logger = logging.getLogger(__name__)
 
 _SPLIT_RE = re.compile(r"(?<=[.!?;])\s+|\n+|\s+(?:but|and then|also)\s+", re.IGNORECASE)
 
-# The change itself. Each needs a "when" in the same clause (below) to count.
-_CHANGE_RE = re.compile(
-    r"\b(?:no longer|not (?:on|at|in) \w+ (?:any ?more|anymore)|(?:any ?more|anymore)\b|"
-    r"(?:has|have|'s|’s|is|are|was|were) (?:been )?(?:moved|changed|switched|shifted|"
-    r"rescheduled|cancelled|canceled|dropped|stopped)|"
-    r"moved to|changed to|switched to|shifted to|now (?:on|at|every|starts|runs|meets|is on|"
-    r"are on)|from now on|going forward|starting (?:on |from |next )?(?:\w+ )?"
-    r"(?:\d|mon|tue|wed|thu|fri|sat|sun|next|this)|instead of)\b",
+# The change itself, in two strengths (Fable review 2026-12-01, #6). A STRONG word says the old
+# arrangement is over for good ("no longer", "anymore", "from now on", "starting <date>", "now on
+# Fridays"). A WEAK word ("moved to", "cancelled", "instead of") is as true of one occurrence as of
+# a series, so it counts only beside an explicit recurrence ("every", "weekly", "Fridays").
+_STRONG_CHANGE_RE = re.compile(
+    r"\b(?:no longer|any ?more|from now on|going forward|"
+    r"starting (?:on |from |next )?(?:\w+ )?(?:\d|mon|tue|wed|thu|fri|sat|sun|next|jan|feb|mar|"
+    r"apr|may|jun|jul|aug|sep|oct|nov|dec)|now (?:on|every|starts|runs|meets|is on|are on))\b",
+    re.IGNORECASE)
+_WEAK_CHANGE_RE = re.compile(
+    r"\b(?:(?:has|have|'s|’s|is|are|was|were) (?:been )?(?:moved|changed|switched|shifted|"
+    r"rescheduled|cancelled|canceled|dropped|stopped)|moved to|changed to|switched to|shifted to|"
+    r"instead of)\b", re.IGNORECASE)
+_RECURRENCE_RE = re.compile(
+    r"\b(?:every|each|weekly|daily|fortnightly|monthly|usual|usually|regular|standing|recurring|"
+    r"series|mondays|tuesdays|wednesdays|thursdays|fridays|saturdays|sundays|weekdays|weekends)\b",
     re.IGNORECASE)
 
-# Something standing: a recurrence, or the kind of thing that recurs.
+# Something standing: the kind of thing that recurs. ("service" was dropped — a restaurant's
+# service is not a schedule.)
 _STANDING_RE = re.compile(
     r"\b(?:every|each|weekly|daily|fortnightly|monthly|regular|usual|usually|standing|recurring|"
     r"class|classes|lesson|lessons|practice|training|session|sessions|club|routine|habit|"
     r"shift|shifts|pickup|pick-up|drop-off|dropoff|appointment|appointments|meeting|meetings|"
-    r"service|swim|swimming|gym|rehearsal)\b", re.IGNORECASE)
+    r"swim|swimming|gym|rehearsal)\b", re.IGNORECASE)
 
 # When: a day, a part of day, or a clock time.
 _WHEN_RE = re.compile(
@@ -56,10 +65,18 @@ _WHEN_RE = re.compile(
     r"weekends?|mornings?|afternoons?|evenings?|nights?|noon|midday|"
     r"\d{1,2}(?::\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.)|\d{1,2}:\d{2})\b", re.IGNORECASE)
 
+# One occurrence or something past, not a standing change: "this Friday's class is cancelled",
+# "tomorrow morning", "I went to the gym this morning instead".
+_ONE_OFF_RE = re.compile(
+    r"\b(?:this (?:morning|afternoon|evening|week|weekend|time|one|monday|tuesday|wednesday|"
+    r"thursday|friday|saturday|sunday)(?:'s|’s)?|today|tonight|tomorrow|yesterday|"
+    r"last (?:\w+)|next (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)(?:'s|’s)?|"
+    r"just (?:this|once)|for once|went|didn'?t go)\b", re.IGNORECASE)
+
 # Not a statement of change.
 _NOT_A_CHANGE_RE = re.compile(
     r"\?\s*$|\b(?:should|could|can|would|shall) (?:I|we|you)\b|\bwhat if\b|\bmaybe\b|"
-    r"\bthinking (?:of|about)\b|\bwondering\b|\bremind me\b", re.IGNORECASE)
+    r"\bthinking (?:of|about)\b|\bwondering\b|\bremind me\b|\bdon'?t feel like\b", re.IGNORECASE)
 
 
 def detect(text: str) -> list[str]:
@@ -68,9 +85,11 @@ def detect(text: str) -> list[str]:
         out: list[str] = []
         for clause in _SPLIT_RE.split(text or ""):
             c = (clause or "").strip()
-            if len(c) < 8 or _NOT_A_CHANGE_RE.search(c):
+            if len(c) < 8 or _NOT_A_CHANGE_RE.search(c) or _ONE_OFF_RE.search(c):
                 continue
-            if _CHANGE_RE.search(c) and _STANDING_RE.search(c) and _WHEN_RE.search(c):
+            changed = bool(_STRONG_CHANGE_RE.search(c)) or (
+                bool(_WEAK_CHANGE_RE.search(c)) and bool(_RECURRENCE_RE.search(c)))
+            if changed and _STANDING_RE.search(c) and _WHEN_RE.search(c):
                 out.append(c[:300])
         return out[:3]
     except Exception as exc:  # noqa: BLE001
@@ -103,12 +122,15 @@ def directive(text: str, clauses: list[str], persona: str | None = None) -> str:
     lines = [
         f"SCHEDULE CHANGE (from code): the user's message states a change to something standing: "
         f"{said}.",
-        "Make the change where it lives, this turn: find the recurring calendar event it is about "
-        "(read_calendar over the next few weeks) and change the series with update_calendar_event "
-        "from the date they give — or the habit below with update_task — so the calendar and the "
-        "plan match what they said. A note alone (write_wisdom) does not change anything. If no "
-        "event or habit matches, or more than one could, ask them one short question instead of "
-        "guessing. Never say it is changed unless the update returned success.",
+        "Only if this is a standing change to something that recurs: find the recurring calendar "
+        "event it is about (read_calendar over the next few weeks) and update it with "
+        "update_calendar_event — that edits EVERY occurrence of the series, past ones included, "
+        "so if they gave a start date or only some weeks change, ask one short question first — "
+        "or change the habit below with update_task, so the calendar and the plan match what "
+        "they said. A note alone (write_wisdom) does not change anything. If it is about one "
+        "occurrence, something already past, or no event or habit matches (or more than one "
+        "could), change nothing in the calendar and ask or answer instead. Never say it is "
+        "changed unless the update returned success.",
     ]
     if habits:
         lines.append("Open habits that may be the one meant: " + "; ".join(habits) + ".")

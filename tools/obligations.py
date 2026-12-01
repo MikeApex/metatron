@@ -2455,7 +2455,20 @@ def _defer_names_other(t: dict, tasks: list[dict], evidence: str) -> bool:
     if parent is not None:
         titles.append(str(parent.get("what") or ""))
     own = frozenset().union(*(_task_tokens(x) for x in titles))
-    return not (said & own)
+    if said & own:
+        return False
+    # Words that are only a reason ("not until Monday, I'm travelling", "too busy") are not a
+    # naming (Fable review 2026-12-01, #4). Refused only when the words name SOME task: they
+    # say "task" outright (the live 11-28 "spare-room cables task"), or they share a word with
+    # a different open task's title.
+    if re.search(r"\btasks?\b", evidence or "", re.IGNORECASE):
+        return True
+    for other in tasks:
+        if other is t or (other.get("status") or "open") != "open":
+            continue
+        if said & _task_tokens(str(other.get("what") or "")):
+            return True
+    return False
 
 
 def _defer(task_id: str, until: str | None, evidence: str | None,

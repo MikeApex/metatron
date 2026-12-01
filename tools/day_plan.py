@@ -4105,15 +4105,22 @@ def _is_travel(x: dict) -> bool:
 
 
 def _is_medication(ref: str | None) -> bool:
-    """A habit linked to a medicine — its reminder is kept on a day the user set aside."""
+    """Kept on a day the user set aside: a medicine — linked to the medication profile, or caught
+    by the name net the project's own dose test uses (`is_required_dose`; Fable review 2026-12-01
+    #7: "Take blood pressure pills" has no link) — and a deadline due that very day, which a
+    blocked day would otherwise hide until it was missed."""
     if not ref:
         return False
     try:
-        from tools.obligations import _find, _load, _split_id
+        from tools.obligations import _find, _load, _split_id, is_required_dose
         t = _find(_load(), _split_id(ref)) or {}
     except Exception:  # noqa: BLE001
         return False
-    return bool(t.get("medication"))
+    if not t:
+        return False
+    if t.get("medication") or is_required_dose(t):
+        return True
+    return t.get("kind") == "deadline" and str(t.get("due") or "") == _today().isoformat()
 
 
 def _blocked_today(persona: str, plan: dict | None) -> bool:

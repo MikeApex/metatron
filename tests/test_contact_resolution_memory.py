@@ -313,16 +313,22 @@ def _():
 # prefetch naming one of them — so code remembers the question and settles it.
 # ---------------------------------------------------------------------------
 
-@check("asked which Bill, then looked up by full name: the answer is kept")
+@check("asked which Bill, then a lookup by full name alone does NOT settle it (Fable review "
+       "12-01 #5: a model reading each candidate by name would store the first one read)")
 def _():
     with _temp_persona_dir():
         _seed()
         assert _is_ambiguous(CRM.read_contact(name="Bill"))
-        # The user says "Reyes, the plumber"; the agent looks him up by full name.
         assert _resolved_id(CRM.read_contact(name="Bill Reyes")) == "c2"
-        again = CRM.read_contact(name="Bill")
-        assert not _is_ambiguous(again), "asked again after the answer was looked up"
-        assert _resolved_id(again) == "c2", again
+        assert _is_ambiguous(CRM.read_contact(name="Bill")), "a lookup alone settled the question"
+
+
+@check("Fable review 12-01 #5: a hedged answer ('not Bill Reyes, the other one') settles nothing")
+def _():
+    import tools.contact_resolution as CR
+    assert CR._HEDGED_RE.search("Not Bill Reyes, the other one")
+    assert CR._HEDGED_RE.search("What do you have on Bill Reyes? Not sure he's the one.")
+    assert not CR._HEDGED_RE.search("Reyes, the plumber")
 
 
 @check("asked which Bill, then an interaction filed by id alone: the answer is kept")
@@ -395,7 +401,7 @@ def _():
         _seed()
         assert _is_ambiguous(CRM.read_contact(name="Bill"))
         assert CRM._questions_path().stat().st_mode & 0o777 == 0o600
-        CRM.read_contact(name="Bill Reyes")
+        CRM.log_interaction(contact_id="c2", summary="boiler quote")
         assert not CRM._questions_path().exists(), "answered question left on disk"
 
 

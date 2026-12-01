@@ -122,6 +122,9 @@ _SUCCESS_CLAIM_RE = re.compile(
 # ... without a routing miss" — the failure word is about a tool call, and the ambiguity rule
 # below would otherwise keep it.
 _EXPLICIT_NO_MISS_RE = re.compile(r"\b(?:without (?:a |any )?routing miss|no routing miss)\b", re.I)
+# A turn in the sentence: what follows is the complaint. Kept by the success rule too.
+_CONTRAST_RE = re.compile(r"\b(?:but|yet|however|although|though|despite|never|nothing was|"
+                          r"according to)\b", re.I)
 
 # "Agents not called successfully" is a failure report that happens to contain the word
 # "successfully" — a real 2026-06-26 event, and the one case that made a naive keyword
@@ -147,7 +150,9 @@ def asserts_routing_success(detail: str) -> bool:
     complaint is ambiguous, and ambiguity resolves in favour of keeping the event.
     """
     text = detail or ""
-    if _EXPLICIT_NO_MISS_RE.search(text):
+    # Decisive only when nothing contradicts it (Fable review 2026-12-01 #9): "claimed no routing
+    # miss BUT Finance was never called" is a real miss reporting a false claim.
+    if _EXPLICIT_NO_MISS_RE.search(text) and not _CONTRAST_RE.search(text):
         return True
 
     claims_success = False
@@ -165,8 +170,10 @@ def asserts_routing_success(detail: str) -> bool:
         return False
 
     # Strip the success phrases before looking for failure words, or the "miss" inside
-    # "without routing miss" reads as a report of a miss.
-    return not _FAILURE_CLAIM_RE.search(_SUCCESS_CLAIM_RE.sub(" ", text))
+    # "without routing miss" reads as a report of a miss. A contrast ("…, yet nothing was
+    # booked") keeps the event as well — the success is somebody's claim, not the finding.
+    stripped = _SUCCESS_CLAIM_RE.sub(" ", text)
+    return not (_FAILURE_CLAIM_RE.search(stripped) or _CONTRAST_RE.search(stripped))
 
 
 # [DB-0902-01] — the second half of the routing-miss noise. A scheduler-opened session has no

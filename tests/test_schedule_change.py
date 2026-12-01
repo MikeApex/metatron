@@ -49,6 +49,13 @@ NOT_CHANGES = [
     "Swim class was great this morning.",                         # no change
     "I no longer like coffee.",                                   # nothing standing, no when
     "We moved the sofa to the other room.",                       # no when, nothing standing
+    # Fable review 2026-12-01 #6 — one occurrence, a past event, or not a schedule at all:
+    "This Friday's swim class is cancelled.",
+    "The team meeting tomorrow morning was cancelled",
+    "My dentist appointment has been moved to Friday at 3pm.",
+    "I went to the gym this morning instead of working.",
+    "I don't feel like going to the gym this evening anymore",
+    "The service at that restaurant on Friday night was awful, we're not going there anymore.",
 ]
 
 
@@ -69,7 +76,8 @@ def _():
     with mock.patch.object(SC, "_matching_habits", return_value=["`ob_1` Swimming"]):
         d = SC.directive(CHANGES[0], SC.detect(CHANGES[0]), "probe")
     assert "SCHEDULE CHANGE (from code)" in d and "update_calendar_event" in d, d
-    assert "write_wisdom" in d and "ask them one short question" in d, d
+    assert "write_wisdom" in d and "ask one short question" in d, d
+    assert "EVERY occurrence" in d and "change nothing in the calendar" in d, d
     assert "`ob_1` Swimming" in d and CHANGES[0] in d, d
 
 

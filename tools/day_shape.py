@@ -230,7 +230,9 @@ def day_blocked(day: date, persona: str | None = None) -> bool:
     task was still nudged at 15:05 and checked at 15:35). A `day_overrides` entry with
     `what: blocked`. Never raises — unreadable is "not blocked", the old behaviour."""
     try:
-        return any(o["what"] == BLOCKED and o["date"] == day.isoformat()
+        # `holds: false` is the undo ("actually I'm working Friday" — Fable review 12-01 #8):
+        # the entry is keyed on (date, what), so it replaces the block.
+        return any(o["what"] == BLOCKED and o["date"] == day.isoformat() and o.get("holds")
                    for o in _entries(read_shape(persona), "day_overrides"))
     except Exception:  # noqa: BLE001
         return False

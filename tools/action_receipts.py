@@ -95,7 +95,28 @@ def _words(text: str) -> set[str]:
     return {w for w in re.findall(r"[a-z][a-z']{3,}", (text or "").lower()) if w not in stop}
 
 
-# --- rule 1: "it failed" when the retry succeeded --------------------------------------------
+# Negation or inability anywhere before the verb: "can't be deferred", "I haven't removed",
+# "it wasn't cleared" are not claims that it happened (Fable review 2026-12-01, #1 and #2).
+_NEGATED_RE = re.compile(
+    r"\b(?:not|never|no|can'?t|cannot|can’t|could ?n[o'’]t|wo ?n[o'’]t be|is ?n[o'’]t|"
+    r"was ?n[o'’]t|have ?n[o'’]t|has ?n[o'’]t|had ?n[o'’]t|did ?n[o'’]t|unable)\b",
+    re.IGNORECASE)
+# The user's own action, not Metatron's: "you deleted his number from your phone".
+_USER_SUBJECT_RE = re.compile(r"\byou(?:'ve|’ve| have| had)?\s+\w*\s*(?:deleted|removed|cleared)",
+                              re.IGNORECASE)
+
+
+def _targets(call) -> set[str]:
+    """What a write was about — a contact, a task, an event — so a retry is a retry of the
+    SAME thing (Fable #3). Every identifying argument counts, so a retry that adds a
+    contact_id to the name it failed on still matches. Empty when the call named nothing (a
+    call that failed for lack of one), which then matches the next success of that tool."""
+    args = getattr(call, "args", {}) or {}
+    return {f"{str(args[k]).strip().lower()}" for k in
+            ("contact_id", "task_id", "uid", "name", "title", "object") if args.get(k)}
+
+
+# --- rule 1: "it failed" when the retry of that same write succeeded -------------------------
 
 _FAILURE_CLAIM_RE = re.compile(
     r"\b(?:attempted and failed|(?:has |have |had )?failed|did ?n[o']t go through|"
@@ -107,78 +128,128 @@ def _false_failure(sentence: str, calls: list) -> str | None:
     if not _FAILURE_CLAIM_RE.search(sentence) or _NOT_A_CLAIM_RE.search(sentence):
         return None
     writes = [c for c in calls if _is_user_write(getattr(c, "name", ""))]
-    if not writes:
+    if not writes or any(_failed(w) for w in writes[-1:]):
         return None
-    last: dict[str, object] = {}
-    retried = set()
-    for c in writes:
-        name = c.name
-        if name in last and _failed(last[name]) and not _failed(c):
-            retried.add(name)
-        last[name] = c
-    # Every user-facing write ended in success, and at least one only after a failed try: a
-    # sentence saying it failed is false. Any write still failing leaves the reply alone.
-    if retried and not any(_failed(c) for c in last.values()):
+    # Each failed write must be followed by a success of the same tool on the same target (or
+    # the failed call named no target). Any failure left unmatched — a different contact, a
+    # different task, a refused defer beside a done — leaves the reply alone.
+    unmatched = False
+    retried = False
+    for i, c in enumerate(writes):
+        if not _failed(c):
+            continue
+        t = _targets(c)
+        later = [d for d in writes[i + 1:] if d.name == c.name and not _failed(d)
+                 and (not t or t & _targets(d))]
+        if later:
+            retried = True
+        else:
+            unmatched = True
+    if retried and not unmatched:
         return "That update went through on a second try."
     return None
 
 
-# --- rule 2: "cleared" when the contact write cleared nothing --------------------------------
+# --- rule 2: "the note has been cleared" when the contact write cleared nothing ---------------
 
+# Narrowed to the live shape (Fable #2): a NOTE said to be cleared/removed by Metatron, in the
+# affirmative. Other fields are removed by replacement (tags, a new phone), which this rule
+# cannot tell from a no-op, so they are never judged here.
 _CLEAR_CLAIM_RE = re.compile(
     r"\b(?:cleared|removed|deleted|erased|wiped|taken off|taken out)\b", re.IGNORECASE)
-_CONTACT_FIELD_RE = re.compile(
-    r"\b(?:note|notes|contact|record|email|phone|number|address|birthday)\b", re.IGNORECASE)
+_NOTE_RE = re.compile(r"\bnotes?\b", re.IGNORECASE)
 
 
 def _clear_backed(call) -> bool:
     args = getattr(call, "args", {}) or {}
     preview = str(getattr(call, "result_preview", "") or "").lower()
-    return bool(args.get("clear_fields")) or "cleared" in preview
+    cleared = args.get("clear_fields") or []
+    return ("cleared" in preview or any("note" in str(f) for f in cleared)
+            or bool(str(args.get("notes") or "").strip()))   # a new note replacing the old
 
 
 def _false_clear(sentence: str, calls: list) -> str | None:
-    if (not _CLEAR_CLAIM_RE.search(sentence) or not _CONTACT_FIELD_RE.search(sentence)
-            or _NOT_A_CLAIM_RE.search(sentence)):
+    m = _CLEAR_CLAIM_RE.search(sentence)
+    if (not m or not _NOTE_RE.search(sentence) or _NOT_A_CLAIM_RE.search(sentence)
+            or _NEGATED_RE.search(sentence[:m.start()]) or _USER_SUBJECT_RE.search(sentence)):
         return None
     ok_writes = [c for c in calls if _is_user_write(getattr(c, "name", "")) and not _failed(c)]
     contact = [c for c in ok_writes if c.name == "write_contact"]
-    # The live shape exactly: a contact write that went through and cleared nothing, and no
-    # other user-facing write that could be what the sentence means.
     if not contact or any(_clear_backed(c) for c in contact):
         return None
     if any(c.name != "write_contact" for c in ok_writes):
         return None
-    return "I haven't actually cleared that yet — it is still on the record."
+    return "I haven't actually cleared that note yet — it is still on the record."
 
 
 # --- rule 3: "deferred" when no defer happened -----------------------------------------------
 
+# Affirmative past only (Fable #1): "I've deferred", "X is deferred", "has been deferred",
+# "won't show until" — never "can't be deferred", "I'll have it deferred", "isn't deferred".
 _DEFER_CLAIM_RE = re.compile(
-    r"\b(?:deferred|(?:is|are|'s|’s) (?:now )?hidden until|won't (?:show|appear|come up) "
-    r"(?:\w+ ){0,6}until|will(?: not|n't) (?:show|appear|come up) (?:\w+ ){0,6}until)\b",
-    re.IGNORECASE)
+    r"\b(?:I(?:'ve|’ve| have)? deferred|(?:is|are|'s|’s|has been|have been) (?:now )?deferred|"
+    r"deferred (?:the|it|that|this|your)|(?:is|are|'s|’s) (?:now )?hidden until|"
+    r"won't (?:show|appear|come up) (?:\w+ ){0,6}until|"
+    r"will(?: not|n't) (?:show|appear|come up) (?:\w+ ){0,6}until)\b", re.IGNORECASE)
 
 
 def _false_defer(sentence: str, calls: list) -> str | None:
-    if not _DEFER_CLAIM_RE.search(sentence) or re.search(r"\?\s*$", sentence):
+    m = _DEFER_CLAIM_RE.search(sentence)
+    if not m or _NOT_A_CLAIM_RE.search(sentence):
         return None
-    if re.search(r"\b(?:shall|should|can|could) I\b|\bwant me to\b|\bwould you like\b",
-                 sentence, re.IGNORECASE):
+    if re.search(r"\b(?:can'?t|cannot|can’t|could ?n[o'’]t|is ?n[o'’]t|was ?n[o'’]t|"
+                 r"have ?n[o'’]t|not) (?:\w+ )?(?:be )?deferred\b", sentence, re.IGNORECASE):
         return None
     defers = [c for c in calls if getattr(c, "name", "") == "update_task"
               and str((getattr(c, "args", {}) or {}).get("action") or "").lower() == "defer"]
-    if not defers:
-        return None          # no defer attempted at all: not this rule's shape — leave it
-    if any(not _failed(c) for c in defers):
-        return None          # one went through; which task is checked upstream
+    if not defers or any(not _failed(c) for c in defers):
+        return None
+    # Only the refusal this rule exists for: the words named a different task. A habit or a
+    # past deadline has its own honest refusal, which the reply may well be relaying.
+    if not any("do not name" in str(getattr(c, "result_preview", "")) for c in defers):
+        return None
     return "I couldn't match that to a task on your list, so nothing was deferred."
+
+
+# --- rule 4: "I've set December 8 as the target" when no write carries that date --------------
+
+_MONTHS = {m: i for i, m in enumerate(
+    ("january", "february", "march", "april", "may", "june", "july", "august", "september",
+     "october", "november", "december"), 1)}
+_DATE_SET_RE = re.compile(
+    r"\bI(?:'ve|’ve| have)? set (?:(?:next |this )?\w+day,? )?(?P<m1>[A-Z][a-z]+) (?P<d1>\d{1,2})"
+    r"(?:st|nd|rd|th)?,? as (?:the|a|your) (?:target|deadline|due date)|"
+    r"\bI(?:'ve|’ve| have)? set (?:a|the|your) (?:target|deadline|due date)\b[^.]{0,80}?"
+    r"\bby (?:(?:next |this )?\w+day,? )?(?P<m2>[A-Z][a-z]+) (?P<d2>\d{1,2})", re.IGNORECASE)
+
+
+def _false_date(sentence: str, calls: list) -> str | None:
+    m = _DATE_SET_RE.search(sentence)
+    if not m or _NOT_A_CLAIM_RE.search(sentence):
+        return None
+    month = _MONTHS.get((m.group("m1") or m.group("m2") or "").lower())
+    day = int(m.group("d1") or m.group("d2") or 0)
+    if not month or not 1 <= day <= 31:
+        return None
+    mmdd = f"-{month:02d}-{day:02d}"
+    ok = [c for c in calls if _is_user_write(getattr(c, "name", "")) and not _failed(c)]
+    if any(mmdd in json_text(getattr(c, "args", {})) for c in ok):
+        return None
+    return "I haven't actually put a date on that yet."
+
+
+def json_text(args) -> str:
+    try:
+        import json
+        return json.dumps(args or {}, default=str)
+    except Exception:  # noqa: BLE001
+        return str(args)
 
 
 # --- amend -----------------------------------------------------------------------------------
 
 _RULES = (("false_failure", _false_failure), ("false_clear", _false_clear),
-          ("false_defer", _false_defer))
+          ("false_defer", _false_defer), ("false_date", _false_date))
 
 
 def amend(text: str, calls: list | None = None) -> str:

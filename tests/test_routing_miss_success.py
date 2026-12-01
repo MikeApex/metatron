@@ -146,6 +146,10 @@ GENUINE_1201 = [
     "Coordinator missed locating it in context, requiring Work & Vocation / Logistics to "
     "search messages or records.",
     "Coordinator should have routed to the correct specialist (Relationships) for the contact.",
+    # Fable review 2026-12-01 #9 — a false claim reported, not made:
+    "Coordinator claimed no routing miss but Finance was never called for the budget question.",
+    "No specialist was needed according to Coordinator, yet user asked to book a flight and "
+    "nothing was booked.",
 ]
 
 # Noise the guard deliberately does NOT catch: these assert nothing about success, they

@@ -76,6 +76,12 @@ COMMON_WORD_NAMES = frozenset({
 
 # --- the words a contact answers to -----------------------------------------------------------
 
+
+# Words that name a candidate without choosing them — a settle is skipped on these.
+_HEDGED_RE = re.compile(
+    r"\b(?:not|no|n't|isn't|wasn't|neither|nor|other one|the other|different|wrong|unsure|"
+    r"not sure|maybe|either)\b|n['’]t\b", re.IGNORECASE)
+
 def _words(value) -> list[str]:
     from tools.heard_names import _TOKEN_RE
     return [_POSSESSIVE_RE.sub("", w).strip("'-").lower()
@@ -477,7 +483,11 @@ def people_block(directive: str, user_text: str, today: date,
             # one person named here answers), re-resolve so the stored answer settles the name
             # in this same block, then note each name still ambiguous as asked. Not on a
             # scheduled run — no user words, so nobody was asked anything.
-            if CRM._settle_questions([c.get("id") for c in got["resolved"]], "people"):
+            # Only an answer that picks someone settles it: "not Marcus Delgado, the other
+            # one" and "not sure he's the one" name a candidate without choosing them
+            # (Fable review 2026-12-01 #5) — the question stays open and is asked again.
+            if (not _HEDGED_RE.search(str(user_text or ""))
+                    and CRM._settle_questions([c.get("id") for c in got["resolved"]], "people")):
                 got = resolve([directive, user_text], contacts, cache)
             for word, matches in got["ambiguous"]:
                 CRM._note_question(word, matches)
