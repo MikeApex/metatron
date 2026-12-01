@@ -10,8 +10,9 @@ core/orchestrator.py: `record_run` after a Logistics run in `_run_single_agent`,
 Never a tool, never in a schema.
 
 What a user notices:
-- **M13.** The day's log says what Logistics actually did — the events it put on the calendar,
-  the reminders it set, the horizon items it filed — written from the calls that ran, not from
+- **M13.** The day's log says what Logistics actually did — the events it put on the calendar
+  or took off it, the reminders it set, the horizon items it filed, the invitations that went
+  (title, date and how many; never an address or a note) — written from the calls that ran, not from
   the model's recollection of them, and kept across every run that day. (Logistics no longer
   needs a model round to write it: measured, it spent one on 57 of 99 calls.)
 - **M12.** Nothing here records a "pending" item. Waiting on someone else is a ledger `waiting`
@@ -46,9 +47,16 @@ from datetime import datetime, timedelta
 logger = logging.getLogger(__name__)
 
 SUBKEY = "recorded_by_code"
-LISTS = ("events_scheduled", "reminders_set", "horizon_items", "coordination_opportunities")
+# What was done, from the calls that ran; then the one prose-derived list (user turns only).
+ACTION_LISTS = ("events_scheduled", "reminders_set", "horizon_items", "events_removed",
+                "invites_sent")
+LISTS = (*ACTION_LISTS, "coordination_opportunities")
 MAX_COORDINATION = 5
 _TEXT_CHARS = 300
+# A title read back from the calendar rather than given by the model (a deleted event, an
+# invited one) was written by whoever owns that event — possibly a stranger's invite. Kept
+# shorter, and dropped entirely when it carries an instruction-like phrase.
+_CALENDAR_TITLE_CHARS = 120
 
 _WRITE_LOCK = threading.Lock()      # read-append-write of today's sub-dict is one step
 _REVERIFY_LOCKS: dict[str, threading.Lock] = {}   # per persona: one user never waits on another
@@ -90,9 +98,45 @@ def _short(value) -> str:
     return text[:_TEXT_CHARS]
 
 
+def _calendar_title(value) -> str:
+    """A title the calendar holds (not one the model sent), shortened; "" when it carries an
+    instruction-like phrase — the day log is read back into prompts unwrapped."""
+    text = _short(value)[:_CALENDAR_TITLE_CHARS]
+    try:
+        from tools.untrusted import contains_injection_markers
+        if contains_injection_markers(text):
+            return ""
+    except Exception:  # noqa: BLE001
+        return ""
+    return text
+
+
+def _removed_row(tc, a: dict) -> dict | None:
+    """A delete that went through: the uid it was given, and — from tools.caldav's in-process
+    note of what it removed — the event's title and start. Only a `"success": true` result
+    counts (a not-found or refused delete returns an error, traced ok=False)."""
+    if '"success": true' not in str(tc.result_preview or ""):
+        return None
+    uid = _short(a.get("uid"))
+    row = {"tool": tc.name, "uid": uid}
+    try:
+        from tools.caldav import deleted_event
+        gone = deleted_event(str(a.get("uid") or ""))
+    except Exception:  # noqa: BLE001
+        gone = {}
+    title = _calendar_title(gone.get("title"))
+    if title:
+        row["title"] = title
+    if gone.get("start"):
+        row["start"] = _short(gone.get("start"))
+    return row
+
+
 def actions_from(agent_rec) -> dict[str, list[dict]]:
-    """The run's successful calendar, reminder and horizon calls, from its own trace record."""
-    out: dict[str, list[dict]] = {k: [] for k in LISTS[:3]}
+    """The run's successful calendar, reminder and horizon calls, from its own trace record.
+    `invites_sent` is always empty here: an invitation is sent only when the user approves it
+    in the app, outside any run — `record_invite_sent` writes that one."""
+    out: dict[str, list[dict]] = {k: [] for k in ACTION_LISTS}
     if agent_rec is None:
         return out
     for turn in getattr(agent_rec, "turns", []) or []:
@@ -126,6 +170,10 @@ def actions_from(agent_rec) -> dict[str, list[dict]]:
             elif tc.name == "record_horizon_item":
                 out["horizon_items"].append({"tool": tc.name, "title": _short(a.get("title")),
                                              "date": _short(a.get("date"))})
+            elif tc.name == "delete_calendar_event":
+                row = _removed_row(tc, a)
+                if row:
+                    out["events_removed"].append(row)
     return out
 
 
@@ -176,7 +224,47 @@ def _key(list_name: str, row: dict) -> tuple:
         return (row.get("tool"), str(row.get("name") or "").casefold(), row.get("when") or "")
     if list_name == "horizon_items":
         return (row.get("tool"), str(row.get("title") or "").casefold(), row.get("date") or "")
+    if list_name in ("events_removed", "invites_sent"):
+        return (row.get("tool"), row.get("uid") or str(row.get("title") or "").casefold(),
+                row.get("start") or "")
     return ("coordination", str(row.get("text") or "").casefold())
+
+
+def _append(new: dict[str, list[dict]]) -> dict | None:
+    """Read today's `logistics.recorded_by_code`, append `new` de-duplicated, write it back.
+    A second invitation to the same event adds to that row's `recipients` count rather than
+    a row of its own. Returns what was written, or None when nothing was new."""
+    from tools.logger import read_log, write_log
+    stamp = datetime.now().isoformat(timespec="seconds")
+    with _WRITE_LOCK:
+        day = read_log() or {}
+        stored = ((day.get("logistics") or {}) if isinstance(day.get("logistics"), dict)
+                  else {}).get(SUBKEY)
+        stored = stored if isinstance(stored, dict) else {}
+        merged: dict[str, list] = {}
+        added = 0
+        for name in LISTS:
+            rows = [r for r in (stored.get(name) or []) if isinstance(r, dict)]
+            index = {_key(name, r): i for i, r in enumerate(rows)}
+            for row in new.get(name) or []:
+                k = _key(name, row)
+                if k in index:
+                    if name == "invites_sent":
+                        prior = rows[index[k]]
+                        rows[index[k]] = {**prior, "at": stamp, "recipients":
+                                          int(prior.get("recipients") or 1)
+                                          + int(row.get("recipients") or 1)}
+                        added += 1
+                    continue
+                index[k] = len(rows)
+                rows.append({**row, "at": stamp})
+                added += 1
+            if rows:
+                merged[name] = rows
+        if not added:
+            return None
+        write_log({"logistics": {SUBKEY: merged}})
+    return merged
 
 
 def record_run(agent_rec, output: str, user_turn: bool) -> dict | None:
@@ -188,33 +276,30 @@ def record_run(agent_rec, output: str, user_turn: bool) -> dict | None:
         new["coordination_opportunities"] = coordination_from(output) if user_turn else []
         if not any(new.values()):
             return None
-        from tools.logger import read_log, write_log
-        stamp = datetime.now().isoformat(timespec="seconds")
-        with _WRITE_LOCK:
-            day = read_log() or {}
-            stored = ((day.get("logistics") or {}) if isinstance(day.get("logistics"), dict)
-                      else {}).get(SUBKEY)
-            stored = stored if isinstance(stored, dict) else {}
-            merged: dict[str, list] = {}
-            added = 0
-            for name in LISTS:
-                rows = [r for r in (stored.get(name) or []) if isinstance(r, dict)]
-                keys = {_key(name, r) for r in rows}
-                for row in new.get(name) or []:
-                    k = _key(name, row)
-                    if k in keys:
-                        continue
-                    keys.add(k)
-                    rows.append({**row, "at": stamp})
-                    added += 1
-                if rows:
-                    merged[name] = rows
-            if not added:
-                return None
-            write_log({"logistics": {SUBKEY: merged}})
-        return merged
+        return _append(new)
     except Exception as exc:  # noqa: BLE001 — bookkeeping must never fail the run
         logger.warning(f"[logistics_log] run not recorded: {exc}")
+        return None
+
+
+def record_invite_sent(result) -> dict | None:
+    """An invitation the user approved and the server sent (tools.confirm.execute), appended to
+    today's `invites_sent`: the event's uid, title and start, and a recipient count — never the
+    address or the covering note. Only a result with status `invitation_sent` counts. The
+    persona is bound by the caller. Returns what was written, or None. Never raises."""
+    try:
+        if not (isinstance(result, dict) and result.get("status") == "invitation_sent"):
+            return None
+        row = {"tool": "send_calendar_invite", "uid": _short(result.get("uid")),
+               "recipients": 1}
+        title = _calendar_title(result.get("event"))
+        if title:
+            row["title"] = title
+        if result.get("start"):
+            row["start"] = _short(result.get("start"))
+        return _append({"invites_sent": [row]})
+    except Exception as exc:  # noqa: BLE001 — bookkeeping must never fail the send's report
+        logger.warning(f"[logistics_log] invitation not recorded: {exc}")
         return None
 
 
