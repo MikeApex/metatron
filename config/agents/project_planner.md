@@ -9,7 +9,10 @@ JSON object.
 
 One JSON object: `today` and `timezone`; `end_state` (its `title`, what doing it looks like
 (`what`), its `deadline`, whether it is a `goal` or a `task`, and `size_given` — the size it was
-checked at: S one sitting, M hours to days with one end date, L recurring time for weeks or more);
+checked at: S one sitting, M hours to days with one end date, L recurring time for weeks or more;
+and `open_questions` when present — questions a specialist raised about it that the user was not
+asked: settle each in the plan, as a step that finds the answer or a safe assumption, never as a
+question to the user);
 `weekly_minutes` (time a week the user can give it, if they said); `note` (what they said that
 shapes the steps); `limits` (`max_step_minutes`, `max_steps`); `open_tasks` (things already on
 their list that may be steps of this — each with an `id`); and `playbook`, the method for this kind
