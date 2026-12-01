@@ -4473,7 +4473,20 @@ def _idle_minutes(persona: str) -> float | None:
 
 def _near_fixed(persona: str) -> str | None:
     """The fixed-session shield (review R1-6): `core.scheduler.near_fixed_session`, the scan the
-    scheduler's own check-ins yield by, read at the planner's clock."""
+    scheduler's own check-ins yield by, read at the planner's clock — a session still AHEAD only,
+    because only one still to come can carry a nudge."""
+    return _fixed_session_scan(persona, both_sides=False)
+
+
+def _near_session(persona: str) -> str | None:
+    """The same scan, both directions: a conversational fixed session within the window ahead
+    OR just run — as the scheduler applies it to the check-in job (`_near_fixed_job_blocks`: "a
+    check-in landing seven minutes after the morning brief is as redundant as one landing seven
+    minutes before it"). For the empty-day check-in, which replaces that job (finding 33)."""
+    return _fixed_session_scan(persona, both_sides=True)
+
+
+def _fixed_session_scan(persona: str, both_sides: bool) -> str | None:
     try:
         from core import scheduler as S
         fn = getattr(S, "near_fixed_session", None)
@@ -4493,8 +4506,8 @@ def _near_fixed(persona: str) -> str | None:
                                     and (v.get("agent") == "coordinator" or k in names)}}
         now = _now()
         hit = fn(cfg, now)
-        if not hit:
-            return None
+        if not hit or both_sides:
+            return hit or None
         # Only a session still AHEAD carries the nudge (Fable diff review #3): the scan is
         # |now − session| ≤ window, so a nudge due 07:50 after a 07:30 brief was carried into a
         # session that had already run. A session ahead by d ≤ window is still within the window
@@ -4515,6 +4528,20 @@ _CARRY_GRACE = timedelta(minutes=45)
 
 _EMPTY_DAY_CHECKIN = (" Nothing is planned for the rest of today. Do not tell the user nothing "
                       "needs their attention — ask what's going on with them.")
+
+
+def _checkins_paused(persona: str) -> str | None:
+    """The check-in job the empty-day check-in replaces (`replaces_jobs`), when the user paused it
+    in conversation ("stop the check-ins", tools/routines) — the twin of the scheduler's own gate
+    for that job, which `_day_plan_owns` now skips (review finding 33). Read on every tick, so a
+    resume takes effect on the next one. An unreadable pause store is not a pause, as in the
+    scheduler."""
+    try:
+        from tools.routines import paused_checkins
+        paused = paused_checkins(persona)
+        return next((n for n in (_cfg().load().get("replaces_jobs") or []) if n in paused), None)
+    except Exception:  # noqa: BLE001
+        return None
 
 
 def _checkin_prompt(persona: str) -> str:
@@ -4610,6 +4637,14 @@ def nudge_tick() -> str | dict:
         _mark(persona, day, due, outcome)
     elif (_flag("owns_checkins") and not blocked and _empty_day(plan, now)
           and _checkin_due(state, day, now, idle)):
+        # Review finding 33: a check-in the user paused stays paused here too, and one landing
+        # within the window either side of a brief or close yields to it, as the fixed job did.
+        paused = _checkins_paused(persona)
+        if paused:
+            return f"nudges: check-in paused by the user ({paused})"
+        near = _near_session(persona)
+        if near:
+            return f"nudges: check-in yields to a fixed session ({near})"
         from core.remote_client import send_one
         # The fixed job's prompt is kept verbatim — session_kind() matches on it to load the
         # scheduled-session conduct — but it was written for a check-in that fired all day
