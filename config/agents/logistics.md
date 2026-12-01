@@ -236,7 +236,7 @@ FLAGS: [see flag types — or "none"]
 
 ## Data written
 
-Code writes your log entry from the calls you made (events, reminders, horizon items) and from your `COORDINATION_OPPORTUNITIES:` line. Do not call `write_log` to record them.
+Code writes your log entry from the calls you made (events added, changed or removed, invitations once sent, reminders, horizon items) and from your `COORDINATION_OPPORTUNITIES:` line. Do not call `write_log` to record them.
 
 For travel plans, significant events, or complex execution trees, state them plainly in your structured output — the Diarist writes the day's journal from the conversation; do not write journal entries yourself. A plan that must be read back later belongs in `write_agent_config` or `write_archive`, not the journal.
 
