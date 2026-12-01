@@ -38,6 +38,7 @@ O._now = lambda: _CLOCK["now"]
 A._get_timezone = lambda: "Europe/London"
 _PERSONA = "dp_test"
 _REAL_NEAR_FIXED = D._near_fixed        # captured before any check stubs it
+_REAL_NEAR_SESSION = D._near_session
 
 _GOALS = """quarterly:
 - id: q1
@@ -682,6 +683,7 @@ def _no_gates():
     D._quiet_now = lambda persona: False
     D._idle_minutes = lambda persona: 500.0
     D._near_fixed = lambda persona: None
+    D._near_session = lambda persona: None
 
 
 @check("nudge_tick: off unless flagged; batches due items into ONE wake; held → no notify")
@@ -837,6 +839,48 @@ def _():
     D._idle_minutes = lambda persona: 60.0
     _CLOCK["now"] += timedelta(hours=4)
     assert D.nudge_tick() == "nudges: nothing due"           # idle too short
+
+
+@check("empty-day check-in, review finding 33: a paused check-in stays paused, and one within the "
+       "window either side of a brief or close yields to it")
+def _():
+    from unittest import mock
+    import core.scheduler as S
+    import tools.routines as RT
+    _fresh("checkin_paused")
+    _EVENTS_NOW["v"] = []
+    D.refresh_snapshot(_PERSONA)
+    _no_gates()
+    _flags(nudges=True, owns_checkins=True)
+    _stub_send("How's the day going?")
+    replaced = C.load()["replaces_jobs"][0]
+    # Paused in conversation ("stop the check-ins"): nothing is sent, tick after tick.
+    with mock.patch.object(RT, "paused_checkins", return_value=frozenset({replaced})):
+        out = D.nudge_tick()
+        assert isinstance(out, str) and "paused" in out, out
+        assert D.nudge_tick() == out and not _CALLS["send"], _CALLS["send"]
+    # Resumed: the next tick checks in as before.
+    with mock.patch.object(RT, "paused_checkins", return_value=frozenset()):
+        assert isinstance(D.nudge_tick(), dict) and len(_CALLS["send"]) == 1
+    # The real scan, both sides of a 20:00 close run by the Coordinator.
+    _fresh("checkin_near_close")
+    D.refresh_snapshot(_PERSONA)
+    _no_gates()
+    _flags(nudges=True, owns_checkins=True)
+    D._near_session = _REAL_NEAR_SESSION
+    _stub_send("How's the day going?")
+    cfg = {"quiet_hours": {"start": "23:00", "end": "07:00"},
+           "schedules": {"evening_close": {"enabled": True, "time": "20:00", "days": "daily",
+                                           "agent": "coordinator"}}}
+    with mock.patch.object(S, "_load_config", return_value=cfg):
+        for hm in ((19, 35), (20, 10)):
+            _CLOCK["now"] = datetime(2026, 10, 26, *hm)
+            out = D.nudge_tick()
+            assert isinstance(out, str) and "evening_close" in out, (hm, out)
+        assert not _CALLS["send"], _CALLS["send"]
+        _CLOCK["now"] = datetime(2026, 10, 26, 21, 0)
+        assert isinstance(D.nudge_tick(), dict) and len(_CALLS["send"]) == 1
+    D._near_session = lambda persona: None
 
 
 # --- the Fable diff review's findings (archive/plans/fable_review_day_planner_stage_a_2026-10-24.md)

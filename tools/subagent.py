@@ -34,6 +34,13 @@ CODE_ONLY_AGENTS = frozenset({
     "data_object_matcher",
 })
 
+# RETIRED AGENTS — an instruction file may stay in the tree for the record, but nothing
+# dispatches to one: no routing entry exists, so a run raised in the router and the
+# Synthesizer was told an area was unavailable. The Time Director was folded into the
+# Synthesizer; its aliases left core/orchestrator._AGENT_NAME_MAP on 2026-12-01, and this
+# refuses the name itself, from the Coordinator's list and from run_subagent alike.
+RETIRED_AGENTS = frozenset({"time_director"})
+
 
 def _code_only_refusal(agent_name: str) -> str | None:
     """The refusal for a code-only agent, or None for any other name.
@@ -52,6 +59,9 @@ def _code_only_refusal(agent_name: str) -> str | None:
             f"Error: '{agent_name}' cannot be called as a sub-agent — it runs only from "
             f"the system's own code. Carry on without it."
         )
+    if norm in RETIRED_AGENTS:
+        logger.warning(f"[subagent] refused dispatch of retired agent {agent_name!r}")
+        return f"Error: '{agent_name}' is not available. Carry on without it."
     return None
 
 

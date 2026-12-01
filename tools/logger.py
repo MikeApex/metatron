@@ -225,6 +225,26 @@ def _logs_dir() -> Path:
     return persona_data_dir() / "logs"
 
 
+def log_today(persona: str | None = None) -> str:
+    """Today's day-file date, YYYY-MM-DD: the bound persona's LEDGER day — its timezone and its
+    `day_starts` boundary, the same "today" the task ledger, the day plan and prefetch use
+    (tools.obligations._today). `persona` binds one for the read; default the bound one. So a
+    check-in written at 01:30 by a user whose day starts at 04:00 is filed under the day they
+    are still in, not the server's next date — and every reader that defaults to "today" opens
+    the file a default write went to.
+
+    No persona bound, or no profile/store to read: the server's calendar date, which is the
+    behaviour before this existed. Never raises."""
+    try:
+        from tools.obligations import _today
+        if persona:
+            with persona_scope(persona):
+                return _today().isoformat()
+        return _today().isoformat()
+    except Exception:  # noqa: BLE001
+        return date.today().isoformat()
+
+
 def _deep_merge(base: dict, incoming: dict) -> dict:
     """
     Merge `incoming` into `base`, recursing into nested dicts.
@@ -488,9 +508,10 @@ def _strip_medications(content: dict) -> tuple[dict, list[str]]:
 
 def _stamp_medications(content: dict) -> dict:
     """Each kept `health.medications_logged` entry stamped `logged_at` — when it was written, on
-    the persona's own clock (second review, finding 5). The log FILE is dated by the machine's
-    calendar; the medication view places an entry on the persona's ledger day by this stamp, so
-    a dose logged at 01:30 on a day that starts at 04:00 counts for the day the user was still in.
+    the persona's own clock (second review, finding 5). A default-date write is filed under the
+    persona's ledger day (log_today); files from before that were dated by the machine's calendar,
+    and the medication view places an entry on the persona's ledger day by this stamp, so a dose
+    logged at 01:30 on a day that starts at 04:00 counts for the day the user was still in.
     Always overwritten: a time a model chose is not evidence of when anything was written (the
     `_WRITTEN_AT_KEY` rule)."""
     health = content.get("health")
@@ -720,7 +741,8 @@ def write_log(content: dict | None = None, log_date: str = "") -> str:
     Write a daily log entry to data/logs/YYYY-MM-DD.json.
 
     Args:
-        log_date: Date string in YYYY-MM-DD format. Defaults to today if empty.
+        log_date: Date string in YYYY-MM-DD format. Defaults to the user's today if empty —
+            their ledger day (log_today), not the server's calendar date.
         content: Dictionary of log fields (mood, energy, focus, tasks, etc.)
 
     Returns:
@@ -748,8 +770,9 @@ def write_log(content: dict | None = None, log_date: str = "") -> str:
     # replace the statement before it.
     content, intention_entry = _split_intention(content)
 
+    today = log_today()
     if not log_date:
-        log_date = date.today().isoformat()
+        log_date = today
     else:
         # [DB-0809-12]: a specialist computing "today" itself, rather than reading the
         # clock line every directive carries, has invented a wrong year before — a
@@ -765,10 +788,10 @@ def write_log(content: dict | None = None, log_date: str = "") -> str:
         except ValueError:
             return (f"Error: log_date {log_date!r} is not a valid YYYY-MM-DD date. "
                     f"Omit it to default to today.")
-        drift_days = abs((parsed - date.today()).days)
+        drift_days = abs((parsed - date.fromisoformat(today)).days)
         if drift_days > 7:
             return (f"Error: log_date {log_date!r} is {drift_days} days from today "
-                    f"({date.today().isoformat()}) — refused as a likely hallucinated "
+                    f"({today}) — refused as a likely hallucinated "
                     f"date rather than a real backdate. Use the date from your clock "
                     f"line, or omit log_date to default to today.")
 
@@ -854,13 +877,14 @@ def read_log(log_date: str = "") -> dict:
     Read a daily log entry from data/logs/YYYY-MM-DD.json.
 
     Args:
-        log_date: Date string in YYYY-MM-DD format. Defaults to today if empty.
+        log_date: Date string in YYYY-MM-DD format. Defaults to the user's today if empty —
+            their ledger day (log_today), the same file a default write_log goes to.
 
     Returns:
         Log contents as a dictionary, or empty dict if no log exists.
     """
     if not log_date:
-        log_date = date.today().isoformat()
+        log_date = log_today()
 
     log_path = _logs_dir() / f"{log_date}.json"
 
@@ -1088,7 +1112,10 @@ WRITE_LOG_SCHEMA = {
         "properties": {
             "log_date": {
                 "type": "string",
-                "description": "Date in YYYY-MM-DD format. Leave empty for today.",
+                "description": ("Date in YYYY-MM-DD format. Leave empty for the user's "
+                                "current day — by their timezone and the hour their day "
+                                "starts, so a late-night entry goes to the day they are "
+                                "still in."),
             },
             "content": {
                 "type": "object",
@@ -1113,7 +1140,10 @@ READ_LOG_SCHEMA = {
         "properties": {
             "log_date": {
                 "type": "string",
-                "description": "Date in YYYY-MM-DD format. Leave empty for today.",
+                "description": ("Date in YYYY-MM-DD format. Leave empty for the user's "
+                                "current day — by their timezone and the hour their day "
+                                "starts, so a late-night entry goes to the day they are "
+                                "still in."),
             },
         },
         "required": [],

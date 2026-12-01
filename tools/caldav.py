@@ -1691,6 +1691,29 @@ def _note_plan_write() -> None:
         pass
 
 
+# What a deletion removed, by (persona, uid), for tools/logistics_log to record in the day log:
+# the call's only argument is the uid, and once deleted the event cannot be read back. Kept here
+# rather than in the tool's result so the event's title (written by whoever sent the invite) is
+# not handed to the model unwrapped. In-process only, at most _DELETED_CAP entries, oldest dropped
+# first; a restart loses it, and the log then records the uid alone.
+_DELETED_CAP = 64
+_DELETED: dict[tuple[str, str], dict] = {}
+
+
+def _note_deleted(uid: str, event: dict) -> None:
+    from core.persona import current_persona
+    _DELETED[(current_persona() or "", uid)] = {"title": str(event.get("title") or ""),
+                                               "start": str(event.get("start") or "")}
+    while len(_DELETED) > _DELETED_CAP:
+        _DELETED.pop(next(iter(_DELETED)))
+
+
+def deleted_event(uid: str) -> dict:
+    """{"title", "start"} of an event this process deleted for the bound persona, or {}."""
+    from core.persona import current_persona
+    return dict(_DELETED.get((current_persona() or "", uid)) or {})
+
+
 def delete_calendar_event(uid: str) -> dict:
     """
     Delete a calendar event by UID.
@@ -1720,6 +1743,7 @@ def delete_calendar_event(uid: str) -> dict:
     except requests.RequestException as e:
         return {"error": f"Failed to delete calendar event: {e}{_auth_hint(e)}"}
 
+    _note_deleted(uid, existing)
     _note_plan_write()
     return {"success": True, "uid": uid}
 

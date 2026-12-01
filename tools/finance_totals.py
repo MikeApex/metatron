@@ -157,6 +157,13 @@ def _period_bounds(day: date, kind: str) -> tuple[date, date]:
     return start, nxt - timedelta(days=1)
 
 
+def _log_today() -> date:
+    """The user's day — the file a default write_log goes to (tools.logger.log_today), so the
+    figures after a 01:30 write on a day that starts at 04:00 are the period it was filed in."""
+    from tools.logger import log_today
+    return date.fromisoformat(log_today())
+
+
 class _Unreadable(Exception):
     pass
 
@@ -189,7 +196,7 @@ def period_figures(persona: str | None = None, day: date | None = None) -> dict:
     out: dict = {"ok": False}
     try:
         with persona_scope(resolve_persona(persona)):
-            day = day or date.today()
+            day = day or _log_today()
             budget, budget_state = _read_budget()
             kind = (budget or {}).get("period") or "month"
             start, end = _period_bounds(day, kind)
@@ -265,7 +272,7 @@ def first_seen(persona: str | None = None, day: date | None = None) -> list[dict
     from core.persona import persona_scope, resolve_persona
     try:
         with persona_scope(resolve_persona(persona)):
-            day = day or date.today()
+            day = day or _log_today()
             window_start = day - timedelta(days=FIRST_SEEN_WINDOW_DAYS - 1)
             seen: dict[tuple[str, str], dict] = {}
             history_before_window = False

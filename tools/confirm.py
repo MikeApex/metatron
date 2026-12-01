@@ -615,5 +615,15 @@ def execute(token: str, persona: str | None = None) -> dict:
         return {"status": "failed", "action": action, "description": description,
                 "message": failure, "result": result}
 
+    # A sent invitation is a calendar fact, and this is the only place one is ever sent — the
+    # Logistics run that proposed it saw only PENDING_CONFIRMATION. Recorded in the day log's
+    # code-written part (title, date, recipient count); never raises.
+    if action == "send_calendar_invite":
+        try:
+            from tools.logistics_log import record_invite_sent
+            record_invite_sent(result)
+        except Exception:  # noqa: BLE001 — the send happened; the report must still say so
+            pass
+
     return {"status": "executed", "action": action, "description": description,
             "result": result}

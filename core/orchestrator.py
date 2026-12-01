@@ -963,7 +963,6 @@ _AGENT_NAME_MAP = {
     "research agent": "research_agent",
     "goals interviewer": "goals_interviewer",
     "pattern miner": "pattern_miner",
-    "time director": "time_director",
     # Single-word abbreviations: Flash-Lite sometimes shortens multi-word names
     "research": "research_agent",
     "mental": "mental_wellbeing",
@@ -973,8 +972,12 @@ _AGENT_NAME_MAP = {
     "recreation": "recreation_hobbies",
     "goals": "goals_interviewer",
     "pattern": "pattern_miner",
-    "time": "time_director",
 }
+# The retired Time Director's aliases ("time director", "time") are gone: it was folded into the
+# Synthesizer and has no routing entry, so a dispatch raised in the router and the Synthesizer
+# was told the user's schedule was unavailable. normalize_agent_name's generic fallback still
+# turns "Time Director" into its file name, so the name itself is refused at dispatch —
+# tools.subagent.RETIRED_AGENTS.
 
 
 def normalize_agent_name(name: str, name_map: dict[str, str] | None = None) -> str:
@@ -1314,8 +1317,11 @@ def load_recent_context(persona: str | None = None, days: int = 5, audience: str
         except Exception:
             pass
 
-    # Recent logs (short-term: last N days)
-    today = date.today()
+    # Recent logs (short-term: last N days). "Today" is the user's ledger day — the file a
+    # default write_log goes to — so between midnight and their `day_starts` the day they are
+    # still in is the one rendered as today, field by field.
+    from tools.logger import log_today
+    today = date.fromisoformat(log_today(persona))
     recent_entries = []
     for i in range(days):
         d = (today - timedelta(days=i)).isoformat()
@@ -8026,7 +8032,6 @@ def _drop_unprompted_clinical_flags(outputs: dict, user_turn: bool) -> dict:
 # therefore degrades to something vague and safe, not to a leak.
 _UNAVAILABLE_CONSEQUENCE = {
     "logistics": "their calendar, travel and day-to-day arrangements",
-    "time_director": "their schedule and the shape of the day",
     "relationships": "what is on file about the people in their life",
     "finance": "their spending and money picture",
     "physical_health": "their training, sleep and medication record",
@@ -8491,10 +8496,14 @@ def _dispatch_from_coordinator(
         # and are reached only through their own callers. The Coordinator's list is model
         # output, so a name it writes must not reach one — the same refusal run_subagent makes
         # (multi-user plan § 4.11, review P4; this second door found in the Stage 2 build).
-        from tools.subagent import CODE_ONLY_AGENTS
+        from tools.subagent import CODE_ONLY_AGENTS, RETIRED_AGENTS
         if agent in CODE_ONLY_AGENTS:
             logger.warning(f"[PIPELINE] refused Coordinator dispatch to code-only agent {agent}")
             _trace(f"[PIPELINE] {agent} refused (code-only)")
+            continue
+        if agent in RETIRED_AGENTS:
+            logger.warning(f"[PIPELINE] refused Coordinator dispatch to retired agent {agent}")
+            _trace(f"[PIPELINE] {agent} refused (retired)")
             continue
 
         # [DB-0822-05] No user speech this session, no journal entry. See the `user_turn`
