@@ -231,7 +231,12 @@ cap, and the builds freed the room. Reasoning: `archive/log/` § 2026-11-26.*
   - Tests: `test_crm_contact_info_merge` 16/16, `test_task_defer` 12/12.
   - **Closes on:** after deploy, "clear the note on <contact>" clears it, and a defer naming no
     open task gets a question, not a write.
-  The approval-card half of the same Inbox entries is a decision, not a bug. A card appears only
+  **Approval-card half ruled and built 2026-12-01 (Mike, decision 2: "show a card for new
+  people to confirm spelling and details").** Every new contact now raises a card showing the
+  name as it will be saved, plus its details, and the near-match list when there is one. Imports
+  still do not ask. `tools/crm.py`; `relationships.md` says it waits on approval.
+  `tests/test_crm_dedup_guards.py` 19/19. Five suites' fixtures approve their creation cards via
+  `tests/_crm_new_contact.py`. A card appears only
   on a near-match (`_dedup_candidates`, `tools/crm.py`), which is why Aaron and Jess got one and
   Errol didn't. It is Mike's decision 2 in the 12-01 sweep.
   @kind: bug

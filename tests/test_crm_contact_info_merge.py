@@ -26,6 +26,10 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 import tools.confirm as CF  # noqa: E402
 import tools.crm as CRM  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _crm_new_contact import auto_approve_new_contacts  # noqa: E402
+auto_approve_new_contacts(CRM)   # creation cards approved as a user would (12-01)
+
 import tools.profile as PR  # noqa: E402
 
 _results: list[tuple[str, bool, str]] = []

@@ -910,7 +910,7 @@ def _apply_one(row: dict) -> tuple[bool, str]:
         # write_contact raised its OWN card — a near-match on create. Reported as what it
         # is rather than as an application: the proposal stays pending, and the user
         # answers the more specific question the CRM asked.
-        return False, "needs its own confirmation (near-match on an existing contact)"
+        return False, "needs its own confirmation (every new contact is confirmed on a card)"
     if text.startswith("Error"):
         return False, text
     return True, text.splitlines()[0]

@@ -1698,15 +1698,36 @@ def write_contact(
         # An import already handles this correctly at batch level — it collects the
         # near-match evidence and reports it for review afterwards, which is the right
         # shape for a bulk operation and is the pre-existing behaviour.
-        if dedup_candidates and not _approved and not _bulk:
+        # EVERY new person asks first (Mike, 2026-12-01: "show a card for new people to confirm
+        # spelling and details") — the card shows the name as it will be saved and what goes
+        # with it, so a misheard name is caught before it becomes a record. Before this, only a
+        # near-match asked, which read to the user as inconsistent (Errol saved silently, Aaron
+        # and Jess asked). An import (`_bulk`) still does not ask, for the reason below.
+        if not _approved and not _bulk:
+            _details = []
+            for _label, _val in (("Relationship", relationship_type), ("How you met", how_met),
+                                 ("Works at", employer), ("Job", occupation),
+                                 ("Email", (contact_info or {}).get("email") if isinstance(
+                                     contact_info, dict) else ""),
+                                 ("Phone", (contact_info or {}).get("phone") if isinstance(
+                                     contact_info, dict) else ""),
+                                 ("Note", notes)):
+                if _val:
+                    _details.append(f"  {_label}: {str(_val)[:120]}")
             _pending = (
-                f"Add '{name}' as a NEW contact?\n\n"
-                + "Similar existing contact(s):\n"
-                + "\n".join(f"  • {c['name']} (similarity {c['similarity']})"
-                            for c in dedup_candidates)
-                + "\n\nApprove to create a separate record. Decline if this is the same "
-                  "person — nothing will be saved and they can be merged instead."
+                f"Add '{name}' as a new contact?\n"
+                + ("\n".join(_details) + "\n" if _details else "")
+                + "\nCheck the spelling and details. Approve to save; decline and nothing is "
+                  "saved."
             )
+            if dedup_candidates:
+                _pending += (
+                    "\n\nSimilar existing contact(s):\n"
+                    + "\n".join(f"  • {c['name']} (similarity {c['similarity']})"
+                                for c in dedup_candidates)
+                    + "\nIf this is one of them, decline — they can be updated or merged "
+                      "instead."
+                )
         else:
             _pending = None
             contacts.append(new_contact)

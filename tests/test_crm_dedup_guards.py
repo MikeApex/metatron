@@ -33,6 +33,10 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 import tools.confirm as CF  # noqa: E402
 import tools.crm as CRM  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _crm_new_contact import auto_approve_new_contacts  # noqa: E402
+auto_approve_new_contacts(CRM)   # creation cards approved as a user would (12-01)
+
 import tools.profile as PR  # noqa: E402
 
 _results: list[tuple[str, bool, str]] = []
@@ -340,6 +344,21 @@ def _():
 
 
 # ---------------------------------------------------------------------------
+
+
+@check("12-01 (Mike): EVERY new contact asks on a card showing the spelling and details; nothing "
+       "is saved until approved")
+def _():
+    real = CRM.write_contact.__wrapped__
+    with _temp_persona_dir():
+        out = real(name="Zebedee Quartermaine", relationship_type="friend",
+                   notes="Met at the card club")
+        payload = json.loads(out)
+        assert payload.get("status") == "PENDING_CONFIRMATION", payload
+        desc = payload.get("description") or ""
+        assert "Zebedee Quartermaine" in desc and "Check the spelling" in desc, desc
+        assert "Relationship: friend" in desc and "Met at the card club" in desc, desc
+        assert not [c for c in CRM._load_contacts() if c.get("name") == "Zebedee Quartermaine"]
 
 def main() -> int:
     passed = sum(1 for _, ok, _ in _results if ok)
