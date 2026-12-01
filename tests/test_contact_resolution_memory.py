@@ -406,6 +406,23 @@ def _():
         assert not CRM._questions_path().exists(), "answered question left on disk"
 
 
+
+@check("decision 8 (12-01): a task naming an ambiguous person is saved, then asks which — and the "
+       "question is noted so the answer is remembered")
+def _():
+    import inspect
+    import tools.obligations as OB
+    with _temp_persona_dir():
+        _seed()
+        note = OB._ambiguous_person_note("Call Bill this weekend")
+        assert "Bill matches 4 contacts" in note and "The task is saved" in note, note
+        assert CRM._questions_path().exists(), "the question was not noted"
+        CRM.log_interaction(contact_id="c2", summary="booked the boiler")
+        assert _resolved_id(CRM.read_contact(name="Bill")) == "c2"
+        assert OB._ambiguous_person_note("Call Bill Reyes") == ""
+        assert OB._ambiguous_person_note("Water the plants") == ""
+    assert "_ambiguous_person_note(what)" in inspect.getsource(OB.open_task)
+
 # ---------------------------------------------------------------------------
 
 def main() -> int:

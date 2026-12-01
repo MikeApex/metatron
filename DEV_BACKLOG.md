@@ -1321,8 +1321,10 @@ half (b) is now part of the Pro-routing decision. Evidence and trail:
   - Now code notes each question it asks, and the next prefetch, name lookup or write that
     lands on exactly one of those people within 15 minutes stores the answer, under the 08-27
     rules (`test_contact_resolution_memory` 24/24).
-  - Not built: "remind me to call Marcus" asking first. Creating a task never resolves a
-    person, and refusing to create it is a product call (Mike's decision 8 in the 12-01 sweep).
+  - **Decision 8 built 2026-12-01 (Mike: "as rec"):** "remind me to call Marcus", with more
+    than one Marcus on file, saves the task and then asks which one. The question is noted, so
+    the answer is remembered (`tools/obligations.py` `_ambiguous_person_note`;
+    `test_contact_resolution_memory` 26/26).
   **Live 2026-11-28: FAIL, both halves.** "remind me to call Marcus this weekend" (two Marcuses on file)
   created "Call Marcus" without asking which one. A later "what do I know about Marcus?" did ask;
   Mike's answer (Delgado) was used two turns on, but `crm/name_resolutions.json` was still not

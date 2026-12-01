@@ -2024,7 +2024,33 @@ def open_task(what: str, kind: str = "deadline", due: str | None = None,
                     result += f" — linked to {title}; it moves if that event moves"
             except Exception as exc:  # noqa: BLE001
                 logger.warning("[tasks] event link skipped: %s", exc)
+    if result.startswith("task "):
+        result += _ambiguous_person_note(what)
     return result
+
+
+def _ambiguous_person_note(what: str) -> str:
+    """[DB-0818-05], Mike's decision 8 (2026-12-01): "remind me to call Marcus" with two
+    Marcuses on file creates the task — a reminder is never lost to a question — and then asks
+    which one. Code notes the question as asked, so the answer is remembered on the next turn
+    (tools/crm.py `_note_question`). Never raises; '' when the title names nobody ambiguous."""
+    try:
+        from tools import contact_resolution as CR
+        from tools import crm as CRM
+        got = CR.resolve([what or ""])
+        notes = []
+        for word, matches in got.get("ambiguous") or []:
+            names = [CR._display(m) for m in matches[:4]]
+            CRM._note_question(word, matches)
+            notes.append(f"{word} matches {len(matches)} contacts ({'; '.join(n for n in names if n)})")
+        if not notes:
+            return ""
+        return ("\n\nNOTE: " + "; ".join(notes) + ". The task is saved — ask the user which one "
+                "they mean, then retitle it with their answer (update_task note, or open it again "
+                "with the full name and close this one).")
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("[tasks] ambiguous-person check skipped: %s", type(exc).__name__)
+        return ""
 
 
 def _evidence_arg(evidence) -> str:
