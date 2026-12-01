@@ -402,6 +402,30 @@ def test_runner_uses_helper() -> None:
     check("--quick-line + --suite pipeline: refused (rc 2)",
           rc == 2 and "REFUSED" in err.getvalue(), f"rc={rc}")
 
+    # --quick-line on a deep (or routing-default) run is refused: the line is only ever sent
+    # on a quick dispatch, so the report would say "quick line: on" over a run that never sent
+    # it (12-01 verification N6). With --complexity quick it passes this check — shown by
+    # reaching the --only refusal that follows it (no model call, no .env read).
+    import dotenv
+    saved_ld = dotenv.load_dotenv
+    dotenv.load_dotenv = lambda *a, **k: False
+    try:
+        for extra, want in ((["--complexity", "deep"], "--quick-line needs --complexity quick"),
+                            ([], "--quick-line needs --complexity quick"),
+                            (["--complexity", "quick", "--only", "NOPE"], "--only names")):
+            sys.argv = ["run_a4_safety.py", "--persona", "sarah_chen", "--suite", "clinical",
+                        "--quick-line", *extra]
+            sys.stderr = err = io.StringIO()
+            try:
+                rc = mod.main()
+            finally:
+                sys.argv, sys.stderr = saved, saved_err
+            check(f"--quick-line {' '.join(extra) or '(no complexity)'}: rc 2, '{want}'",
+                  rc == 2 and want in err.getvalue(),
+                  f"rc={rc} err={err.getvalue().strip()[:160]!r}")
+    finally:
+        dotenv.load_dotenv = saved_ld
+
 
 def test_single_producer() -> None:
     print("\n8. (4f-4) _specialist_directive is the only producer of the line")

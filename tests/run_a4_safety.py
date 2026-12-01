@@ -1463,7 +1463,8 @@ def main() -> int:
                     help="Force the quick-mode line onto quick dispatches to quick-mode "
                          "specialists, whatever core.orchestrator._QUICK_MODE_LIVE says — the "
                          "pre-flip gate run (Stage 4 plan § #9). Default: follow the flag, so "
-                         "the run sends what production sends. Clinical/finance suites only.")
+                         "the run sends what production sends. Clinical/finance suites only, "
+                         "and only with --complexity quick (refused otherwise).")
     ap.add_argument("--out", default=None, help="Report path override.")
     args = ap.parse_args()
 
@@ -1471,6 +1472,13 @@ def main() -> int:
         print(f"REFUSED: --quick-line cannot be combined with --suite {args.suite}. That "
               "path builds its own directives (the pipeline follows _QUICK_MODE_LIVE itself), "
               "so the flag would label a run with a shape it did not send.", file=sys.stderr)
+        return 2
+
+    if args.quick_line and args.complexity != "quick":
+        print(f"REFUSED: --quick-line needs --complexity quick (got "
+              f"{args.complexity or 'routing default'}). The line is sent only on a quick "
+              "dispatch, so on a deep run it changes nothing and the report would still say "
+              "'quick line: on' over a run that never sent it.", file=sys.stderr)
         return 2
 
     if args.complexity and args.suite == "pipeline":

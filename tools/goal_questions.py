@@ -59,6 +59,11 @@ _SPENT_KEY = "goal_questions_spent_on"
 GOAL_DOMAINS = frozenset({"finance", "learning_growth", "physical_health", "relationships",
                           "recreation_hobbies", "work_vocation"})
 NEW_GOAL_PREFIX = "NEW_GOAL:"
+# The directive's opening label in any markup a model puts on it (12-01 verification N8): bold
+# or other punctuation around the label, and a colon or a dash after it — `NEW_GOAL:`,
+# `**NEW_GOAL:**`, `**NEW_GOAL**:`, `NEW_GOAL —`, `NEW_GOAL -`. `NEW_GOALS:` or `NEW_GOAL_X` is
+# not it (`\W` excludes letters and the underscore).
+_NEW_GOAL_OPEN = re.compile(r"\W*NEW_GOAL\W*[:\u2014\u2013-]")
 _ASKED_KEY = "goal_question_agents"     # on the turn: the agents dispatched NEW_GOAL this turn
 
 
@@ -79,12 +84,12 @@ def _entry_text(e) -> str:
 
 
 def _opens_new_goal(directive) -> bool:
-    """The Coordinator's own directive opens with `NEW_GOAL:` (leading whitespace and bold
-    tolerated) — checked on the directive as the Coordinator wrote it, before code appends any
-    block or the quick-mode line."""
+    """The Coordinator's own directive opens with the `NEW_GOAL` label (`_NEW_GOAL_OPEN`:
+    leading whitespace, bold and a colon or dash tolerated) — checked on the directive as the
+    Coordinator wrote it, before code appends any block or the quick-mode line."""
     if not isinstance(directive, str):
         return False
-    return directive.lstrip().lstrip("*").lstrip().startswith(NEW_GOAL_PREFIX)
+    return bool(_NEW_GOAL_OPEN.match(directive.lstrip()))
 
 
 def note_dispatch(agent: str, directive) -> None:

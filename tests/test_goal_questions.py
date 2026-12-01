@@ -236,6 +236,22 @@ def test_a_goal_specialist_not_dispatched_new_goal_this_turn_is_not_lifted():
             assert not GQ.may_ask("relationships")
 
 
+def test_new_goal_label_in_any_markup_opens_the_directive():
+    """12-01 verification N8: only `NEW_GOAL:` and `**NEW_GOAL:**` were recognised, so a
+    Coordinator writing `**NEW_GOAL**:` or `NEW_GOAL —` silently lost every question."""
+    for d in ("NEW_GOAL: plan it", "**NEW_GOAL:** plan it", "**NEW_GOAL**: plan it",
+              "NEW_GOAL — plan it", "NEW_GOAL – plan it", "NEW_GOAL - plan it",
+              "NEW_GOAL-plan it", "  *NEW_GOAL*: plan it", "\n**NEW_GOAL** — plan it"):
+        assert GQ._opens_new_goal(d), d
+    for d in ("Is NEW_GOAL: in the middle", "NEW_GOALS: plan it", "NEW_GOAL_X: plan it",
+              "NEW_GOAL plan it", "Log the coffee: 3.40", None, ""):
+        assert not GQ._opens_new_goal(d), d
+    with TC.turn_scope(user_turn=True):
+        GQ.note_dispatch("finance", "**NEW_GOAL**: save for the anniversary weekend")
+        GQ.note_dispatch("relationships", "NEW_GOAL — plan the anniversary weekend")
+        assert GQ.may_ask("finance") and GQ.may_ask("relationships")
+
+
 def test_bind_alone_refuses_a_domain_that_may_not_ask():
     with TC.turn_scope(user_turn=True):
         _asked("finance", "mental_wellbeing")
