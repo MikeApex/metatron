@@ -155,6 +155,21 @@ cap, and the builds freed the room. Reasoning: `archive/log/` § 2026-11-26.*
     fact, so a disagreement like 3 is raised once rather than lived with.
 
   The same "needs a change on my side" answer, with nothing done, is in `[DB-1126-03]`'s evidence.
+  **✅ Detection and routing built 2026-12-01 (not deployed).**
+  - `tools/schedule_change.py` detects a clause that changes something standing: a change word,
+    plus a recurrence or class/lesson/session/meeting word, plus a day or time in the same
+    clause.
+  - `_dispatch_from_coordinator` adds Logistics with the change and any matching open habit, or
+    adds it to Logistics' directive. The instruction is to update the series or habit, or ask one
+    question, never just a note.
+  - One `coordinator.md` line says the same.
+  - **Measured on 184 of `mike`'s real user turns (11-10 → 12-01): 2 detected, both genuine** —
+    the 11-27 "swim class no longer exists Friday morning" this item is about, and the 11-28
+    move. `tests/test_schedule_change.py` 5/5.
+  - **Still open, second half:** stored copies read from their source, and the plan-time
+    contradiction check.
+  - **Closes on (first half):** after deploy, the next stated schedule change updates the series
+    in the same turn (trace: `update_calendar_event` on that turn).
   Coordinator routing lives at `config/agents/coordinator.md` ~242 and `logistics.md:269`. Agent
   files are Amber and never delegated.
   **Series moved 2026-11-28 06:14** (sent as Mike: "change the weekly calendar event from 10:45 to

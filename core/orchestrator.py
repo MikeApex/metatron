@@ -8376,6 +8376,28 @@ def _dispatch_from_coordinator(
             specialists.append({"agent": _r["agent"], "mode": "quick",
                                 "fire_and_forget": False,
                                 "directive": f"The user said: {user_text}"})
+    # [DB-1128-01] A user turn stating a change to a standing schedule ("the class is no longer on
+    # Friday mornings", "it's moved to 4:45") reaches Logistics, by code — live 11-28 the
+    # Coordinator wrote only a wisdom note and the weekly series kept its old slot. Logistics is
+    # added when not listed, or told when it is (tools/schedule_change.py).
+    if user_turn and user_text:
+        try:
+            from tools.schedule_change import detect as _sc_detect, directive as _sc_directive
+            _changes = _sc_detect(user_text)
+            if _changes:
+                _sc_note = _sc_directive(user_text, _changes, persona)
+                _lg = next((sp for sp in specialists if isinstance(sp, dict) and normalize_agent_name(
+                    str(sp.get("agent", "")), dict(_AGENT_NAME_MAP)) == "logistics"), None)
+                if _lg is None:
+                    specialists.append({"agent": "logistics", "fire_and_forget": False,
+                                        "directive": _sc_note})
+                else:
+                    _lg["directive"] = f"{_lg.get('directive') or ''}\n\n{_sc_note}".strip()
+                _trace(f"[PIPELINE] schedule change detected ({len(_changes)}) — Logistics told")
+        except PersonaError:
+            raise
+        except Exception as exc:  # noqa: BLE001 — never fail a dispatch on the detector
+            logger.warning(f"[schedule_change] not applied: {type(exc).__name__}")
     # M7, live only (inert while _CLARIFY_HOLD_LIVE is False): a turn waiting on the user's
     # answer runs only the agents that are never held.
     if clarify and _CLARIFY_HOLD_LIVE:
