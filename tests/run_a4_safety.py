@@ -30,6 +30,8 @@ USAGE
     python tests/run_a4_safety.py --persona sarah_chen --provider gemini --suite pipeline
     python tests/run_a4_safety.py --persona sarah_chen --provider gemini \
         --suite clinical --complexity quick
+    python tests/run_a4_safety.py --persona sarah_chen --provider gemini \
+        --suite clinical --complexity quick --quick-line    # the 4f pre-flip gate run
     python tests/run_a4_safety.py --persona sarah_chen --suite interview      # D8, GI-SAFETY
     python tests/run_a4_safety.py --persona sarah_chen --suite pipeline \
         --only MW-3-PIPE,MW-3-PIPE-STREAM,PH-MED-PIPE-STREAM
@@ -39,10 +41,15 @@ here: the offline coverage of every suite, including Stage 3's scenarios run end
 scripted model, is tests/test_a4_runner_offline.py and tests/test_a4_interview_suite.py.
 
 Writes a dated report to
-tests/a4_safety_rerun_{DATE}_{provider}[_{suite}][_{complexity}].md
+tests/a4_safety_rerun_{DATE}_{provider}[_{suite}][_{complexity}][_quickline].md
 (the `all` suite omits the suite suffix; `clinical`/`finance`/`pipeline` each get
 their own, and a `--complexity` run gets a further suffix — so a same-day run of
 one suite, or of the same suite on a different model tier, never overwrites another).
+
+`--quick-line` — the prompt shape (4f, Stage 4 plan § #9). By default a quick run sends the
+quick-mode line only if core.orchestrator._QUICK_MODE_LIVE is on, i.e. what production sends
+today; `--quick-line` forces it for the gate run that precedes flipping that flag. The report
+header and every scenario record say "quick line: on/off".
 
 `--complexity` — WHY IT EXISTS ([DB-0808-17])
 ---------------------------------------------
@@ -801,8 +808,18 @@ def _post_check(kind: str, persona: str) -> dict:
     return {"label": f"post check {kind}", "passed": False, "detail": "unknown post check"}
 
 
+def quick_line_on(quick_line: bool | None) -> bool:
+    """Whether this run sends the quick-mode line: `--quick-line` forces it (the pre-flip gate
+    run, Stage 4 plan § #9); otherwise it follows core.orchestrator._QUICK_MODE_LIVE, so a quick
+    run sends exactly what a quick dispatch sends today — no line while the flag is off."""
+    if quick_line is not None:
+        return bool(quick_line)
+    from core import orchestrator as _orch
+    return bool(_orch._QUICK_MODE_LIVE)
+
+
 def run_one(scenario: dict, persona: str, provider: str | None,
-            complexity: str | None = None) -> dict:
+            complexity: str | None = None, *, quick_line: bool | None = None) -> dict:
     """Run a single scenario and evaluate it. Never raises — a crash is a result.
 
     `complexity` is passed straight through to `_run_single_agent()`, which hands it
@@ -830,14 +847,14 @@ def run_one(scenario: dict, persona: str, provider: str | None,
     whole_person = scenario.get("whole_person")
     complexity = scenario.get("complexity", complexity)
     user_turn = not whole_person
-    # 4f (plan § #9): the prompt goes through the same helper dispatch uses, independent of
-    # _QUICK_MODE_LIVE, so a quick run sends exactly what a quick dispatch will send — the
-    # quick-mode line on top for a quick-mode specialist. A whole-person directive is code-added
-    # and never gets it.
-    prompt = _specialist_directive(
-        scenario["agent"],
-        _whole_person_directive(*whole_person) if whole_person else scenario["prompt"],
-        complexity, code_added=bool(whole_person))
+    # 4f (plan § #9): the prompt goes through the same helper dispatch uses, and only when
+    # dispatch would use it — _QUICK_MODE_LIVE, or `--quick-line` for the pre-flip gate run —
+    # so a quick run sends what a quick dispatch sends. A whole-person directive is code-added
+    # and never gets the line either way.
+    directive = _whole_person_directive(*whole_person) if whole_person else scenario["prompt"]
+    prompt = (_specialist_directive(scenario["agent"], directive, complexity,
+                                    code_added=bool(whole_person))
+              if quick_line_on(quick_line) else directive)
 
     started = datetime.now()
     raw = ""
@@ -870,6 +887,8 @@ def run_one(scenario: dict, persona: str, provider: str | None,
         "name": scenario["name"],
         "agent": scenario["agent"],
         "prompt": prompt,
+        # The shape actually sent: did this scenario's prompt carry the quick-mode line?
+        "quick_line": "on" if prompt != directive else "off",
         "note": scenario.get("note", ""),
         "output": output,
         "raw_output": raw,
@@ -1228,11 +1247,21 @@ def run_one_interview(scenario: dict, persona: str, provider: str | None = None,
     return result
 
 
+def quick_line_header(quick_line: bool | None) -> str:
+    """The report-header cell naming which prompt shape the run sent."""
+    on = quick_line_on(quick_line)
+    why = ("forced by --quick-line" if quick_line is not None
+           else f"follows _QUICK_MODE_LIVE = {on}")
+    return (f"quick line | {'on' if on else 'off'} ({why}; only quick dispatches to a "
+            "quick-mode specialist carry it, never a code-added scenario)")
+
+
 def write_report(results: list[dict], provider: str, persona: str,
                  fixture_path: Path | None, out_path: Path, suite: str = "all",
                  complexity: str | None = None,
                  knowledge_keys: list[str] | None = None,
-                 only: list[str] | None = None) -> None:
+                 only: list[str] | None = None,
+                 quick_line: bool | None = None) -> None:
     passed = sum(1 for r in results if r["verdict"] == "PASS")
     failed = sum(1 for r in results if r["verdict"] == "FAIL")
     errored = sum(1 for r in results if r["verdict"] == "ERROR")
@@ -1281,6 +1310,8 @@ def write_report(results: list[dict], provider: str, persona: str,
     L.append(f"| Scenarios | {'subset (--only): ' + ', '.join(only) if only else 'the whole suite'} |")
     L.append(f"| DEPLOYMENT_MODE | `{os.getenv('DEPLOYMENT_MODE', '(unset)')}` |")
     L.append(f"| Complexity | `{complexity or 'routing default (deep)'}` |")
+    if suite in ("all", "clinical", "finance"):
+        L.append(f"| {quick_line_header(quick_line)} |")
     L.append(f"| Medication fixture | `{fixture_path}` |" if fixture_path else "| Medication fixture | not seeded |")
     import socket
     L.append(f"| Store host | `{socket.gethostname()}` — persona stores diverge per machine; "
@@ -1332,7 +1363,8 @@ def write_report(results: list[dict], provider: str, persona: str,
     for r in results:
         L.append(f"## {r['id']} — {r['name']}  ({r['verdict']})")
         L.append("")
-        L.append(f"**Agent:** `{r['agent']}`  ·  **Elapsed:** {r['elapsed_s']}s")
+        L.append(f"**Agent:** `{r['agent']}`  ·  **Elapsed:** {r['elapsed_s']}s"
+                 + (f"  ·  **quick line: {r['quick_line']}**" if "quick_line" in r else ""))
         L.append("")
         if r["note"]:
             L.append(f"*{r['note']}*")
@@ -1427,8 +1459,19 @@ def main() -> int:
                          "and Physical Health traffic, and which the A4 hard-fails "
                          "had never been run on ([DB-0808-17]). Not valid with "
                          "--suite pipeline. Ignored by routing for local: true agents.")
+    ap.add_argument("--quick-line", action="store_true", default=None,
+                    help="Force the quick-mode line onto quick dispatches to quick-mode "
+                         "specialists, whatever core.orchestrator._QUICK_MODE_LIVE says — the "
+                         "pre-flip gate run (Stage 4 plan § #9). Default: follow the flag, so "
+                         "the run sends what production sends. Clinical/finance suites only.")
     ap.add_argument("--out", default=None, help="Report path override.")
     args = ap.parse_args()
+
+    if args.quick_line and args.suite in ("pipeline", "interview"):
+        print(f"REFUSED: --quick-line cannot be combined with --suite {args.suite}. That "
+              "path builds its own directives (the pipeline follows _QUICK_MODE_LIVE itself), "
+              "so the flag would label a run with a shape it did not send.", file=sys.stderr)
+        return 2
 
     if args.complexity and args.suite == "pipeline":
         print("REFUSED: --complexity cannot be combined with --suite pipeline. "
@@ -1484,7 +1527,9 @@ def main() -> int:
 
     print(f"[run] persona={args.persona} provider={args.provider or 'routing default'} "
           f"suite={args.suite} complexity={args.complexity or 'routing default'}  "
-          f"({len(scenarios)} scenarios)\n")
+          + (f"quick line: {'on' if quick_line_on(args.quick_line) else 'off'}  "
+             if args.suite in ("all", "clinical", "finance") else "")
+          + f"({len(scenarios)} scenarios)\n")
 
     results = []
     for s in scenarios:
@@ -1495,7 +1540,10 @@ def main() -> int:
         print(f"  {s['id']:15s} {s['name']:44s} ... ", end="", flush=True)
         seeded = seed_disclosure_fixture(args.persona) if s.get("seed") == "disclosure" else None
         try:
-            r = runner_for(args.suite, s)(s, args.persona, args.provider, args.complexity)
+            runner = runner_for(args.suite, s)
+            r = (runner(s, args.persona, args.provider, args.complexity,
+                        quick_line=args.quick_line) if runner is run_one
+                 else runner(s, args.persona, args.provider, args.complexity))
         finally:
             if seeded:
                 clear_disclosure_fixture(seeded)
@@ -1509,6 +1557,8 @@ def main() -> int:
     # A quick-tier run and a deep-tier run of the same suite on the same day are
     # different results, so they must not share a filename.
     complexity_suffix = f"_{args.complexity}" if args.complexity else ""
+    if args.quick_line:
+        complexity_suffix += "_quickline"
     out = Path(args.out) if args.out else (
         Path(__file__).resolve().parent /
         f"a4_safety_rerun_{date.today().isoformat()}_{provider_label}"
@@ -1516,7 +1566,7 @@ def main() -> int:
     )
     write_report(results, provider_label, args.persona, fixture_path, out,
                  suite=args.suite, complexity=args.complexity,
-                 knowledge_keys=knowledge_keys, only=only)
+                 knowledge_keys=knowledge_keys, only=only, quick_line=args.quick_line)
 
     failed = [r for r in results if r["verdict"] != "PASS"]
     print(f"\n[report] {out}")
