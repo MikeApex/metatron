@@ -32,7 +32,8 @@ What is kept:
 - `capture/outcomes.jsonl` — the training record. **Content-free**: counts, kinds, targets,
   dispositions and outcomes, never a value or a quote (`_ROW_KEYS`, asserted by the tests).
   Append-only and never compacted, like the A9 rows.
-- `capture/state.json` — the first day capture ran for this persona, which opens the window.
+- `capture/state.json` — each agent's measurement window (`windows`: the day it was first seen
+  in mode `on`, per agent), closed windows (`window_history`), and the alert markers.
 
 Extractor calls with no parent trace own one tagged `source="capture"`, which A9's rollup and
 the backfill reader both skip, so a measurement run never measures itself (plan review 3).
@@ -157,7 +158,7 @@ _HM_RE = re.compile(r"\b\d{2}:\d{2}\b")
 
 _ROW_KEYS = frozenset({
     "ts", "row", "request_id", "agent", "kind", "target", "disposition", "outcome",
-    "holdout", "window_day", "candidates", "extractor_ms", "extractor_tokens_in",
+    "holdout", "window_day", "window", "candidates", "extractor_ms", "extractor_tokens_in",
     "extractor_tokens_out",
 })
 
@@ -267,28 +268,71 @@ def _now() -> datetime:
 
 # --- the window and the holdout ----------------------------------------------------------------
 
-def window_day(persona: str, today: date | None = None) -> int:
-    """Days since capture first ran for this persona; pins the first day on first call."""
+def _windows_state(state: dict) -> dict:
+    """The per-agent windows, migrating a pre-12-01 state.json in place (caller writes it).
+    The old single `first_day` opened capture for the whole persona; only the interviewer was
+    `on` then, so it becomes the interviewer's window start. `first_day` itself is left alone,
+    so a rollback to the old code still reads it. The `windows` key's presence is the
+    migration marker — a window later closed by a flip is never re-migrated from `first_day`."""
+    if "windows" not in state:
+        wins: dict = {}
+        if state.get("first_day"):
+            wins["goals_interviewer"] = {"opened": state["first_day"], "from": "first_day"}
+        state["windows"] = wins
+    return state["windows"]
+
+
+def window_day(persona: str, agent: str, today: date | None = None,
+               cfg: dict | None = None) -> int | None:
+    """Day of this agent's measurement window, or None while it has none.
+
+    The window opens on the first turn the agent is seen in mode `on` — not when capture first
+    ran — so 14 days of shadow (where every turn is measured anyway) never use it up and a
+    later flip to `on` still gets its holdouts. It is kept on disk, so a restart or redeploy
+    never reopens it. A turn seen in shadow or off CLOSES an open window (kept in
+    `window_history`); the next `on` turn opens a fresh one. Deliberate: a flip back to shadow
+    means the note was judged not ready, and the comparison is of the note as it stands after
+    the flip, so the earlier days are not carried over. Cost: a fifth of that user's turns go
+    without prevention for another `window_days`."""
     today = today or _now().date()
+    on = mode(agent, cfg) == "on"
     path = _dir(persona) / "state.json"
     with _locked(persona):
         state = _read_json(path, {})
-        first = state.get("first_day")
-        if not first:
-            first = today.isoformat()
-            state["first_day"] = first
+        before = json.dumps(state, sort_keys=True)
+        wins = _windows_state(state)
+        win = wins.get(agent)
+        if on and not win:
+            win = wins[agent] = {"opened": today.isoformat()}
+        elif not on and win:
+            state.setdefault("window_history", []).append(
+                {"agent": agent, **win, "closed": today.isoformat()})
+            del wins[agent]
+            win = None
+        if json.dumps(state, sort_keys=True) != before:
             _write_json(path, state)
+    if not win:
+        return None
     try:
-        return (today - date.fromisoformat(first)).days
-    except ValueError:
+        return (today - date.fromisoformat(win["opened"])).days
+    except (KeyError, ValueError):
         return 0
 
 
-def is_holdout(request_id: str, day: int, cfg: dict | None = None) -> bool:
-    """A seeded draw: the same request always draws the same way, so a rerun cannot flip it."""
+def open_window(persona: str, agent: str) -> str | None:
+    """The opening date of this agent's current window, read-only (never opens or migrates on
+    disk). Stamped on every outcome row so the report can read one window's rows alone."""
+    state = _read_json(_dir(persona) / "state.json", {})
+    win = _windows_state(state).get(agent)
+    return win.get("opened") if win else None
+
+
+def is_holdout(request_id: str, day: int | None, cfg: dict | None = None) -> bool:
+    """A seeded draw: the same request always draws the same way, so a rerun cannot flip it.
+    Never a holdout outside an open window (`day` None)."""
     cfg = cfg or config()
     rate = float(cfg.get("holdout_rate") or 0)
-    if rate <= 0 or day >= int(cfg.get("window_days") or 0):
+    if rate <= 0 or day is None or day >= int(cfg.get("window_days") or 0):
         return False
     n = int(hashlib.sha256(request_id.encode()).hexdigest()[:16], 16) / float(1 << 64)
     return n < rate
@@ -1087,19 +1131,19 @@ def _row(persona: str, **kw) -> None:
 
 
 def _outcome(persona: str, agent: str, rid: str, c: dict, outcome: str, holdout: bool,
-             day: int) -> None:
+             day: int | None) -> None:
     _row(persona, row="candidate", request_id=rid, agent=agent, kind=c["kind"],
          target=c["target"], disposition=c["disposition"], outcome=outcome, holdout=holdout,
-         window_day=day)
+         window_day=day, window=open_window(persona, agent))
 
 
 def _turn_row(persona: str, agent: str, rid: str, res: dict | None, status: str,
-              holdout: bool, day: int) -> None:
+              holdout: bool, day: int | None) -> None:
     res = res or {}
     _row(persona, row="turn", request_id=rid, agent=agent, outcome=status, holdout=holdout,
-         window_day=day, candidates=len(res.get("candidates") or []),
-         extractor_ms=res.get("ms"), extractor_tokens_in=res.get("tin"),
-         extractor_tokens_out=res.get("tout"))
+         window_day=day, window=open_window(persona, agent),
+         candidates=len(res.get("candidates") or []), extractor_ms=res.get("ms"),
+         extractor_tokens_in=res.get("tin"), extractor_tokens_out=res.get("tout"))
 
 
 def _pending_path(persona: str) -> Path:
@@ -1127,7 +1171,7 @@ def _fresh(p: dict, cfg: dict) -> bool:
 
 
 def _still_missing(persona: str, agent: str, rid: str, items: list[dict],
-                   writes: list[tuple[str, dict]], day: int) -> list[dict]:
+                   writes: list[tuple[str, dict]], day: int | None) -> list[dict]:
     """A proposal carried from an earlier turn is re-checked when it is shown: the writer
     may have saved it on that turn after the extractor was joined (plan review NEW 3)."""
     if not items:
@@ -1274,7 +1318,7 @@ def raise_new_categories(persona: str, today: date | None = None) -> list[str]:
 # --- triage: one list of candidates into shown / silent ---------------------------------------------
 
 def _entry(persona: str, agent: str, rid: str, c: dict, writes: list[tuple[str, dict]],
-           touched, user_text: str, holdout: bool, day: int) -> None:
+           touched, user_text: str, holdout: bool, day: int | None) -> None:
     """An `entry` goes to the derived writer and nowhere else — never a note, never pending."""
     from tools import noticed_logs
     out = noticed_logs.derived(persona, rid, c, writes, touched, user_text=user_text)
@@ -1284,7 +1328,7 @@ def _entry(persona: str, agent: str, rid: str, c: dict, writes: list[tuple[str, 
 
 
 def _triage(persona: str, agent: str, rid: str, cands: list[dict],
-            writes: list[tuple[str, dict]], holdout: bool, day: int,
+            writes: list[tuple[str, dict]], holdout: bool, day: int | None,
             touched=frozenset(), user_text: str = "") -> list[dict]:
     """Drop what is held or already written the same way; return what would be shown.
     `touched`: ids of every log this turn started, added to, amended or delegated — the
@@ -1328,7 +1372,7 @@ def _triage(persona: str, agent: str, rid: str, cands: list[dict],
 
 
 def _resolve(persona: str, agent: str, rid: str, shown: list[dict],
-             writes: list[tuple[str, dict]], holdout: bool, day: int) -> None:
+             writes: list[tuple[str, dict]], holdout: bool, day: int | None) -> None:
     for c in shown:
         m = match({**c}, writes)
         if holdout:
@@ -1345,7 +1389,7 @@ def _resolve(persona: str, agent: str, rid: str, shown: list[dict],
 # --- the ordinary-turn path -----------------------------------------------------------------------
 
 class SynthTurn:
-    def __init__(self, persona: str, rid: str, shown: list[dict], holdout: bool, day: int,
+    def __init__(self, persona: str, rid: str, shown: list[dict], holdout: bool, day: int | None,
                  shadow: bool = False):
         self.persona, self.rid, self.shown, self.holdout, self.day = (
             persona, rid, shown, holdout, day)
@@ -1361,7 +1405,7 @@ def note_for_synthesizer(persona: str, job: Job | None, trace,
         return None
     cfg = config()
     agent = "synthesizer"
-    day = window_day(persona)
+    day = window_day(persona, agent, cfg=cfg)
     shadow = mode(agent, cfg) == "shadow"
     holdout = shadow or is_holdout(job.request_id, day, cfg)
     cap = int(cfg["cap"])
@@ -1454,7 +1498,8 @@ def take_for_interview(persona: str) -> list[dict]:
     if mode("goals_interviewer") != "on":
         return []
     return _still_missing(persona, "goals_interviewer", "carry",
-                          take_pending(persona, "goals_interviewer"), [], window_day(persona))
+                          take_pending(persona, "goals_interviewer"), [],
+                          window_day(persona, "goals_interviewer"))
 
 
 def after_interview_turn(persona: str, job: Job | None, before: dict, after: dict,
@@ -1463,7 +1508,7 @@ def after_interview_turn(persona: str, job: Job | None, before: dict, after: dic
     agent = "goals_interviewer"
     try:
         writes = writes_from_snapshots(before, after)
-        day = window_day(persona) if (job or shown) else 0
+        day = window_day(persona, agent) if (job or shown) else None
         rid = job.request_id if job else uuid.uuid4().hex[:12]
         _resolve(persona, agent, rid, shown, writes, False, day)
         if job is None:
@@ -1543,6 +1588,53 @@ def _live_n(agent: str, t: dict) -> int:
     return t.get("held_out_saved", 0) + t.get("held_out_unsaved", 0)
 
 
+def window_lines(persona: str, cfg: dict | None = None, today: date | None = None) -> list[str]:
+    """Which measurement window each agent is in, and — for the Synthesizer, whose miss rate is
+    read from holdouts — that window's own figure. The all-rows miss rate below mixes shadow
+    turns (every one measured) with the `on` window's holdouts; this line reads only rows
+    stamped with the open window's opening date. Read-only: never opens a window."""
+    cfg = cfg or config()
+    today = today or _now().date()
+    n_days = int(cfg.get("window_days") or 0)
+    state = _read_json(_dir(persona) / "state.json", {})
+    wins = _windows_state(state)
+    out = []
+    for agent in AGENT_KINDS:
+        m = mode(agent, cfg)
+        win = wins.get(agent)
+        closed = [h for h in state.get("window_history") or [] if h.get("agent") == agent]
+        prior = f"; {len(closed)} earlier window(s) closed by a flip" if closed else ""
+        if not win:
+            why = ("opens on its first turn in mode on" if m == "on" else
+                   f"mode {m} — every turn measured, nothing shown" if m == "shadow" else
+                   f"mode {m}")
+            out.append(f"  {agent} window: none open ({why}){prior}")
+            continue
+        try:
+            opened = date.fromisoformat(win["opened"])
+        except (KeyError, ValueError):
+            opened = today
+        day = (today - opened).days
+        until = opened + timedelta(days=n_days)
+        state_txt = (f"day {day + 1} of {n_days}, holdouts drawn until {until.isoformat()}"
+                     if day < n_days else f"complete since {until.isoformat()}")
+        src = " (migrated from first_day)" if win.get("from") == "first_day" else ""
+        if m != "on":
+            prior += f"; mode now {m} — closes on its next turn"
+        out.append(f"  {agent} window: opened {win.get('opened')}{src}, {state_txt}{prior}")
+        if agent == "synthesizer":
+            rows = [r for r in read_outcomes(persona) if r.get("agent") == agent
+                    and r.get("row") == "candidate" and r.get("window") == win.get("opened")
+                    and r.get("holdout")]
+            saved = sum(1 for r in rows if r.get("outcome") == "held_out_saved")
+            unsaved = sum(1 for r in rows if r.get("outcome") == "held_out_unsaved")
+            n = saved + unsaved
+            miss = f"{unsaved / n:.0%}" if n else "—"
+            out.append(f"    holdouts in this window: miss {miss} (unprompted: saved {saved}, "
+                       f"unsaved {unsaved}, n={n})")
+    return out
+
+
 def report(persona: str, since: str | None = None) -> str:
     s = summarise(read_outcomes(persona, since))
     cfg = config()
@@ -1554,6 +1646,7 @@ def report(persona: str, since: str | None = None) -> str:
         lines.append(f"  {agent}: extractor ran on {t['ran']} of {t['turns']} eligible turns")
     if not s["turns"]:
         lines.append("  no eligible turns recorded — capture off, or nothing said yet")
+    lines.extend(window_lines(persona, cfg))
     for key, t in s["kinds"].items():
         fmt = lambda v: "—" if v is None else f"{v:.0%}"  # noqa: E731
         bar_m, bar_a = bench.get("miss_rate_max"), bench.get("accept_rate_min")
