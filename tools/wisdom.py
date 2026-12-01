@@ -18,8 +18,11 @@ the entries themselves arrive either by Coordinator pre-fetch or by an explicit
 """
 
 import difflib
+import hashlib
 import json
+import logging
 import os
+import threading
 from datetime import date
 from pathlib import Path
 
@@ -27,6 +30,8 @@ from filelock import FileLock
 
 from core.persona import persona_data_dir
 from tools.record_rules import RELATIVE_REFERENCES
+
+logger = logging.getLogger(__name__)
 
 _ROOT = Path(__file__).parent.parent
 _LOCK_TIMEOUT = 30  # seconds; a read-modify-write here is sub-millisecond
@@ -494,11 +499,88 @@ def find_related_wisdom(value: str, domain: str) -> list[dict]:
     return hits
 
 
+# ---------------------------------------------------------------------------
+# Relevance within a domain — [DB-0815-13], built 2026-12-01
+# ---------------------------------------------------------------------------
+#
+# Once a domain holds more than READ_CAP entries, newest-first silently stops anyone reading
+# its oldest facts (relationships held 23 and work 19 on the live VM, 2026-12-01). With a
+# query, the cap keeps the most relevant entries instead. Below the cap, or with no query,
+# nothing changes.
+#
+# THE STORE IS RANKED, NOT AN INDEX OF IT. Every read ranks exactly the entries in
+# wisdom.json at that moment. A revised fact is one entry with a new value (write_wisdom
+# updates in place by key), so its old wording is not in the store and cannot be ranked
+# against the new one — the reason wisdom is kept out of core/memory.py's log index, which
+# has no delete or update path. Nothing here appends to that index or to any file.
+#
+# CACHED VECTORS AND A NUMPY DOT PRODUCT, NOT A FAISS INDEX. FAISS's IndexFlatIP is this same
+# brute-force inner product; at ~150 entries x 384 dims (~230 KB) it adds nothing but a file
+# pair to keep in step with wisdom.json, the desync class core/memory.py spends 40 lines
+# repairing. Vectors are memoised in-process, keyed by a hash of the exact text embedded, so
+# a revised value misses the cache and is re-embedded, and the stale vector is never looked
+# up again. Nothing persists: a restart costs one re-embed of the domains actually read.
+#
+# The model is core/memory.py's process singleton — never a second SentenceTransformer
+# (~80 MB per construction; the mistake 13134bc removed from find_duplicate_wisdom).
+
+_VECTOR_CACHE: dict = {}          # sha256(text) -> unit vector (float32, 384)
+_VECTOR_CACHE_MAX = 5000          # ~7.7 MB at 384 float32; cleared whole when crossed
+_vector_cache_lock = threading.Lock()
+
+
+def _entry_text(entry: dict) -> str:
+    """What an entry is ranked on: its key read as words, then its value."""
+    return f"{str(entry.get('key', '')).replace('_', ' ')}: {entry.get('value', '')}"
+
+
+def _vectors(texts: list[str]):
+    """Unit vectors for `texts`, embedding only those not already cached."""
+    import numpy as np
+
+    hashes = [hashlib.sha256(t.encode("utf-8")).hexdigest() for t in texts]
+    found: dict = {}
+    with _vector_cache_lock:
+        for h in hashes:
+            if h in _VECTOR_CACHE:
+                found[h] = _VECTOR_CACHE[h]
+    missing = {h: t for h, t in zip(hashes, texts) if h not in found}
+    if missing:
+        from core.memory import _get_model
+
+        encoded = _get_model().encode(
+            list(missing.values()), convert_to_numpy=True, normalize_embeddings=True,
+        ).astype("float32")
+        fresh = dict(zip(missing.keys(), encoded))
+        found.update(fresh)
+        with _vector_cache_lock:
+            if len(_VECTOR_CACHE) + len(fresh) > _VECTOR_CACHE_MAX:
+                _VECTOR_CACHE.clear()
+            _VECTOR_CACHE.update(fresh)
+    return np.stack([found[h] for h in hashes])
+
+
+def _rank_by_relevance(entries: list[dict], query: str) -> list[dict]:
+    """
+    `entries` reordered by cosine similarity to `query`, most similar first.
+
+    The sort is stable, so entries arriving newest-first stay newest-first among equals.
+    Raises on any failure; read_wisdom owns the fallback.
+    """
+    import numpy as np
+
+    vecs = _vectors([query] + [_entry_text(e) for e in entries])
+    scores = vecs[1:] @ vecs[0]
+    order = np.argsort(-scores, kind="stable")
+    return [entries[int(i)] for i in order]
+
+
 def read_wisdom(
     key: str = "",
     domains: list[str] | str = "",
     provenance: str = "",
     uncapped: bool = False,
+    query: str = "",
 ) -> list | dict:
     """
     Read wisdom entries, by key or by subject domain.
@@ -511,9 +593,14 @@ def read_wisdom(
         provenance: Optionally limit to "stated" or "observed".
         uncapped: Return everything matched instead of the newest READ_CAP. For the
                   consolidation sweep only — see below.
+        query: What this read is for — the user's turn or a topic. Used only when more
+               than READ_CAP entries match: the READ_CAP most relevant to it are returned,
+               most relevant first, instead of the newest. Ignored otherwise. Any failure
+               in ranking falls back to newest-first, logged, never raised.
 
     Returns:
-        One entry dict for `key`, else a list of matching entries newest-first.
+        One entry dict for `key`, else a list of matching entries newest-first (or, when
+        capped with a query, most relevant first).
     """
     entries = _all_entries()
     if not entries:
@@ -550,6 +637,24 @@ def read_wisdom(
         return matched
 
     if len(matched) > READ_CAP:
+        query = (query or "").strip() if isinstance(query, str) else ""
+        if query:
+            try:
+                head = _rank_by_relevance(matched, query)[:READ_CAP]
+                head.append({
+                    "key": "_truncated",
+                    "value": (
+                        f"{len(matched) - READ_CAP} less relevant entries not shown "
+                        f"(showing the {READ_CAP} most relevant to this query). "
+                        f"Narrow by domain to see more."
+                    ),
+                })
+                return head
+            except Exception as exc:
+                logger.warning(
+                    f"[wisdom] relevance ranking failed, reading newest-first instead: "
+                    f"{type(exc).__name__}: {exc}"
+                )
         head = matched[:READ_CAP]
         head.append({
             "key": "_truncated",
@@ -959,6 +1064,15 @@ READ_WISDOM_SCHEMA = {
                 "description": (
                     "Optionally limit to what the user stated themselves, or to what was "
                     "inferred. Omit for both."
+                ),
+            },
+            "query": {
+                "type": "string",
+                "description": (
+                    "What you are looking for, in a few words or the user's own. When a "
+                    "subject holds more entries than one read returns, the most relevant to "
+                    "this are returned instead of only the newest — so give it whenever you "
+                    "are after something specific."
                 ),
             },
             "key": {
