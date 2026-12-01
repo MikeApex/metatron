@@ -21,9 +21,11 @@ modes:
   goals_interviewer: "on"   # quoted: a bare on/off is a YAML boolean
 
 # The measurement window: 1 eligible ordinary turn in 5 is a holdout — compared, never shown —
-# during each persona's first `window_days` with capture on. It is the only way to see what the
-# Synthesizer saves unprompted once the note exists (plan review 1). Cost: a fifth of a new
-# user's turns go without prevention for two weeks. 0 turns it off.
+# during each persona's first `window_days` with that agent's mode `on` — per agent, opened on its
+# first `on` turn, so days in shadow never use it up (12-01). A turn seen in shadow/off closes an
+# open window and the next `on` turn opens a fresh one. It is the only way to see what the
+# Synthesizer saves unprompted once the note exists (plan review 1). Cost: a fifth of a user's
+# turns go without prevention for two weeks after each switch to on. 0 turns it off.
 holdout_rate: 0.2
 window_days: 14
 

@@ -901,6 +901,7 @@ def update_goal(
         if from_synth:
             new["status"] = "proposed"
         new.setdefault("status", "active")
+        _attach_goal_questions(new)
         bucket.append(new)
         _write(data)
         has_task = new.get("size") == "L" and _talk_task(new["id"])
@@ -999,6 +1000,19 @@ def update_goal(
 
     known = ", ".join(str(g.get("id", "?")) for h in HORIZONS for g in (data.get(h) or []))
     return f"Error: no goal with id '{goal_id}'. Existing ids: {known or 'none'}."
+
+
+def _attach_goal_questions(goal: dict) -> None:
+    """The questions specialists returned against this request's NEW_GOAL dispatch, kept on the
+    goal it creates (tools/goal_questions.py) — appended in place, never overwriting; the caller
+    writes the whole file it read. Never blocks the goal."""
+    try:
+        from tools.goal_questions import attach
+        attach(goal, _today())
+    except Exception as exc:  # noqa: BLE001
+        import logging
+        logging.getLogger(__name__).warning(
+            f"[goals] goal questions not attached: {type(exc).__name__}")
 
 
 _OFFER = (" It deserves a proper talk: offer it once, in your words — now, or whenever they say; "

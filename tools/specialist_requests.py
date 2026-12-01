@@ -3,7 +3,8 @@ tools/specialist_requests.py — one `FROM THE SPECIALISTS` block (Stage 5 #19 +
 
 Plan: archive/plans/instructions_to_code_stage5_one_channel_plan_2026-11-23.md § 1 #19, as
 Revisions 1–2 amend it. A specialist's request for a consult (`CONSULT_NEEDED`), a lookup
-(`RESEARCH_NEEDED`) or a profile question (`PROFILE_GAP`) used to sit wherever it fell in its
+(`RESEARCH_NEEDED`), a profile question (`PROFILE_GAP`) or a question about a goal just stated
+(`GOAL_QUESTION`, 12-01 — tools/goal_questions.py keeps it on the goal) used to sit wherever it fell in its
 prose — a `FLAGS:` line, a bullet, a JSON string — and was acted on or lost by chance. Code lifts
 each one out and puts them in one block at the head of the Synthesizer package, with at most ONE
 profile question per turn (several could reach a turn before; the rule is one per session).
@@ -46,7 +47,7 @@ from core.persona import persona_data_dir
 
 logger = logging.getLogger(__name__)
 
-LIFTED = ("CONSULT_NEEDED", "RESEARCH_NEEDED", "PROFILE_GAP")
+LIFTED = ("CONSULT_NEEDED", "RESEARCH_NEEDED", "PROFILE_GAP", "GOAL_QUESTION")
 BLOCK_HEAD = "FROM THE SPECIALISTS (requests, from code):"
 
 # Every flag defined in an agent file's flag list — the bulleted `**NAME**` definitions across
@@ -62,7 +63,8 @@ CONSULT_NEEDED CONSUMING_NOT_DOING CONTACT_INCOMPLETE CONTESTED CONTEXT_NEEDED
 CONVERSATION_NOTABLE COORDINATION_OPPORTUNITY DEBT_CONCERN DEFLECT_TO_CONTACT DETAIL_MISSING
 DRIFT_CHECK EMOTIONAL_GRANULARITY_LOW ENERGY_CRASH ESCALATION EXECUTION_TREE_READY EXERCISE_GAP
 EXPENSE_NOTABLE EXPERIENCE_LOGGED EXPERIENCE_WORTH_ARCHIVING EXPLANATORY_STYLE_CONCERN
-FAMILY_STRESS FINANCIAL_STRESS FLOW_STATE FOOD_NOT_LOGGED GOAL_AT_RISK GOAL_DRIFT GRIEF_SIGNAL
+FAMILY_STRESS FINANCIAL_STRESS FLOW_STATE FOOD_NOT_LOGGED GOAL_AT_RISK GOAL_DRIFT GOAL_QUESTION
+GRIEF_SIGNAL
 HABIT_BUILDING HEDONIC_PATTERN HELD HIGH_MOMENTUM HOBBY_LAPSE HORIZON_ITEM IDENTITY_SIGNAL
 IDENTITY_TRAP INCOME_EVENT INSIGHT_WORTH_CAPTURING INVESTMENT_SIGNAL ISOLATION_SIGNAL LEARNING_GAP
 LEISURE_GAP LEISURE_MISREAD LIFESTYLE_GAP LIVE_DATA_NEEDED MARKET_ALERT MEDIA_FINISHED
@@ -127,6 +129,7 @@ class Lift:
     losers: list = field(default_factory=list)   # the queue as it should stand after this turn
     lifted: int = 0
     requests: list = field(default_factory=list)  # the consult and lookup lines
+    goal_questions: list = field(default_factory=list)  # (agent, text) against a NEW_GOAL
 
     def text(self, with_gap: bool = True) -> str:
         """The block; without the profile question on a turn that must raise nothing new."""
@@ -134,6 +137,10 @@ class Lift:
         if with_gap and self.pick:
             held = " (held from an earlier turn)" if self.pick.get("held") else ""
             lines.append(f"- {self.pick['agent']}: PROFILE_GAP{held}: {self.pick['text']}")
+        if with_gap:
+            # Questions about a goal just stated: the Synthesizer picks which, if any, the user
+            # hears now; code keeps them all on the goal if one is created this turn.
+            lines += [f"- {a}: GOAL_QUESTION: {t}" for a, t in self.goal_questions]
         return (BLOCK_HEAD + "\n" + "\n".join(lines)) if lines else ""
 
 
@@ -360,13 +367,16 @@ def commit_rotation(persona: str | None, pick: dict | None, losers: list,
 # --- the lift ----------------------------------------------------------------------------------
 
 def lift(outputs: dict, persona: str | None = None) -> Lift:
-    """Lift each specialist's CONSULT_NEEDED, RESEARCH_NEEDED and PROFILE_GAP out of its output
-    and build the one block. Reads the PROFILE_GAP queue; writes nothing (see commit_rotation)."""
+    """Lift each specialist's CONSULT_NEEDED, RESEARCH_NEEDED, PROFILE_GAP and GOAL_QUESTION out
+    of its output and build the one block. Reads the PROFILE_GAP queue; writes nothing to disk
+    (see commit_rotation). GOAL_QUESTIONs are held on the request's turn, in memory
+    (tools/goal_questions.bind)."""
     if not outputs:
         return Lift(outputs=outputs)
     cleaned: dict = {}
     requests: list[str] = []
     gaps: list[tuple[str, str]] = []
+    goal_qs: list[tuple[str, str]] = []
     n = 0
     for agent, text in outputs.items():
         if not isinstance(text, str) or "dispatched (async)" in text or not _FLAG_RE.search(text):
@@ -375,9 +385,9 @@ def lift(outputs: dict, persona: str | None = None) -> Lift:
         spans = _find(text)
         if agent in _UNTRUSTED_AGENTS:
             # Research reads the web: its output is untrusted, so it never puts a question to the
-            # user or into the held queue (review item 9). Its consult and lookup requests are
+            # user, into the held queue (review item 9) or onto a goal. Its consult and lookup requests are
             # lifted for this turn only — they are acted on only if the Synthesizer chooses.
-            spans = [sp for sp in spans if sp[2] != "PROFILE_GAP"]
+            spans = [sp for sp in spans if sp[2] not in ("PROFILE_GAP", "GOAL_QUESTION")]
         if not spans:
             cleaned[agent] = text
             continue
@@ -388,9 +398,20 @@ def lift(outputs: dict, persona: str | None = None) -> Lift:
                 continue        # "none at this time", "n/a": removed, never a request
             if tok == "PROFILE_GAP":
                 gaps = [g for g in gaps if g[0] != agent] + [(agent, body)]
+            elif tok == "GOAL_QUESTION":
+                goal_qs.append((agent, body))
             else:
                 requests.append(f"- {agent}: {tok}: {body}")
     pick, losers = _rotate(gaps, persona)
-    lift_ = Lift(outputs=cleaned, pick=pick, losers=losers, lifted=n, requests=requests)
+    lift_ = Lift(outputs=cleaned, pick=pick, losers=losers, lifted=n, requests=requests,
+                 goal_questions=goal_qs)
+    if goal_qs:
+        try:
+            # Held on this request's turn, in memory — attached to a goal only if one is created
+            # later in the same request (tools/goal_questions.py).
+            from tools.goal_questions import bind
+            bind(goal_qs)
+        except Exception as exc:  # noqa: BLE001 — the block still carries them this turn
+            logger.warning(f"[specialist_requests] goal questions not held: {type(exc).__name__}")
     lift_.block = lift_.text(with_gap=True)
     return lift_

@@ -646,6 +646,127 @@ def test_shadow_mode_measures_and_never_shows():
         CFG["modes"] = saved_modes
 
 
+# --- the measurement window opens per agent on its first `on` turn (12-01) -------------------------
+
+def _at(day):
+    return lambda: datetime(2026, 11, 1, 9, 0) + timedelta(days=day)
+
+
+def test_flip_to_on_after_fourteen_days_of_shadow_still_gets_holdouts():
+    """Shadow measures every turn, so it must not burn the window: a flip to `on` on day 20
+    still draws one turn in five as a holdout. On the old code the window opened on the first
+    shadow turn and had closed by day 14, so the flip got none."""
+    _reset()
+    saved = (CFG["modes"], CFG["holdout_rate"], capture._now)
+    try:
+        CFG["holdout_rate"] = 0.2
+        CFG["modes"] = {"synthesizer": "shadow", "goals_interviewer": "on"}
+        for d in range(15):                            # two weeks of shadow turns
+            capture._now = _at(d)
+            capture.note_for_synthesizer(P, _done_job(f"s{d}", []), None)
+        CFG["modes"] = {"synthesizer": "on", "goals_interviewer": "on"}
+        capture._now = _at(20)
+        turns = [capture.note_for_synthesizer(P, _done_job(f"on{i}", []), None)
+                 for i in range(40)]
+        assert any(t.holdout for t in turns) and not all(t.holdout for t in turns)
+        assert capture.open_window(P, "synthesizer") == "2026-11-21"
+        # ... and the window still closes after window_days
+        capture._now = _at(20 + 14)
+        late = [capture.note_for_synthesizer(P, _done_job(f"late{i}", []), None)
+                for i in range(40)]
+        assert not any(t.holdout for t in late)
+    finally:
+        CFG["modes"], CFG["holdout_rate"], capture._now = saved
+
+
+def test_shadow_turns_record_no_window():
+    _reset()
+    saved = CFG["modes"]
+    CFG["modes"] = {"synthesizer": "shadow", "goals_interviewer": "on"}
+    try:
+        assert capture.window_day(P, "synthesizer") is None
+        assert capture.open_window(P, "synthesizer") is None
+        assert not capture.is_holdout("anything", None, {**CFG, "holdout_rate": 1.0})
+    finally:
+        CFG["modes"] = saved
+
+
+def test_window_is_kept_on_disk_across_a_restart():
+    _reset()
+    d0 = datetime(2026, 12, 10).date()
+    assert capture.window_day(P, "synthesizer", today=d0) == 0
+    # a redeploy keeps nothing in memory; the second call reads the same opening day
+    assert capture.window_day(P, "synthesizer", today=d0 + timedelta(days=3)) == 3
+    state = json.loads((capture._dir(P) / "state.json").read_text())
+    assert state["windows"]["synthesizer"] == {"opened": "2026-12-10"}
+
+
+def test_old_state_keeps_the_interviewers_window():
+    _reset()
+    path = capture._dir(P) / "state.json"
+    path.write_text(json.dumps({"first_day": "2026-11-21", "raised_categories": ["car"]}))
+    saved = CFG["modes"]
+    CFG["modes"] = {"synthesizer": "shadow", "goals_interviewer": "on"}
+    try:
+        today = datetime(2026, 12, 1).date()
+        assert capture.window_day(P, "goals_interviewer", today=today) == 10
+        assert capture.window_day(P, "synthesizer", today=today) is None
+        state = json.loads(path.read_text())
+        assert state["first_day"] == "2026-11-21"                 # a rollback still reads it
+        assert state["raised_categories"] == ["car"]
+        assert state["windows"] == {"goals_interviewer": {"opened": "2026-11-21",
+                                                          "from": "first_day"}}
+        # the synthesizer's flip opens its own window, the interviewer's is untouched
+        CFG["modes"] = {"synthesizer": "on", "goals_interviewer": "on"}
+        assert capture.window_day(P, "synthesizer", today=today) == 0
+        assert capture.window_day(P, "goals_interviewer", today=today) == 10
+    finally:
+        CFG["modes"] = saved
+
+
+def test_a_flip_back_to_shadow_closes_the_window_and_on_again_opens_a_fresh_one():
+    _reset()
+    saved = CFG["modes"]
+    d0 = datetime(2026, 12, 10).date()
+    try:
+        assert capture.window_day(P, "synthesizer", today=d0) == 0
+        CFG["modes"] = {"synthesizer": "shadow", "goals_interviewer": "on"}
+        assert capture.window_day(P, "synthesizer", today=d0 + timedelta(days=5)) is None
+        CFG["modes"] = {"synthesizer": "on", "goals_interviewer": "on"}
+        assert capture.window_day(P, "synthesizer", today=d0 + timedelta(days=9)) == 0
+        state = json.loads((capture._dir(P) / "state.json").read_text())
+        assert state["window_history"] == [{"agent": "synthesizer", "opened": "2026-12-10",
+                                            "closed": "2026-12-15"}]
+        assert state["windows"]["synthesizer"] == {"opened": "2026-12-19"}
+    finally:
+        CFG["modes"] = saved
+
+
+def test_report_names_the_window_it_reads():
+    _reset()
+    saved = (CFG["modes"], capture._now)
+    try:
+        capture._now = _at(40)                                  # 2026-12-11
+        capture.window_day(P, "synthesizer")
+        capture._outcome(P, "synthesizer", "r1", _c("task", "task", "x"), "held_out_unsaved",
+                         True, 0)
+        capture._outcome(P, "synthesizer", "r2", _c("task", "task", "y"), "held_out_saved",
+                         True, 0)
+        out = capture.report(P)
+        assert "synthesizer window: opened 2026-12-11, day 1 of 14" in out
+        assert "holdouts in this window: miss 50%" in out and "n=2" in out
+        CFG["modes"] = {"synthesizer": "shadow", "goals_interviewer": "on"}
+        assert "mode now shadow — closes on its next turn" in capture.report(P)
+        capture.window_day(P, "synthesizer")                    # the next (shadow) turn
+        out = capture.report(P)
+        assert "synthesizer window: none open (mode shadow" in out
+        assert "1 earlier window(s) closed by a flip" in out
+        rows = [r for r in _rows() if r.get("row") == "candidate"]
+        assert [r["window"] for r in rows] == ["2026-12-11", "2026-12-11"]
+    finally:
+        CFG["modes"], capture._now = saved
+
+
 def test_default_modes_and_master_switch():
     assert capture._DEFAULTS["modes"] == {"synthesizer": "shadow", "goals_interviewer": "on"}
     assert capture.mode("synthesizer", {**CFG, "enabled": False}) == "off"

@@ -161,7 +161,18 @@ def _end(part_of: str, persona: str | None = None) -> dict | None:
             "goal_kind": str(g.get("kind") or "goal"),
             "starts_on": str(g.get("starts_on") or "")[:10] or None,
             # What the goal talk recorded (part B, § 18) — present only once one has.
-            **{k: g[k] for k in ("done_means", "starting_point", "effort_hours") if g.get(k)}}
+            **{k: g[k] for k in ("done_means", "starting_point", "effort_hours") if g.get(k)},
+            # The specialists' questions the user was not asked when it was stated
+            # (tools/goal_questions.py) — present only when there are some.
+            **({"open_questions": qs} if (qs := _goal_questions(g)) else {})}
+
+
+def _goal_questions(g: dict) -> list[str]:
+    try:
+        from tools.goal_questions import for_planner
+        return for_planner(g)
+    except Exception:  # noqa: BLE001
+        return []
 
 
 def _open_steps(end_id: str, persona: str | None = None) -> list[dict]:
@@ -472,7 +483,7 @@ def _payload(req: dict, persona: str) -> dict:
     }
     # Part B (§ 18): what the talk-through settled, and what it started from when there was no
     # playbook — the realistic shape the planner paces milestones to. Absent until a talk is had.
-    for k in ("done_means", "starting_point", "effort_hours"):
+    for k in ("done_means", "starting_point", "effort_hours", "open_questions"):
         if end.get(k):
             out["end_state"][k] = end[k]
     if end.get("kind") == "goal" and not out["playbook"]:
