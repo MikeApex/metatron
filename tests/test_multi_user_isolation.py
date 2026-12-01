@@ -91,7 +91,7 @@ def _h(token: str) -> dict:
 # § 6.1.1 — the route table
 # ---------------------------------------------------------------------------
 
-OPEN = {("GET", "/"), ("GET", "/sw.js"), ("POST", "/auth/login"),
+OPEN = {("GET", "/"), ("GET", "/sw.js"), ("POST", "/auth/login"), ("POST", "/auth/logout"),
         ("POST", "/auth/register"), ("GET", "/auth/notice")}
 ANY_ROLE = {("GET", "/health"), ("GET", "/active"), ("GET", "/vapid-public-key"),
             ("GET", "/openapi.json"), ("GET", "/docs"), ("GET", "/docs/oauth2-redirect"),

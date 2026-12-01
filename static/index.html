@@ -1000,6 +1000,8 @@
       <h3>WhatsApp</h3>
       <button id="wa-open" class="quiet">WhatsApp link</button>
     </div>
+    <h3>Account</h3>
+    <div>Signed in as <span id="conn-who"></span> <button id="conn-signout" class="quiet">Sign out</button></div>
     <div style="margin-top:14px"><button id="conn-close" class="quiet">Close</button></div>
   </div>
 </div>
@@ -1134,6 +1136,47 @@
     authToken = null;
     localStorage.removeItem('metatron_token');
     if (ws) { try { ws.close(); } catch (e) {} }
+  }
+
+  // Sign out on this device (DB-1029-11). The cookie is HttpOnly, so only the server can
+  // delete it; the stored token, the remembered username and this browser's push
+  // subscription go here. Ends in a reload, not showLogin(): the conversation, tasks, open
+  // panels and timers on this page all belong to the account being left, and a fresh page is
+  // the one way to be sure none of it is shown to whoever signs in next. What was typed but
+  // not sent stays stored under that account's name, for its own next sign-in.
+  let signingOut = false;
+  async function signOut() {
+    if (signingOut) return;
+    signingOut = true;
+    let sub = null;
+    // The Android app has no Web Push; clearAuth() below unregisters its FCM token natively.
+    if (!(window.Metatron && window.Metatron.setPushAuth) && 'serviceWorker' in navigator) {
+      try {
+        const reg = await navigator.serviceWorker.getRegistration();
+        sub = (reg && reg.pushManager) ? await reg.pushManager.getSubscription() : null;
+      } catch (e) {}
+    }
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 5000);
+    try {
+      const headers = { 'Content-Type': 'application/json' };
+      if (authToken) headers['Authorization'] = 'Bearer ' + authToken;
+      await fetch(SERVER + '/auth/logout', {
+        method: 'POST', credentials: 'include', headers, signal: ctl.signal,
+        body: JSON.stringify({ push_endpoint: sub ? sub.endpoint : null }),
+      });
+    } catch (e) {}   // offline: a cookie left behind is cleared at the next start (bottom)
+    clearTimeout(timer);
+    if (sub) { try { await sub.unsubscribe(); } catch (e) {} }
+    currentPersona = null;           // so the socket closing below starts no reconnect
+    if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+    clearAuth();
+    localStorage.removeItem('metatron_persona');
+    location.reload();
+  }
+
+  function confirmSignOut() {
+    if (currentPersona && confirm('Sign out of ' + currentPersona + ' on this device?')) signOut();
   }
 
   function setLoginError(msg) {
@@ -1335,7 +1378,10 @@
     if (e.key === 'Enter') submitLogin();
   });
 
-  document.getElementById('persona-chip').addEventListener('click', showLogin);
+  // The name offers sign-out. It used to open the sign-in screen over a sign-in that stayed
+  // live, so a failed attempt as someone else came back as the first person on refresh; the
+  // sign-in screen is now only ever shown signed out.
+  document.getElementById('persona-chip').addEventListener('click', confirmSignOut);
 
   const conversation = document.getElementById('conversation');
   const micBtn = document.getElementById('mic-btn');
@@ -2023,6 +2069,7 @@
 
   async function openConnections() {
     document.getElementById('conn-panel').classList.add('shown');
+    document.getElementById('conn-who').textContent = currentPersona || '';
     connMsg('');
     try {
       const [c, k] = await Promise.all([
@@ -2106,6 +2153,7 @@
   document.getElementById('wa-open').addEventListener('click', () => {
     try { window.Metatron.openWhatsApp(); } catch (e) {}
   });
+  document.getElementById('conn-signout').addEventListener('click', confirmSignOut);
   document.getElementById('conn-close').addEventListener('click', () => {
     document.getElementById('conn-panel').classList.remove('shown');
     document.getElementById('conn-password').value = '';
@@ -4687,6 +4735,11 @@
   // usual path — the user is not asked for a password on every app open.
   if (savedPersona && authToken) {
     enterApp(savedPersona);
+  } else {
+    // Signed out on this device. The HttpOnly cookie can outlive the stored token — a
+    // sign-out made offline, a token dropped on a 401 — so the server is asked to delete it
+    // now. The route is open and grants nothing; failing here changes nothing.
+    fetch(SERVER + '/auth/logout', { method: 'POST', credentials: 'include' }).catch(() => {});
   }
 </script>
 </body>

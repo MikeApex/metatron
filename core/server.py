@@ -278,16 +278,55 @@ async def auth_login(req: LoginRequest, response: Response) -> dict:
         await _refuse_login()
 
     auth.note_login_success()
-    response.set_cookie(
-        auth.COOKIE_NAME, token,
-        httponly=True,      # unreachable from JS, so an XSS in the PWA cannot lift it
-        secure=True,        # HTTPS only — the VM serves behind a Tailscale cert
-        samesite="lax",
-        max_age=auth.TOKEN_TTL_SECONDS,
-        path="/",
-    )
+    response.set_cookie(auth.COOKIE_NAME, token, max_age=auth.TOKEN_TTL_SECONDS,
+                        **_SESSION_COOKIE_ATTRS)
     return {"token": token, "expires_in": auth.TOKEN_TTL_SECONDS,
             "persona": username, "role": role}
+
+
+# One home for the session cookie's attributes: /auth/logout must delete it with exactly the
+# ones it was set with, or a browser can keep the original alongside the deletion.
+_SESSION_COOKIE_ATTRS = dict(
+    httponly=True,      # unreachable from JS, so an XSS in the PWA cannot lift it
+    secure=True,        # HTTPS only — the VM serves behind a Tailscale cert
+    samesite="lax",
+    path="/",
+)
+
+
+class LogoutRequest(BaseModel):
+    # This browser's Web Push endpoint, if it has one. The Android app sends none: its native
+    # code unregisters the phone's FCM token itself (/push/fcm/unregister, PushStore.java).
+    push_endpoint: str | None = None
+
+
+@app.post("/auth/logout")
+async def auth_logout(request: Request, response: Response,
+                      req: LogoutRequest | None = None) -> dict:
+    """
+    Sign out on this device (DB-1029-11): delete the session cookie — HttpOnly, so the page
+    cannot — and stop this browser receiving the account's notifications.
+
+    Open (core/auth.py OPEN_PATHS), so a device whose sign-in has already expired can still
+    clear what it holds, and so signing out twice is harmless. It grants nothing: the cookie
+    is deleted whoever asks, and the push subscription is removed only for the account a valid
+    credential on this same request names — an endpoint alone is not proof of ownership.
+
+    Tokens are signed, not stored (core/auth.py), so this cannot revoke the token value
+    itself; the client forgets its copy. Revoking every sign-in of an account at once is
+    still a password reset (`cred_version`).
+    """
+    response.delete_cookie(auth.COOKIE_NAME, **_SESSION_COOKIE_ATTRS)
+    identity = auth.decode_token(auth.credential_from_headers(
+        request.headers.get("authorization"), request.cookies.get(auth.COOKIE_NAME)))
+    endpoint = ((req.push_endpoint if req else None) or "").strip()[:2048]
+    if identity is not None and identity.persona and endpoint:
+        from core.push import remove_subscription
+        try:
+            await asyncio.to_thread(remove_subscription, endpoint, identity.persona)
+        except OSError as e:     # sign-out never fails on push bookkeeping
+            logger.warning(f"[auth] sign-out: push subscription not removed: {e}")
+    return {"status": "signed_out"}
 
 
 @app.get("/auth/notice")

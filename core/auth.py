@@ -120,8 +120,11 @@ TOKEN_TTL_SECONDS = int(os.environ.get("METATRON_AUTH_TTL_SECONDS", 30 * 24 * 36
 # /auth/register is open because the person signing up has no credential yet. What it can
 # do is bounded in core/server.py: create one `pending` entry, rate-limited, never a token.
 # /auth/notice is the sign-up notice text — it must be readable before the account exists.
-OPEN_PATHS = frozenset({"/", "/sw.js", "/auth/login", "/auth/register", "/auth/notice",
-                        "/favicon.ico"})
+# /auth/logout is open so a phone holding an expired or revoked sign-in can still clear its
+# cookie. It grants nothing: it deletes the cookie, and touches server state only for the
+# account a valid credential on the same request names (core/server.py).
+OPEN_PATHS = frozenset({"/", "/sw.js", "/auth/login", "/auth/logout", "/auth/register",
+                        "/auth/notice", "/favicon.ico"})
 OPEN_PREFIXES = ("/static/",)
 
 

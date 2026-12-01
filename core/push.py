@@ -260,6 +260,20 @@ def note_phone_failure(persona: str, report: str) -> None:
                   phone_at=_FAILURE_PART.sub("", at)[:19])
 
 
+def remove_subscription(endpoint: str, persona: str) -> str:
+    """Sign-out in a browser: this browser stops receiving this persona's notifications. Only
+    the owner's entry goes — an endpoint is not proof of whose subscription it is."""
+    if not persona or not endpoint:
+        return "Not registered"
+    with _locked():
+        subs = _load_subscriptions()
+        kept = [s for s in subs if not (s.get("endpoint") == endpoint and s.get("persona") == persona)]
+        if len(kept) != len(subs):
+            _write_subscriptions(kept)
+            return "Removed"
+    return "Not registered"
+
+
 def save_fcm_token(token: str, persona: str) -> str:
     """Register the Android app's FCM token for one persona — the persona bound to the caller's
     sign-in, never one the request names. A phone signed in as someone else moves to them."""
