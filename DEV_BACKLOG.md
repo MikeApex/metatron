@@ -73,14 +73,7 @@ back-tagging the rest is `[DB-0815-10]`.
 > counts, and all three were single events; every one of them was also **older than the code that
 > fixed it**. They were removed on 2026-08-18. Confirm the count *and* compare the evidence date
 > against `git log` before promoting anything from here.
-*(last triaged 2026-12-01 — the two birthday-greeting entries below wait on Mike's decision 6 in
-`archive/plans/backlog_sweep_2026-12-01_opus.md` § C-1; evidence in `archive/backlog_closed_2026-12.md`)*
-- **[needs building]** User requested a social messaging and event greeting module to track special occasions and automatically deliver birthday greetings and event notifications.  
-  `2026-11-30T10:07:03.826503Z`
-
-- **[needs building]** User requested a global capability to recognize recurring personal milestones and special events (such as user birthdays) and surface automated greetings without manual prompting.  
-  `2026-11-30T09:57:00.952295Z`
-
+*(empty — last triaged 2026-12-01; evidence in `archive/backlog_closed_2026-12.md`)*
 ## Now
 
 **Ranked — position is priority.** Capped at ~10, so something enters by displacing something.
@@ -471,21 +464,6 @@ the condition has not arrived, push the date rather than closing the item.
   @session: after the re-measure, are the flagged questions genuine ambiguities?
   *filed at Mike's request 2026-11-24 · reduced to §2 on 2026-12-01*
 
-- **[DB-1126-08] Invitations reach Iva, but the guest never appears on Mike's own Google Calendar
-  event and an acceptance never flows back — CalDAV cannot do it.** Measured 2026-09-07: Google's
-  CalDAV accepts and echoes an `ATTENDEE` line, but no guest appears in the Calendar UI and no
-  invitation is sent. Real invitations go by email (`send_calendar_invite`, `METHOD:REQUEST`, seven
-  delivered to Iva 09-07), and `logistics.md` plus the tool's return value say the calendar will
-  show nothing. **The only route to real guest management is the Google Calendar API over OAuth**
-  (`sendUpdates=all`) for events carrying guests — and under **Testing** publishing status its
-  refresh token expires every 7 days, the wall that reversed the Google Contacts integration on
-  2026-08-08. So: an integration change with an app-verification prerequisite, not a patch. The
-  rule it serves (Mike, 09-07): invite Iva to every scheduled external event, held as wisdom
-  `invite_iva_to_external_events`. Its Mark 2 deferral is void (Mark 2 ended 11-18).
-  @kind: feature
-  @session: is OAuth app verification worth doing for guest management, or does email-only stay?
-  *raised by Mike after reporting invitations unsent three times (09-07) · triaged to Later 2026-11-26*
-
 - **[DB-0814-03] Manage the mailbox as tickets rather than as a stream**, so a thread has a state
   instead of being re-read each pass. Real and unbuilt. **Blocked on what a ticket *is*** (a thread,
   a sender, an obligation), where its state lives, and how it relates to two things that already
@@ -726,6 +704,30 @@ with a date.** Nothing new joins this group open-ended.*
 
 ### Unbuilt — real capability that does not exist
 
+- **[DB-1201-03] Birthdays go unmarked: Metatron neither offers a greeting for a contact's birthday
+  nor wishes the user a happy birthday on their own.**
+  - Mike, 11-30 (his birthday, Inbox ×2): a way to recognise special occasions and greet. His
+    ruling 12-01 (decision 6): file it.
+  - **Shape as recommended:**
+    - the morning brief names today's birthdays from the CRM (`important_dates`) and offers a
+      drafted message the user sends;
+    - sending on the user's behalf would need an approval card per message, and is not part of
+      this.
+  - **Separately (Mike, 12-01):** Metatron itself wishes the user a happy birthday on the day.
+  @kind: feature
+  *raised by Mike 2026-11-30 (Inbox ×2) · filed by his decision 2026-12-01*
+
+- **[DB-1201-04] Festivities the user takes part in (Thanksgiving, a family holiday) pass without
+  notice — no planning ahead, no acknowledgement on the day.**
+  - Mike, 12-01: Metatron should be aware of the general festivities the user is part of, both
+    on the day and in the run-up, for planning (Thanksgiving as the example: the turkey order, the
+    shopping, guests).
+  - Needs: a per-user list of observed festivities (stated, never inferred from nationality or
+    religion), each with its date rule. A look-ahead that raises the planning a couple of weeks
+    out, through the existing horizon and day plan. A greeting on the day.
+  @kind: feature
+  *raised by Mike 2026-12-01 (decision 6) · filed 2026-12-01*
+
 - **[DB-1201-01] A day the user has blocked off still gets task nudges and check-ins.**
   - Mike, 11-30, his birthday: he blocked the day to spend with Iva, and the day plan still
     nudged him about the 2025 IRA withdrawal task (`ob_261028_f38ab6`) and checked in on it.
@@ -808,7 +810,8 @@ with a date.** Nothing new joins this group open-ended.*
     unchanged.
   - **Phase 4 (Mike):** set `METATRON_TOOL_PERMISSIONS=enforce` for the server on the VM, then
     watch a day of `[tool_permissions]` journal lines. Rollback is unsetting it.
-  @session: flip enforce on the VM? (2 min; the env lives in a Denied file)
+  **Mike, 12-01: as recommended — enforce.** His VM step is in the 12-01 sweep reply.
+  @waiting: Mike sets METATRON_TOOL_PERMISSIONS=enforce on the VM
   @kind: feature
   *raised by Mike 2026-11-18 (prompt-audit session) · triaged to Later 2026-11-26*
 
@@ -1288,7 +1291,8 @@ half (b) is now part of the Pro-routing decision. Evidence and trail:
   work gets a walkthrough. **Do not re-propose the registration as a standalone (M).** It rides
   the Mark 2 transit work (`archive/plans/mark2_endeavour_plan_2026-09-02.md`).
   **Mark 2 ended 2026-11-18 (Mike)** — the build this rode will not happen, so the wait has no event.
-  @session: Mark 2 ended — does the Darwin registration come back as a standalone (M) walkthrough, or is regional rail dropped?
+  **Mike, 2026-12-01: leave it for another time.** It stays filed; no walkthrough is scheduled.
+  @waiting: Mike picks it up again
   *filed 2026-08-18 · promoted 2026-08-27 · deferred to Mark 2 2026-09-04 · Mark 2 ended 2026-11-18*
 
 - **[DB-0818-05] The tool asks which Bill, then asks again about the same Bill.** Family and close

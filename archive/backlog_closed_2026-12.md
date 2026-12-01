@@ -107,3 +107,13 @@ Dishoom King's Cross on Thursday 10 December at 1pm". The trace shows `write_cal
 deleted in the next turn (trace: `delete_calendar_event` uid `85bec372…`, success). The 11-26 fix
 was a missing `location` parameter (`c193243`). The leave-for row was not observed, because the
 test event was removed before its day.
+
+### ✅ `[DB-1126-08]` Calendar guests never appear on Mike's own event — closed by decision, 2026-12-01
+
+Mike, decision 3, "as rec": stay email-only. Invitations already reach Iva by email
+(`send_calendar_invite`, `METHOD:REQUEST`). Showing the guest on Mike's own Google event needs the
+Google Calendar API over OAuth, and under Testing status that forces a re-sign-in every 7 days —
+the wall that reversed the Contacts integration on 08-08. Not worth app verification. Reopen only
+if guest status becomes something Mike needs to see.
+
+### ✅ Inbox, 11-30: birthday greetings (×2) → `[DB-1201-03]`; festivities (Mike, 12-01) → `[DB-1201-04]`
