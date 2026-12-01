@@ -8687,6 +8687,13 @@ def _dispatch_from_coordinator(
             _trace(f"[PIPELINE] {agent} refused (retired)")
             continue
 
+        # A goal specialist dispatched `NEW_GOAL:` by the Coordinator this turn — the only
+        # source a GOAL_QUESTION line may be lifted from (tools/goal_questions.may_ask). Read
+        # from the Coordinator's own directive, never a code-added spec's.
+        if not code_added:
+            from tools.goal_questions import note_dispatch
+            note_dispatch(agent, own)
+
         # [DB-0822-05] No user speech this session, no journal entry. See the `user_turn`
         # note in the docstring: the alternative is a diary of the assistant's own monologue.
         if agent == "diarist" and not user_turn:

@@ -388,6 +388,13 @@ def lift(outputs: dict, persona: str | None = None) -> Lift:
             # user, into the held queue (review item 9) or onto a goal. Its consult and lookup requests are
             # lifted for this turn only — they are acted on only if the Synthesizer chooses.
             spans = [sp for sp in spans if sp[2] not in ("PROFILE_GAP", "GOAL_QUESTION")]
+        elif any(sp[2] == "GOAL_QUESTION" for sp in spans):
+            # Only a goal specialist dispatched `NEW_GOAL:` this turn may raise a goal question
+            # (tools/goal_questions.may_ask); any other agent's line stays in its output as
+            # written — not lifted, not stored (12-01 review).
+            from tools.goal_questions import may_ask
+            if not may_ask(agent):
+                spans = [sp for sp in spans if sp[2] != "GOAL_QUESTION"]
         if not spans:
             cleaned[agent] = text
             continue
@@ -399,7 +406,12 @@ def lift(outputs: dict, persona: str | None = None) -> Lift:
             if tok == "PROFILE_GAP":
                 gaps = [g for g in gaps if g[0] != agent] + [(agent, body)]
             elif tok == "GOAL_QUESTION":
-                goal_qs.append((agent, body))
+                from tools.goal_questions import clean as _clean_q
+                q = _clean_q(body)
+                if q:           # one that trips the injection markers is removed and dropped
+                    goal_qs.append((agent, q))
+                else:
+                    logger.warning(f"[specialist_requests] {agent} goal question dropped")
             else:
                 requests.append(f"- {agent}: {tok}: {body}")
     pick, losers = _rotate(gaps, persona)
