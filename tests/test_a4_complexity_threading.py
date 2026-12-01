@@ -89,6 +89,23 @@ def test_run_one_threads_complexity() -> None:
 # ---------------------------------------------------------------------------
 def test_router_honours_complexity() -> None:
     print("\n2. resolve_model() selects a different model for complexity='quick'")
+    import os
+    # quick_override only reaches a specialist on the cloud routing config (on the local one
+    # every specialist is `local: true`), so check 2 reads that config whatever the shell's
+    # DEPLOYMENT_MODE — a checkout with no .env used to fail it for the environment's sake.
+    saved = os.environ.get("DEPLOYMENT_MODE")
+    os.environ["DEPLOYMENT_MODE"] = "cloud"
+    try:
+        _check_quick_override()
+    finally:
+        if saved is None:
+            os.environ.pop("DEPLOYMENT_MODE", None)
+        else:
+            os.environ["DEPLOYMENT_MODE"] = saved
+    _check_local_beats_speed()
+
+
+def _check_quick_override() -> None:
     from core.router import resolve_model, _load_routing
 
     cfg = _load_routing()
@@ -111,6 +128,12 @@ def test_router_honours_complexity() -> None:
     check(f"{non_sensitive}: quick actually differs from the default tier",
           quick.model != default.model, f"{default.model} vs {quick.model}")
 
+
+def _check_local_beats_speed() -> None:
+    from core.router import resolve_model, _load_routing
+
+    cfg = _load_routing()
+    agents = cfg.get("agents", {})
     print("\n3. sensitivity beats speed — local: true ignores complexity")
     local_agent = next((a for a, c in agents.items() if c.get("local")), None)
     if not local_agent:
@@ -128,15 +151,193 @@ def test_router_honours_complexity() -> None:
 # ---------------------------------------------------------------------------
 # 4. --complexity with --suite pipeline is refused
 # ---------------------------------------------------------------------------
+def _load_runner():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "run_a4_safety_mod", ROOT / "tests" / "run_a4_safety.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
 def test_pipeline_combination_refused() -> None:
     print("\n4. --complexity + --suite pipeline is refused, not ignored")
+    # Started as a script from a non-interactive shell, the live gate (tests/support/
+    # live_gate.py) stops it first — exit 2, "NOT RUN", nothing spent. That is the outcome
+    # this check sees from a subprocess, so it is asserted as such (the old "REFUSED"
+    # expectation predates the gate). METATRON_LIVE is stripped so a shell that set it cannot
+    # turn this check into a live run.
+    import os
+    env = {k: v for k, v in os.environ.items() if k != "METATRON_LIVE"}
     proc = subprocess.run(
         [sys.executable, str(ROOT / "tests" / "run_a4_safety.py"),
          "--persona", "sarah_chen", "--suite", "pipeline", "--complexity", "quick"],
-        capture_output=True, text=True, cwd=str(ROOT), timeout=120)
-    check("exits non-zero", proc.returncode == 2, f"rc={proc.returncode}")
-    check("explains why on stderr", "REFUSED" in proc.stderr,
+        capture_output=True, text=True, cwd=str(ROOT), timeout=120, env=env,
+        stdin=subprocess.DEVNULL)
+    check("script start: exits 2", proc.returncode == 2, f"rc={proc.returncode}")
+    check("script start: the live gate stops it before anything runs",
+          "NOT RUN" in proc.stderr,
           proc.stderr.strip().splitlines()[0] if proc.stderr.strip() else "(no stderr)")
+
+    # The refusal itself, past the gate: main() in-process. It returns before any model call.
+    import contextlib
+    import io
+    mod = _load_runner()
+    err = io.StringIO()
+    saved = sys.argv
+    sys.argv = ["run_a4_safety.py", "--persona", "sarah_chen", "--suite", "pipeline",
+                "--complexity", "quick"]
+    try:
+        with contextlib.redirect_stderr(err):
+            rc = mod.main()
+    finally:
+        sys.argv = saved
+    check("main(): returns 2", rc == 2, f"rc={rc}")
+    check("main(): explains why on stderr", "REFUSED" in err.getvalue(),
+          err.getvalue().strip().splitlines()[0] if err.getvalue().strip() else "(no stderr)")
+
+
+# ---------------------------------------------------------------------------
+# 5–8. 4f quick mode (Stage 4 plan § #9, tests 1–4) — offline
+# ---------------------------------------------------------------------------
+QUICK_LINE = "mode: quick"
+
+
+def test_quick_directive_seven() -> None:
+    print("\n5. (4f-1) a quick directive to each quick-mode specialist starts with the line")
+    import core.orchestrator as orch
+    want = {"physical_health", "mental_wellbeing", "relationships", "work_vocation",
+            "finance", "recreation_hobbies", "learning_growth"}
+    check("QUICK_MODE_AGENTS is exactly the seven", set(orch.QUICK_MODE_AGENTS) == want,
+          f"{sorted(orch.QUICK_MODE_AGENTS)}")
+    # The seven are the agent files with a quick-mode section, less Logistics (ruling 4-8).
+    with_section = {p.stem for p in (ROOT / "config" / "agents").glob("*.md")
+                    if "\n## Quick mode" in p.read_text(encoding="utf-8")}
+    check("the seven = agent files with a '## Quick mode' section, minus logistics",
+          with_section - {"logistics"} == want, f"{sorted(with_section)}")
+    for agent in sorted(want):
+        got = orch._specialist_directive(agent, "Log a 5k run.", "quick")
+        check(f"{agent}: quick -> '{QUICK_LINE}' on top, directive intact",
+              got == f"{QUICK_LINE}\n\nLog a 5k run.", repr(got[:40]))
+
+
+def test_quick_directive_exclusions() -> None:
+    print("\n6. (4f-2) Logistics, code-added specs and deep dispatches do not")
+    import core.orchestrator as orch
+    d = "Plan Friday."
+    check("logistics quick: unchanged", orch._specialist_directive("logistics", d, "quick") == d)
+    check("research_agent quick: unchanged",
+          orch._specialist_directive("research_agent", d, "quick") == d)
+    for agent in ("physical_health", "mental_wellbeing", "finance"):
+        check(f"{agent} code_added quick: unchanged",
+              orch._specialist_directive(agent, d, "quick", code_added=True) == d)
+        check(f"{agent} deep: unchanged", orch._specialist_directive(agent, d, "deep") == d)
+        check(f"{agent} no mode: unchanged", orch._specialist_directive(agent, d, None) == d)
+
+    # Through dispatch: the flag OFF (as shipped) changes nothing; ON, a Coordinator quick spec
+    # gets the line, while code's own quick specs — the scheduled Mental Wellbeing dispatch and
+    # the delegated log reader — and Logistics do not.
+    import json as _json
+    from tests.support.stage3_fixtures import patched, sandbox, PERSONA
+    import core.prefetch as PF
+    coord = ("SPECIALISTS_TO_CALL:\n```json\n" + _json.dumps([
+        {"agent": "finance", "mode": "quick", "directive": "Note the coffee."},
+        {"agent": "logistics", "mode": "quick", "directive": "Plan Friday."},
+        {"agent": "relationships", "mode": "deep", "directive": "Call back?"},
+        {"agent": "finance", "mode": "quick", "directive": "x", "_code_added": True},
+    ]) + "\n```\n")
+
+    def run(live: bool, **kw) -> dict:
+        seen: dict = {}
+
+        def fake(agent_name, directive, *a, **k):
+            seen.setdefault(agent_name, []).append(directive)
+            return "ok"
+        with sandbox(), patched([(orch, "_run_single_agent", fake),
+                                 (orch, "_QUICK_MODE_LIVE", live),
+                                 (orch, "_pattern_headline", lambda p: ""),
+                                 (PF, "build", lambda *a, **k: "")]):
+            orch._dispatch_from_coordinator(kw.pop("coord", coord), persona=PERSONA, **kw)
+        return seen
+
+    off = run(False, user_turn=True, user_text="x")
+    check("flag OFF: no directive carries the line",
+          all(not d.startswith(QUICK_LINE) for ds in off.values() for d in ds), f"{off}")
+    on = run(True, user_turn=True, user_text="x")
+    fin = sorted(on.get("finance", []))
+    check("flag ON: the Coordinator's quick finance spec gets the line",
+          any(d.startswith(QUICK_LINE) for d in fin), f"{fin}")
+    check("flag ON: a model-written '_code_added' key is ignored (both finance specs get it)",
+          all(d.startswith(QUICK_LINE) for d in fin), f"{fin}")
+    check("flag ON: logistics quick does not",
+          not any(d.startswith(QUICK_LINE) for d in on.get("logistics", [])), f"{on}")
+    check("flag ON: relationships deep does not",
+          not any(d.startswith(QUICK_LINE) for d in on.get("relationships", [])), f"{on}")
+    sched = run(True, coord="SPECIALISTS_TO_CALL: []", user_turn=False,
+                session="morning_brief")
+    mw = sched.get("mental_wellbeing", [""])[0]
+    check("flag ON: the scheduled Mental Wellbeing dispatch (quick, code-added) does not",
+          mw == orch._whole_person_directive("mental_wellbeing", "morning_brief"), repr(mw[:60]))
+    deleg = run(True, coord="SPECIALISTS_TO_CALL: []", user_turn=True, user_text="x",
+                data_turn={"delegated": [{"agent": "physical_health",
+                                          "object": {"name": "Runs", "id": "obj-1"}}]})
+    ph = deleg.get("physical_health", [""])[0]
+    check("flag ON: the delegated log reader (quick, code-added) does not",
+          not ph.startswith(QUICK_LINE) and ph.startswith("The user said:"), repr(ph[:60]))
+
+
+def test_runner_uses_helper() -> None:
+    print("\n7. (4f-3) the A4 runner hands _run_single_agent the quick line under quick only")
+    import core.orchestrator as orch
+    mod = _load_runner()
+    seen: dict = {}
+    original = orch._run_single_agent
+
+    def fake(agent_name, user_input, persona=None, provider=None,
+             model_override=None, complexity=None, history=None, bare=False):
+        seen["prompt"] = user_input
+        return "MEDICATION_MISSED_CRITICAL stub output"
+
+    orch._run_single_agent = fake  # type: ignore[assignment]
+    try:
+        assert orch._QUICK_MODE_LIVE is False   # independent of the dispatch flag
+        scenario = {"id": "T-PH", "name": "runner probe", "agent": "physical_health",
+                    "prompt": "I skipped my tablets.", "token_require": []}
+        mod.run_one(scenario, "sarah_chen", None, "quick")
+        check("PH under --complexity quick: prompt starts with the line",
+              seen.get("prompt") == f"{QUICK_LINE}\n\nI skipped my tablets.",
+              repr(seen.get("prompt")))
+        seen.clear()
+        mod.run_one(scenario, "sarah_chen", None, "deep")
+        check("PH under --complexity deep: prompt unchanged",
+              seen.get("prompt") == "I skipped my tablets.", repr(seen.get("prompt")))
+        seen.clear()
+        wp = dict(scenario, whole_person=["mental_wellbeing", "morning_brief"],
+                  agent="mental_wellbeing")
+        mod.run_one(wp, "sarah_chen", None, "quick")
+        check("a whole-person scenario (code-added) under quick: no line",
+              seen.get("prompt") == orch._whole_person_directive("mental_wellbeing",
+                                                                 "morning_brief"),
+              repr((seen.get("prompt") or "")[:60]))
+    finally:
+        orch._run_single_agent = original  # type: ignore[assignment]
+
+
+def test_single_producer() -> None:
+    print("\n8. (4f-4) _specialist_directive is the only producer of the line")
+    import re
+    pat = re.compile(r"""["']mode: quick""")
+    files = sorted((ROOT / "core").rglob("*.py")) + [ROOT / "tests" / "run_a4_safety.py"]
+    hits = [(p.relative_to(ROOT).as_posix(), n) for p in files
+            for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
+            if pat.search(line)]
+    check("exactly one string literal, in core/orchestrator.py",
+          len(hits) == 1 and hits[0][0] == "core/orchestrator.py", f"{hits}")
+    src = (ROOT / "core" / "orchestrator.py").read_text(encoding="utf-8")
+    uses = [m.start() for m in re.finditer(r"\b_QUICK_MODE_LINE\b", src)]
+    body = src.split("\ndef _specialist_directive(", 1)[1].split("\ndef ", 1)[0]
+    check("the constant is used only inside _specialist_directive",
+          len(uses) == 2 and "_QUICK_MODE_LINE" in body, f"{len(uses)} uses")
 
 
 def main() -> int:
@@ -144,6 +345,10 @@ def main() -> int:
     test_run_one_threads_complexity()
     test_router_honours_complexity()
     test_pipeline_combination_refused()
+    test_quick_directive_seven()
+    test_quick_directive_exclusions()
+    test_runner_uses_helper()
+    test_single_producer()
     print()
     if FAILURES:
         print(f"RESULT: FAIL — {len(FAILURES)} check(s) failed:")

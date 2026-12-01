@@ -117,7 +117,11 @@ def _eligible_agents() -> frozenset[str]:
 def _excluded(agent: str) -> bool:
     from core.orchestrator import _UNTRUSTED_OUTPUT_AGENTS
     if agent in _ANALYSIS_AGENTS:
-        return not pattern_miner_run()
+        # Any Pattern Miner run gets its reads (12-01): pattern_miner.md opens "Already in your
+        # input: …" on every run, and a Coordinator dispatch or a run_subagent consult without
+        # the block was told to use data it was never handed. Rare; the report is still written
+        # from the scheduled job only (pattern_miner_run, core/orchestrator.py).
+        return False
     return agent == "research_agent" or agent in _UNTRUSTED_OUTPUT_AGENTS \
         or agent not in _eligible_agents()
 
@@ -127,9 +131,11 @@ def pattern_miner_run(rec=None) -> bool:
     single-agent path sets (`trace.scheduled_job`, set by run_session(scheduled_job=True) from
     /internal/session only when scheduler.yaml names the Pattern Miner for the matched job) —
     never on "proactive" alone. And the Pattern Miner must be the request's root agent: before
-    its record exists (`rec` None) no agent has started; after, `rec` is the root. A Pattern Miner
-    the Coordinator dispatches (on any turn, proactive included), a run_subagent consult or a
-    fire-and-forget run gets no bulk reads, and code writes no report from it."""
+    its record exists (`rec` None) no agent has started; after, `rec` is the root. Code writes no
+    report from a Pattern Miner the Coordinator dispatches (on any turn, proactive included), a
+    run_subagent consult or a fire-and-forget run. Since 2026-12-01 those runs DO get the bulk
+    reads (`_excluded`); off the scheduled job a read's own `timeout_s` is not honoured (`build`),
+    so a user's turn is never held for the duplicate scan's embedder load."""
     try:
         from core import trace as _tr
         t = _tr.get_trace()
@@ -516,7 +522,8 @@ def build(agent: str, directive: str = "", user_text: str = "", persona: str | N
 
     `local`: the agent runs on the local model. For the Pattern Miner the whole block is then
     held to `local_cap_chars` (prefetch.yaml) so it fits the local context window — each section
-    cut in proportion, newest log entries kept (Fable review E).
+    cut in proportion, newest log entries kept (Fable review E). The dispatch paths, which have
+    not resolved a provider, pass `routes_local(agent)`.
 
     `directive` and `user_text` are carried for the providers that resolve names from them
     (4c); nothing here reads the user's words on a turn that has none (`user_turn` False
@@ -564,8 +571,13 @@ def build(agent: str, directive: str = "", user_text: str = "", persona: str | N
         plan = sorted(plan, key=lambda e: e.get("read") in _UNTRUSTED_KINDS)
         futures = [(e, _submit(lambda e=e: _work(e), f"prefetch-{agent}")) for e in plan]
         # An entry may carry its own `timeout_s` (the Pattern Miner's duplicate scan loads the
-        # embedder); the budget is the longest one asked for, never less than the default.
-        budget = max([ctx["timeout"]] + [float(e.get("timeout_s") or 0) for e in plan])
+        # embedder); the budget is the longest one asked for, never less than the default —
+        # on the scheduled Pattern Miner job only. Any other run (a Coordinator dispatch or a
+        # consult, possibly on a user's turn) keeps the default budget; a read that misses it
+        # says "call the tool", as any late read does.
+        own = [float(e.get("timeout_s") or 0) for e in plan] if (
+            agent not in _ANALYSIS_AGENTS or pattern_miner_run()) else []
+        budget = max([ctx["timeout"]] + own)
         deadline = _monotonic() + budget
         sections: list[str] = []
         untrusted = False
@@ -592,6 +604,19 @@ def build(agent: str, directive: str = "", user_text: str = "", persona: str | N
     except Exception as exc:  # noqa: BLE001
         logger.warning(f"[prefetch] {agent}: nothing prefetched: {exc}")
         return ""
+
+
+def routes_local(agent: str) -> bool:
+    """Does the Pattern Miner's block need the local cap — `agent` is an analysis agent that
+    resolves to the local model? For the dispatch paths, which pass no provider. False for every
+    other agent (the cap applies to the Pattern Miner only) and on any failure."""
+    if agent not in _ANALYSIS_AGENTS:
+        return False
+    try:
+        from core.router import resolve_model
+        return resolve_model(agent).provider == "ollama"
+    except Exception:  # noqa: BLE001
+        return False
 
 
 def _fit_sections(sections: list[str], cap: int) -> list[str]:
@@ -699,6 +724,26 @@ def _report_date(report: dict) -> datetime | None:
     return None
 
 
+def report_is_current(report, today) -> bool:
+    """The one age rule for a Pattern Miner report shown to a model: dated (`date` or
+    `generated_at`), not in the future, and at most HEADLINE_MAX_AGE_DAYS old against `today`
+    (the persona's local date). Used by the headline and by the Coordinator's copy, so the two
+    cannot disagree about whether a report is stale."""
+    if not isinstance(report, dict):
+        return False
+    when = _report_date(report)
+    if when is None:
+        return False
+    return 0 <= (today - when.date()).days <= HEADLINE_MAX_AGE_DAYS
+
+
+def local_today(persona: str | None = None):
+    """The persona's local date — the date basis `report_is_current` is checked against."""
+    from core.persona import persona_scope, resolve_persona
+    with persona_scope(resolve_persona(persona)):
+        return _local_now().date()
+
+
 def pattern_headline(persona: str | None = None, today=None) -> str:
     """Up to 3 moderate-or-strong observations from the latest Pattern Miner report, each at
     most 60 words, with the report's date — or "" when the report is missing, older than 14
@@ -716,10 +761,9 @@ def pattern_headline(persona: str | None = None, today=None) -> str:
         if not got or not isinstance(got[0], dict):
             return ""
         report = got[0]
-        when = _report_date(report)
-        if when is None or (today - when.date()).days > HEADLINE_MAX_AGE_DAYS \
-                or when.date() > today:
+        if not report_is_current(report, today):
             return ""
+        when = _report_date(report)
         lines: list[str] = []
         for o in report.get("observations") or []:
             if not isinstance(o, dict):

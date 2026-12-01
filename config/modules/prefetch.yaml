@@ -62,11 +62,12 @@ agents:
     - {read: counters}
     - {read: skill_habits}                  # #15: skill practice as ledger habits
   # #20 / M16 (4e): the weekly Pattern Miner's fixed steps 1, 2, 3b and 4, and its baseline row
-  # for the data span. Made on its scheduled single-agent run only (core/prefetch.py
-  # pattern_miner_run) — never when the Coordinator names it on a user's turn. Off the real-time
-  # path, so the caps and the duplicate scan's budget are wider. Cost: ≈40–60k input tokens once a
-  # week, re-sent on each of ~3–4 remaining rounds (≈$0.10–0.18/week); today it spends 8 rounds
-  # producing nothing.
+  # for the data span. Made on EVERY Pattern Miner run since 2026-12-01 (its agent file says the
+  # block is in its input on every run) — the weekly job, and the rare Coordinator dispatch or
+  # run_subagent consult. The caps are wide; the duplicate scan's 60 s budget applies to the
+  # scheduled job only (core/prefetch.py build), so a user's turn waits at most the default
+  # read_timeout_s. Cost: ≈40–60k input tokens once a week, re-sent on each of ~3–4 remaining
+  # rounds (≈$0.10–0.18/week); the same block on each unscheduled run.
   pattern_miner:
     - {read: recent_insights, n: 2, cap_chars: 20000}
     - {read: wisdom, cap_chars: 20000}

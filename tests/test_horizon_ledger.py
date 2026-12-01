@@ -471,14 +471,99 @@ def _():
     assert ledger() == {} or not ledger(), ledger()
 
 
-@check("prose HORIZON_ITEMS are logged and dropped, never crash the turn")
+@check("prose HORIZON_ITEMS are not filed, never crash the turn — and write one "
+       "HORIZON_BLOCK_UNPARSED (12-01: they vanished without a trace)")
 def _():
     reset()
     import core.orchestrator as O
-    out = {"logistics": "HORIZON_ITEMS:\n  - Death Cab for Cutie at Troxy, Sept 26"}
-    cleaned = O._file_horizon_items(out, persona="test")   # must not raise
+    events, restore = _capture_events()
+    try:
+        out = {"logistics": "HORIZON_ITEMS:\n  - Death Cab for Cutie at Troxy, Sept 26"}
+        cleaned = O._file_horizon_items(out, persona="test")   # must not raise
+        # Prose on the label's own line, and an unclosed fence, are the same loss.
+        O._file_horizon_items({"logistics": "HORIZON_ITEMS: a gig on the 26th, worth a look"},
+                              persona="test")
+        O._file_horizon_items({"logistics": 'HORIZON_ITEMS: ```json\n[{"title": "Gig"}]'},
+                              persona="test")
+    finally:
+        restore()
     assert isinstance(cleaned["logistics"], str)
     assert H.context_block() == "", "unparseable prose was filed as a finding"
+    assert [e["event_type"] for e in events] == ["HORIZON_BLOCK_UNPARSED"] * 3, events
+    assert all(e["source_agent"] == "logistics" for e in events), events
+    assert "no JSON array" in events[0]["detail"] and "Death Cab" in events[0]["detail"], events
+    assert all(len(e["detail"]) < 450 for e in events), events
+
+
+@check("a placeholder HORIZON_ITEMS label (none / n/a / empty, or the next field) records "
+       "nothing; a well-formed block records nothing")
+def _():
+    reset()
+    import core.orchestrator as O
+    events, restore = _capture_events()
+    try:
+        for text in ("HORIZON_ITEMS: none", "HORIZON_ITEMS: N/A.", "HORIZON_ITEMS:\n",
+                     "HORIZON_ITEMS:\nWISDOM_PROPOSAL: []", "HORIZON_ITEMS: []",
+                     "HORIZON_ITEMS: " + json.dumps([DEATH_CAB])):
+            O._file_horizon_items({"logistics": text}, persona="test")
+    finally:
+        restore()
+    assert events == [], events
+
+
+@check("schema-invalid HORIZON_ITEMS write one HORIZON_BLOCK_UNPARSED naming the count; the "
+       "valid ones are still filed (12-01: only a trace tally counted them)")
+def _():
+    reset()
+    import core.orchestrator as O
+    bad_date = dict(DEATH_CAB, title="Choir night", date="next Friday")
+    no_title = dict(DEATH_CAB, title="")
+    events, restore = _capture_events()
+    try:
+        O._file_horizon_items(
+            {"logistics": "HORIZON_ITEMS: " + json.dumps([DEATH_CAB, bad_date, no_title])},
+            persona="test")
+    finally:
+        restore()
+    assert len(ledger()) == 1, ledger()
+    assert [e["event_type"] for e in events] == ["HORIZON_BLOCK_UNPARSED"], events
+    d = events[0]["detail"]
+    assert "2 of 3 item(s) failing the schema" in d and "next Friday" in d, d
+    assert "Death Cab" not in d, "a valid item is not part of the rejected list"
+
+
+@check("a ledger write that raises writes one HORIZON_BLOCK_UNPARSED and never raises")
+def _():
+    reset()
+    import core.orchestrator as O
+    real = H.record
+
+    def boom(items, persona=None):
+        raise OSError("disk full")
+    H.record = boom
+    events, restore = _capture_events()
+    try:
+        cleaned = O._file_horizon_items(
+            {"logistics": "Done.\nHORIZON_ITEMS: " + json.dumps([DEATH_CAB])}, persona="test")
+    finally:
+        restore()
+        H.record = real
+    assert cleaned["logistics"] == "Done.", cleaned
+    assert [e["event_type"] for e in events] == ["HORIZON_BLOCK_UNPARSED"], events
+    assert "could not be filed (OSError)" in events[0]["detail"], events
+
+
+@check("a decode failure is recorded once — not again as a label with no array")
+def _():
+    reset()
+    import core.orchestrator as O
+    events, restore = _capture_events()
+    try:
+        O._file_horizon_items({"logistics": 'HORIZON_ITEMS: [{"title": Gig}]\nmore prose'},
+                              persona="test")
+    finally:
+        restore()
+    assert len(events) == 1 and "not valid JSON" in events[0]["detail"], events
 
 
 @check("the block is built after the sign-off veto, at BOTH pipeline sites")
