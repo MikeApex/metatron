@@ -7767,26 +7767,44 @@ def _strip_horizon_key(text: str, spans: list) -> str:
     return text
 
 
-# A label whose value only says "nothing found" — never recorded as a lost block.
+# A `HORIZON_ITEMS:` label as a field: at the start of its line, after optional whitespace, a
+# bullet (`-`/`*`) and bold (`**HORIZON_ITEMS:**`). A mention inside a sentence ("no
+# HORIZON_ITEMS: line needed") is not a label. `value` is the rest of the label's own line.
+_HORIZON_LABEL_LINE_RE = _re.compile(
+    r"^[ \t]*(?:[-*][ \t]*)?(?:\*\*)?HORIZON_ITEMS(?:\*\*)?:(?:\*\*)?[ \t]*(?P<value>[^\n]*)$",
+    _re.M)
+# A value that only says "nothing found": empty or punctuation only, or a first word of
+# none / no / nothing / n/a / nil (also null / empty), any tail, optionally bracketed or bold —
+# "none found this week", "No new items.", "(none)", "N/A — nothing found", "**none**".
 _HORIZON_PLACEHOLDER_RE = _re.compile(
-    r"^(?:none|n/?a|nothing|no items?|no findings?|empty|null|-|—)?[.\s]*$", _re.I)
+    r"^[\s(\[{*_`\"'.\-—–]*(?:(?:none|no|nothing|n/a|nil|null|empty)\b.*)?$", _re.I | _re.S)
+# The next labelled field (`WISDOM_PROPOSAL:`, `**NEXT:**`) — the label was left empty.
+_NEXT_FIELD_RE = _re.compile(r"^(?:[-*][ \t]*)?(?:\*\*)?[A-Z][A-Z_ ]+(?:\*\*)?:")
+_HORIZON_RAW_CAP = 300
 _HORIZON_WHY_DECODE = "was not valid JSON; its findings were not filed"
 _HORIZON_WHY_NO_ARRAY = ("carried no JSON array (prose, a list or an unclosed fence); its "
                          "findings were not filed")
 
 
 def _unmatched_horizon_labels(rest: str) -> list[str]:
-    """The text after each `HORIZON_ITEMS:` label left in `rest` (both decodable forms already
-    removed), up to 300 characters — skipping a label whose first non-empty line is a
-    placeholder or the next labelled field. A label left here matched neither form, so nothing
-    else records it."""
+    """The label's OWN line, capped, for each `HORIZON_ITEMS:` label left in `rest` (both
+    decodable forms already removed) that is not a placeholder. Never the lines after it: they
+    are the specialist's other output and can be anything, clinical text included, and the
+    event leaves the persona's store for the backlog sync. A label with an empty line is judged
+    by its first non-empty following line — a placeholder or the next labelled field records
+    nothing; anything else records the bare label line. A label left here matched neither
+    decodable form, so nothing else records it."""
     out: list[str] = []
-    for m in _re.finditer(r"HORIZON_ITEMS:", rest):
-        after = rest[m.end():m.end() + 300]
-        first = next((ln.strip() for ln in after.splitlines() if ln.strip()), "")
-        if _HORIZON_PLACEHOLDER_RE.match(first) or _re.match(r"^[A-Z][A-Z_ ]+:", first):
+    for m in _HORIZON_LABEL_LINE_RE.finditer(rest):
+        value = m.group("value").strip()
+        if not value:
+            after = rest[m.end():]
+            value = next((ln.strip() for ln in after.splitlines() if ln.strip()), "")
+            if _NEXT_FIELD_RE.match(value):
+                continue
+        if _HORIZON_PLACEHOLDER_RE.match(value):
             continue
-        out.append(after)
+        out.append(m.group(0).strip()[:_HORIZON_RAW_CAP])
     return out
 
 
