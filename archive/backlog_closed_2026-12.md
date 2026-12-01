@@ -21,8 +21,9 @@ Closed on live evidence. Since the 11-26 build was deployed:
 - Sampled by domain, `mike`'s recipients resolve to his personal Gmail (91), which is the real
   first recipient.
 
-A display nit stays open: the list also names the receiving Metatron mailbox (88). It is being
-trimmed in the same sweep and is not a reason to hold the item.
+The list also names the receiving Metatron mailbox (88). That is the reviewed 11-26 design
+(`tests/test_forward_recipient_trail.py`: "auto-forward chain also names the forwarding target"),
+so it was left as is.
 
 ### ✅ `[DB-1126-07]` The instructions-to-code build's four follow-ups
 
