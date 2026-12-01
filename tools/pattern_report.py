@@ -394,7 +394,11 @@ def write_from_reply(reply: str, agent_rec=None, persona: str | None = None,
             except Exception as exc:  # noqa: BLE001
                 logger.warning(f"[pattern_report] quality event not written: {exc}")
             return f"no report: {reason}"
-        today = today or date.today()
+        if today is None:
+            # The date report_is_current checks against (the persona's local date), not the
+            # server's — see tools.pattern_miner.report_day.
+            from tools.pattern_miner import report_day
+            today = report_day(persona)
         span = data_span(persona)
         report = build_report(reply, today, span)
         from tools.pattern_miner import write_insight_report

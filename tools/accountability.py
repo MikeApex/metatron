@@ -180,6 +180,18 @@ _STOPWORDS = {
 # same directory core.persona.persona_data_dir resolves against anyway.
 # ---------------------------------------------------------------------------
 
+def _user_today(persona: str | None) -> date:
+    """The user's day — tools.logger.log_today, the persona's ledger day and the date the day
+    files (and the intentions in them) are filed under — so `as_of` and the logs it reads
+    agree between midnight and a later day start (12-01 review). The server's date when no
+    persona can be read. Never raises."""
+    try:
+        from tools.logger import log_today
+        return date.fromisoformat(log_today(persona))
+    except Exception:  # noqa: BLE001
+        return date.today()
+
+
 def _persona_dir(persona: str, root: Path = ROOT) -> Path:
     return root / "data" / "personas" / persona
 
@@ -628,7 +640,7 @@ def build_index(persona: str, as_of: date | None = None, trailing_days: int = _T
     exactly as an unjudged one does: the gate saying "the record does not say" is not
     evidence either way any more than silence was.
     """
-    as_of = as_of or date.today()
+    as_of = as_of or _user_today(persona)
     since = (as_of - timedelta(days=trailing_days)).isoformat()
     intentions = read_intentions(persona, since_date=since, root=root)
 
@@ -916,7 +928,7 @@ def run_judgment_gate(persona: str | None = None, as_of: date | None = None,
         if persona is None:
             from core.persona import resolve_persona
             persona = resolve_persona()
-        as_of = as_of or date.today()
+        as_of = as_of or _user_today(persona)
 
         idx = build_index(persona, as_of=as_of, trailing_days=_GATE_LOOKBACK_DAYS,
                           root=root)
