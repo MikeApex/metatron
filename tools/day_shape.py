@@ -651,6 +651,8 @@ def _validate_entry(section: str, raw) -> tuple[dict | None, str | None]:
         if what not in ("all", BLOCKED) and what not in acts:
             return None, f"`what` — 'all', '{BLOCKED}' (the whole day set aside) or one of {', '.join(acts)}"
         holds = raw.get("holds")
+        if holds is None and what == BLOCKED:
+            holds = True        # "blocked" means blocked; only an explicit false undoes it (verify A)
         if not isinstance(holds, bool):
             holds = str(holds).strip().lower() in ("true", "yes", "1")
         return {"date": when, "what": what, "holds": holds}, None

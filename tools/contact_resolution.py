@@ -79,7 +79,7 @@ COMMON_WORD_NAMES = frozenset({
 
 # Words that name a candidate without choosing them — a settle is skipped on these.
 _HEDGED_RE = re.compile(
-    r"\b(?:not|no|n't|isn't|wasn't|neither|nor|other one|the other|different|wrong|unsure|"
+    r"\b(?:not|isn't|wasn't|neither|nor|other one|the other|different|wrong|unsure|"
     r"not sure|maybe|either)\b|n['’]t\b", re.IGNORECASE)
 
 def _words(value) -> list[str]:

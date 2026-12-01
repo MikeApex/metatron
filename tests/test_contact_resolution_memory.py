@@ -329,6 +329,7 @@ def _():
     assert CR._HEDGED_RE.search("Not Bill Reyes, the other one")
     assert CR._HEDGED_RE.search("What do you have on Bill Reyes? Not sure he's the one.")
     assert not CR._HEDGED_RE.search("Reyes, the plumber")
+    assert not CR._HEDGED_RE.search("Bill Reyes. No rush on the email though.")  # verify #5
 
 
 @check("asked which Bill, then an interaction filed by id alone: the answer is kept")

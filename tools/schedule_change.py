@@ -40,15 +40,21 @@ _SPLIT_RE = re.compile(r"(?<=[.!?;])\s+|\n+|\s+(?:but|and then|also)\s+", re.IGN
 _STRONG_CHANGE_RE = re.compile(
     r"\b(?:no longer|any ?more|from now on|going forward|"
     r"starting (?:on |from |next )?(?:\w+ )?(?:\d|mon|tue|wed|thu|fri|sat|sun|next|jan|feb|mar|"
-    r"apr|may|jun|jul|aug|sep|oct|nov|dec)|now (?:on|every|starts|runs|meets|is on|are on))\b",
+    r"apr|may|jun|jul|aug|sep|oct|nov|dec)|now (?:on|at|every|starts|runs|meets|is on|are on)|"
+    r"as of|for the rest of (?:the )?(?:term|year|season|month))\b",
     re.IGNORECASE)
 _WEAK_CHANGE_RE = re.compile(
     r"\b(?:(?:has|have|'s|’s|is|are|was|were) (?:been )?(?:moved|changed|switched|shifted|"
     r"rescheduled|cancelled|canceled|dropped|stopped)|moved to|changed to|switched to|shifted to|"
     r"instead of)\b", re.IGNORECASE)
+# A weak change also counts beside a thing that only exists as a series — a class, lesson,
+# practice, rehearsal, standup (verify 2026-12-01, F: "Swim class has moved to Thursday at 5pm" is
+# a standing change; "my dentist appointment has been moved" is not).
 _RECURRENCE_RE = re.compile(
     r"\b(?:every|each|weekly|daily|fortnightly|monthly|usual|usually|regular|standing|recurring|"
-    r"series|mondays|tuesdays|wednesdays|thursdays|fridays|saturdays|sundays|weekdays|weekends)\b",
+    r"series|mondays|tuesdays|wednesdays|thursdays|fridays|saturdays|sundays|weekdays|weekends|"
+    r"class|classes|lesson|lessons|practice|training|rehearsal|rehearsals|standup|stand-up|"
+    r"club|routine|shift|shifts)\b",
     re.IGNORECASE)
 
 # Something standing: the kind of thing that recurs. ("service" was dropped — a restaurant's
@@ -67,8 +73,10 @@ _WHEN_RE = re.compile(
 
 # One occurrence or something past, not a standing change: "this Friday's class is cancelled",
 # "tomorrow morning", "I went to the gym this morning instead".
+# Not after "starting" / "from" / "as of": "Starting next Monday my class is at 6pm" and "As of
+# this week, training is no longer on Monday" are standing changes (verify F).
 _ONE_OFF_RE = re.compile(
-    r"\b(?:this (?:morning|afternoon|evening|week|weekend|time|one|monday|tuesday|wednesday|"
+    r"(?<!starting )(?<!from )(?<!as of )\b(?:this (?:morning|afternoon|evening|week|weekend|time|one|monday|tuesday|wednesday|"
     r"thursday|friday|saturday|sunday)(?:'s|’s)?|today|tonight|tomorrow|yesterday|"
     r"last (?:\w+)|next (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)(?:'s|’s)?|"
     r"just (?:this|once)|for once|went|didn'?t go)\b", re.IGNORECASE)

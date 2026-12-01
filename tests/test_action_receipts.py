@@ -21,7 +21,7 @@ import tools.action_receipts as AR  # noqa: E402
 
 _results: list[tuple[str, bool, str]] = []
 _logged: list[str] = []
-AR._log = lambda kind, sentence: _logged.append(kind)
+AR._log = lambda kind, sentence, replaced=True: _logged.append(kind)
 
 
 def check(name: str):
@@ -175,21 +175,34 @@ def _():
     assert AR.amend("The update to Ana's record failed.", b) == "The update to Ana's record failed."
 
 
-@check("rule 4: 'I've set December 8 as the target' with no write carrying that date is replaced "
-       "(live 12-01, twice); a date a write carries stands")
+@check("rule 4 is LOG-ONLY (verify 12-01 B–E): an unbacked 'December 8 target' is logged, never "
+       "rewritten; a backed one is not even logged")
 def _():
     opened = [call("open_task", {"what": "Track reimbursement", "due": "2026-12-15"}, "opened")]
     text = ("I've set next Tuesday, December 8, as the target to have all the paperwork "
             "submitted. Snap a few photos first.")
-    out = AR.amend(text, opened)
-    assert "December 8" not in out and "haven't actually put a date" in out, out
-    assert "Snap a few photos first." in out, out
-    t2 = "I set a target on your schedule to get the claim submitted by next Tuesday, December 8."
-    assert "haven't actually put a date" in AR.amend(t2, opened)
+    _logged.clear()
+    assert AR.amend(text, opened) == text
+    assert _logged == ["unbacked_date"], _logged
+    _logged.clear()
     good = [call("open_task", {"what": "Submit the claim", "due": "2026-12-08"}, "opened")]
-    assert AR.amend(text, good) == text
-    assert AR.amend("Shall I set December 8 as the target?", opened) == \
-        "Shall I set December 8 as the target?"
+    assert AR.amend(text, good) == text and not _logged, _logged
+
+
+@check("verify 12-01 #1–#3: 'I never deferred', a note not removed, an update_goal on another goal")
+def _():
+    named = [call("update_task", {"action": "defer"}, "error: not deferred — the user's words "
+                  "do not name ob_1", ok=False)]
+    assert AR.amend("I never deferred the cables task.", named) == "I never deferred the cables task."
+    contact = [call("write_contact", {"contact_id": "c3", "tags": ["x"]}, "Updated")]
+    for text in ("I've removed the work tag; the note is unchanged.",
+                 "Note: the old email was removed.",
+                 "The note was cleared by you yesterday."):
+        assert AR.amend(text, contact) == text, text
+    goals = [call("update_goal", {"goal_id": "g1"}, "Error: x", ok=False),
+             call("update_goal", {"goal_id": "g2"}, "updated g2")]
+    assert AR.amend("The change to the first goal failed.", goals) == \
+        "The change to the first goal failed."
 
 
 # --- general -----------------------------------------------------------------------------------

@@ -41,6 +41,15 @@ CHANGES = [
     "My gym sessions are on Tuesday and Thursday mornings from now on.",
     "Piano lessons have been moved to Wednesdays at 5.",
     "The team meeting isn't on Monday mornings anymore.",
+    # Fable verify 2026-12-01, F — standing changes the first narrowing missed:
+    "Swim class has moved to Thursday at 5pm.",
+    "My Tuesday yoga class has moved to Wednesday at 6pm.",
+    "Choir rehearsal has changed to Wednesday evenings.",
+    "My standup meeting is now at 9:30.",
+    "My gym session is now at 7am instead of 6am.",
+    "Football practice on Saturday mornings has been cancelled for the rest of term.",
+    "Starting next Monday my class is at 6pm.",
+    "As of this week, Sam's training is no longer on Monday.",
 ]
 NOT_CHANGES = [
     "I'm going to the gym at 6 tonight.",                        # a one-off plan

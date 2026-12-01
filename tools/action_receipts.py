@@ -107,13 +107,14 @@ _USER_SUBJECT_RE = re.compile(r"\byou(?:'ve|’ve| have| had)?\s+\w*\s*(?:delete
 
 
 def _targets(call) -> set[str]:
-    """What a write was about — a contact, a task, an event — so a retry is a retry of the
-    SAME thing (Fable #3). Every identifying argument counts, so a retry that adds a
-    contact_id to the name it failed on still matches. Empty when the call named nothing (a
-    call that failed for lack of one), which then matches the next success of that tool."""
+    """What a write was about — a contact, a task, a goal, an event — so a retry is a retry of
+    the SAME thing (Fable #3, verify #3). Every identifying argument counts: any `*_id`, plus
+    uid, name, title, object. Empty when the call named nothing (a call that failed for lack of
+    one), which then matches the next success of that tool."""
     args = getattr(call, "args", {}) or {}
-    return {f"{str(args[k]).strip().lower()}" for k in
-            ("contact_id", "task_id", "uid", "name", "title", "object") if args.get(k)}
+    return {f"{str(v).strip().lower()}" for k, v in args.items()
+            if v and isinstance(v, (str, int)) and (k.endswith("_id") or k in
+                                                     ("uid", "id", "name", "title", "object"))}
 
 
 # --- rule 1: "it failed" when the retry of that same write succeeded -------------------------
@@ -155,8 +156,13 @@ def _false_failure(sentence: str, calls: list) -> str | None:
 # Narrowed to the live shape (Fable #2): a NOTE said to be cleared/removed by Metatron, in the
 # affirmative. Other fields are removed by replacement (tags, a new phone), which this rule
 # cannot tell from a no-op, so they are never judged here.
+# The note must be what was removed (verify #2): "cleared the note", "the note has been
+# removed" — not "removed the tag; the note is unchanged" or "the note was cleared by you".
 _CLEAR_CLAIM_RE = re.compile(
-    r"\b(?:cleared|removed|deleted|erased|wiped|taken off|taken out)\b", re.IGNORECASE)
+    r"\b(?:cleared|removed|deleted|erased|wiped)\s+(?:the |that |this |his |her |their |your |"
+    r"its )?(?:\w+(?:'s|’s) )?(?:old |stale |false )?notes?\b|"
+    r"\bnotes?\s+(?:\w+ ){0,4}(?:has|have|was|were|is|are)\s+(?:now |been |all )*"
+    r"(?:cleared|removed|deleted|erased|wiped)\b(?!\s+by\b)", re.IGNORECASE)
 _NOTE_RE = re.compile(r"\bnotes?\b", re.IGNORECASE)
 
 
@@ -195,7 +201,7 @@ _DEFER_CLAIM_RE = re.compile(
 
 def _false_defer(sentence: str, calls: list) -> str | None:
     m = _DEFER_CLAIM_RE.search(sentence)
-    if not m or _NOT_A_CLAIM_RE.search(sentence):
+    if not m or _NOT_A_CLAIM_RE.search(sentence) or _NEGATED_RE.search(sentence[:m.start()]):
         return None
     if re.search(r"\b(?:can'?t|cannot|can’t|could ?n[o'’]t|is ?n[o'’]t|was ?n[o'’]t|"
                  r"have ?n[o'’]t|not) (?:\w+ )?(?:be )?deferred\b", sentence, re.IGNORECASE):
@@ -249,7 +255,12 @@ def json_text(args) -> str:
 # --- amend -----------------------------------------------------------------------------------
 
 _RULES = (("false_failure", _false_failure), ("false_clear", _false_clear),
-          ("false_defer", _false_defer), ("false_date", _false_date))
+          ("false_defer", _false_defer))
+# LOG-ONLY (verify 2026-12-01, B–E): a date can be written by many tools and in many formats, and
+# a sentence can recap an earlier turn, so "no write this turn carries it" is too often wrong to
+# rewrite a reply on. Each match is logged as UNBACKED_DATE_CLAIM for the first weekly read; the
+# reply is never changed. Promote to _RULES only once that log shows it can be trusted.
+_LOG_ONLY = (("unbacked_date", _false_date),)
 
 
 def amend(text: str, calls: list | None = None) -> str:
@@ -268,16 +279,21 @@ def amend(text: str, calls: list | None = None) -> str:
                     out = out.replace(sentence, replacement, 1)
                     _log(kind, sentence)
                     break
+            else:
+                for kind, rule in _LOG_ONLY:
+                    if rule(sentence, calls):
+                        _log(kind, sentence, replaced=False)
         return out
     except Exception as exc:  # noqa: BLE001
         logger.warning(f"[action_receipts] not applied: {type(exc).__name__}")
         return text
 
 
-def _log(kind: str, sentence: str) -> None:
+def _log(kind: str, sentence: str, replaced: bool = True) -> None:
     try:
         from tools.logger import write_quality_event
         write_quality_event("FALSE_ACTION_CLAIM", "synthesizer",
-                            f"replaced ({kind}): {sentence[:300]}")
+                            f"{'replaced' if replaced else 'logged only'} ({kind}): "
+                            f"{sentence[:300]}")
     except Exception as exc:  # noqa: BLE001
         logger.warning(f"[action_receipts] log failed: {type(exc).__name__}")

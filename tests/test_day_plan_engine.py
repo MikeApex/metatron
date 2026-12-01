@@ -779,6 +779,10 @@ def _():
     DS.set_day_shape("day_overrides", {"date": day, "what": "blocked", "holds": False},
                      evidence="actually I'm working")
     assert not DS.day_blocked(datetime.fromisoformat(day).date(), _PERSONA)
+    # verify 12-01 A: "blocked" written without `holds` blocks.
+    DS.set_day_shape("day_overrides", {"date": "2026-10-28", "what": "blocked"},
+                     evidence="taking Wednesday off")
+    assert DS.day_blocked(datetime.fromisoformat("2026-10-28").date(), _PERSONA)
 
 
 @check("blocked day [DB-1201-01]: a day not set aside nudges exactly as before")

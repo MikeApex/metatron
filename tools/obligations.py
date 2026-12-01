@@ -2461,12 +2461,16 @@ def _defer_names_other(t: dict, tasks: list[dict], evidence: str) -> bool:
     # naming (Fable review 2026-12-01, #4). Refused only when the words name SOME task: they
     # say "task" outright (the live 11-28 "spare-room cables task"), or they share a word with
     # a different open task's title.
-    if re.search(r"\btasks?\b", evidence or "", re.IGNORECASE):
+    # "the spare-room cables task" names one; "this task", "the task" do not (verify #4).
+    if re.search(r"\b(?!(?:this|that|the|a|an|my|your|its|which|any|one|same)\b)[a-z][\w'-]*\s+tasks?\b",
+                 evidence or "", re.IGNORECASE):
         return True
+    # Another open task named by at least two of its words — one shared word is too often a
+    # reason ("after the holidays" beside "Book holiday flights").
     for other in tasks:
         if other is t or (other.get("status") or "open") != "open":
             continue
-        if said & _task_tokens(str(other.get("what") or "")):
+        if len(said & _task_tokens(str(other.get("what") or ""))) >= 2:
             return True
     return False
 

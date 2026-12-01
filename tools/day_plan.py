@@ -4120,7 +4120,7 @@ def _is_medication(ref: str | None) -> bool:
         return False
     if t.get("medication") or is_required_dose(t):
         return True
-    return t.get("kind") == "deadline" and str(t.get("due") or "") == _today().isoformat()
+    return t.get("kind") == "deadline" and str(t.get("due") or "")[:10] == _today().isoformat()
 
 
 def _blocked_today(persona: str, plan: dict | None) -> bool:

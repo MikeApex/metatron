@@ -306,9 +306,13 @@ def _():
     _fresh("reasons")
     tid = _id(O.open_task("File 2025 return with accountant", kind="deadline"))
     O.open_task("Book the conference hotel", kind="deadline")
+    O.open_task("Book holiday flights", kind="deadline")
+    O.open_task("Post the job advert", kind="deadline")
     for words in ("not until Monday, I'm travelling", "leave it till after the holidays",
                   "hide it until the 5th please, too busy",
-                  "User asked to defer this until Monday"):
+                  "User asked to defer this until Monday",
+                  "User asked to defer this task until Monday",
+                  "I'll do it after my job interview"):
         out = O.update_task(tid, "defer", new_due="2026-11-02", evidence=words)
         assert "deferred until" in out, (words, out)
         O.update_task(tid, "reopen", evidence="test reset")
