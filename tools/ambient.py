@@ -95,17 +95,41 @@ def format_receipt_time(dt: datetime) -> str:
     return f"{dt_label}, {time_label}{tz_label}"
 
 
+def ledger_day_note(now: datetime | None = None) -> str:
+    """" (still logging under Thursday 2026-11-20 — the user's day has not turned over)" when
+    the day a default write_log files under (tools.logger.log_today, the persona's ledger day:
+    its `day_starts` boundary) is not the calendar date the clock shows — between midnight and
+    a later day start — else "". Without it the clock line says one date and the default log
+    file is another, and a specialist passing the clock's date as log_date splits the day in
+    two files (12-01 review). Never raises."""
+    try:
+        from datetime import date as _date
+        from tools.logger import log_today
+        ledger = _date.fromisoformat(log_today())
+        calendar = (now or _now_local()).date()
+    except Exception:  # noqa: BLE001
+        return ""
+    if ledger == calendar:
+        return ""
+    label = f"{ledger.strftime('%A')} {ledger.isoformat()}"
+    if ledger < calendar:
+        return f" (still logging under {label} — the user's day has not turned over)"
+    return f" (logging under {label} — the user's day has already turned over)"
+
+
 def current_clock_line() -> str:
     """
     One-line authoritative system clock, worded to match load_ambient_context().
 
     For agents that receive no ambient block. Specialists are given only the
     Coordinator's directive, which carries no date — so a specialist writing a
-    dated record has nothing to anchor to and will invent a date.
+    dated record has nothing to anchor to and will invent a date. Carries the
+    ledger-day note when the user's day has not turned over (ledger_day_note).
     """
+    now = _now_local()
     return (
         "System clock (authoritative — trust this over any date or time stated "
-        f"in your directive): {format_receipt_time(_now_local())}"
+        f"in your directive): {format_receipt_time(now)}{ledger_day_note(now)}"
     )
 
 
@@ -569,7 +593,7 @@ def load_ambient_context() -> str:
     tz_label = f" ({tz_str})" if tz_str else ""
     lines = [
         "## Current Context",
-        f"System clock (authoritative — trust this over any time the user states in their message): {dt_label}, {time_label}{tz_label}",
+        f"System clock (authoritative — trust this over any time the user states in their message): {dt_label}, {time_label}{tz_label}{ledger_day_note(now)}",
     ]
 
     ambient_path = _ambient_path()

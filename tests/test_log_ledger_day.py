@@ -108,7 +108,9 @@ def _():
         _day_starts(s["data"], "04:00")
         write_log({"notes": "late check-in"})
         text = load_recent_context(persona=None, days=2)
-        line = next((ln for ln in text.splitlines() if DAY.isoformat() in ln), "")
+        # The log line itself — the clock line can name the same date (L8).
+        line = next((ln for ln in text.splitlines()
+                     if ln.lstrip().startswith(DAY.isoformat())), "")
         assert "(today)" in line, line or text[:600]
 
 
@@ -120,6 +122,37 @@ def _():
         write_log({"notes": "late check-in"})
         rows = DO._read_log_object({"log_fields": {"notes": "notes"}}, "logistics", {"days": 1})
         assert rows == [{"date": DAY.isoformat(), "notes": "late check-in"}], rows
+
+
+@check("L8. between midnight and the day start the clock line says which day logs go under; "
+       "nothing when the two agree (12-01 review)")
+def _():
+    import tools.ambient as AMB
+    real = AMB._now_local
+    try:
+        with sandbox(clock=LATE) as s:
+            AMB._now_local = lambda: LATE
+            _day_starts(s["data"], "04:00")
+            line = AMB.current_clock_line()
+            assert line.endswith("(still logging under Friday 2026-11-20 — the user's day has "
+                                 "not turned over)"), line
+            assert "Saturday, November 21, 2026" in line, line
+            head = AMB.load_ambient_context().splitlines()[1]
+            assert "still logging under Friday 2026-11-20" in head, head
+            # The orchestrator's specialist clock line is the same text.
+            from core.orchestrator import clock_line
+            assert clock_line() == line, clock_line()
+        with sandbox(clock=LATE) as s:                 # no day start: the days agree
+            AMB._now_local = lambda: LATE
+            assert "logging under" not in AMB.current_clock_line()
+            assert "logging under" not in AMB.load_ambient_context()
+        noon = datetime(2026, 11, 20, 12, 0)
+        with sandbox(clock=noon) as s:                 # after the day start: they agree
+            AMB._now_local = lambda: noon
+            _day_starts(s["data"], "04:00")
+            assert "logging under" not in AMB.current_clock_line()
+    finally:
+        AMB._now_local = real
 
 
 if __name__ == "__main__":
