@@ -1686,6 +1686,23 @@ async def websocket_endpoint(websocket: WebSocket, persona: str | None = None) -
                             del _retracted_exchanges[next(iter(_retracted_exchanges))]
                         await _send_to_sender(retract_payload)
                         await manager.broadcast(persona_key, retract_payload, exclude=websocket)
+                        if retract_text and not errored:
+                            # A CORRECTED reply ([RETRACT_WITH] — a pending-approval receipt,
+                            # a false goal or action claim replaced, the crisis line) is what
+                            # the user was shown, so it is the exchange. Until 2026-12-01 only
+                            # the plain path saved, so every corrected turn vanished from the
+                            # history, the reload and the conversation log (found by QA: an
+                            # "add two contacts" turn left no row). A plain [RETRACT]
+                            # (confidentiality suppression) is still not saved.
+                            new_id = await _save_exchange(
+                                persona_key, exchange_id, user_input, retract_text,
+                                proactive=proactive, attachments=attached,
+                                channel=("interview" if interview_mode else talk_channel))
+                            await _bind_attachments([a["id"] for a in attached], exchange_id)
+                            _log_conversation(user_input, retract_text,
+                                              interview_mod.AGENT if interview_mode or talk
+                                              else "coordinator",
+                                              persona_orch, proactive=proactive)
                     elif nudge and "".join(accumulated).strip() == "[HOLD]":
                         # Held: the Synthesizer chose not to speak. No row, no log line, no
                         # broadcast, and the held turn leaves the session history it never
