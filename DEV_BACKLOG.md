@@ -1148,6 +1148,13 @@ with a date.** Nothing new joins this group open-ended.*
   built 2026-08-29 session ③*
   **Read 2026-11-26:** deployed; only 2 new verdict rows since 11-01, both `indeterminate` (16 in
   all: 15 indeterminate, 1 fulfilled) — too few to say the join helped. Re-read at the date.
+  **12-01: why the Sunday half never happened, and the fix (not deployed).** The parked summary
+  was handed to the FIRST head-layer load after Sunday 05:45 (the morning brief or a nudge), and
+  its 30-minute window had closed by the evening. It went unvoiced three Sundays running (11-29:
+  "12 stated, 2 done"). It is now held, unstarted, until a looking-back session loads, and only
+  the Synthesizer gets it (`tools/accountability.py` `_LOOK_BACK_KINDS`; `core/orchestrator.py`
+  passes the session kind; `test_accountability_gate` 27/27). **Closes on:** the first Sunday
+  evening close after deploy voicing the counts.
 
 - **[DB-0827-04] Review contact notes and promote recurring patterns into new CRM fields —
   Mike's idea (2026-08-19), gated until notes are rich.** The mechanism is sound and its trigger

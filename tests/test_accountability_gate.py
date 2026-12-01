@@ -471,6 +471,35 @@ def _():
         assert ACC.context_block("t", root=tmp) == "", "resurrected after being cleared"
 
 
+@check("DB-0827-09 (12-01): the summary waits for a looking-back session — a morning brief, a "
+       "nudge or an ordinary turn neither sees it nor starts its window; the evening close does")
+def _():
+    with tempfile.TemporaryDirectory() as td:
+        tmp = Path(td)
+        ACC._park_weekly_summary("t", {
+            "as_of": "2026-11-29", "trailing_days": 7,
+            "counts": {"fulfilled": 2, "unfulfilled": 3, "indeterminate": 7, "total": 12},
+            "unfulfilled": [], "open": [],
+        }, root=tmp)
+        for kind in ("morning_brief", None, "nudge"):
+            assert ACC.context_block("t", root=tmp, kind=kind) == "", kind
+        assert "delivery_started" not in ACC._read_weekly_state("t", root=tmp), "window started"
+        block = ACC.context_block("t", root=tmp, kind="evening_close")
+        assert "12 stated · 2 done" in block, block
+        assert ACC.context_block("t", root=tmp, kind="weekly_review") == block
+
+
+@check("the orchestrator hands the week's summary to the Synthesizer only, with the session kind")
+def _():
+    import inspect
+    import core.orchestrator as O
+    src = inspect.getsource(O.load_recent_context)
+    assert 'context_block(persona, kind=kind)' in src and 'audience == "synthesizer"' in src
+    full = inspect.getsource(O)
+    assert full.count('load_recent_context(persona=persona, audience="synthesizer", kind=kind)') == 1
+    assert 'load_recent_context(persona=persona, audience=agent_name, kind=kind)' in full
+
+
 @check("a corrupt weekly state file is quiet, not fatal")
 def _():
     with tempfile.TemporaryDirectory() as td:

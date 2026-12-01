@@ -1223,7 +1223,8 @@ def _render_today_log(entry: dict) -> str:
     return " | ".join(parts)
 
 
-def load_recent_context(persona: str | None = None, days: int = 5, audience: str = "") -> str:
+def load_recent_context(persona: str | None = None, days: int = 5, audience: str = "",
+                        kind=None) -> str:
     """
     Load the last N days of logs, context tracker, and ambient world context
     (date/time, weather, news) into a string for injection into the system prompt.
@@ -1412,8 +1413,15 @@ def load_recent_context(persona: str | None = None, days: int = 5, audience: str
         try:
             import importlib
             _mod = importlib.import_module(_block_source)
-            block = (_mod.context_block(persona, audience=audience)
-                     if _block_source == "tools.obligations" else _mod.context_block(persona))
+            if _block_source == "tools.obligations":
+                block = _mod.context_block(persona, audience=audience)
+            elif _block_source == "tools.accountability":
+                # Only a looking-back session (evening close, weekly review) collects the
+                # week's follow-through [DB-0827-09]; the Coordinator never needs it.
+                block = (_mod.context_block(persona, kind=kind)
+                         if audience == "synthesizer" else "")
+            else:
+                block = _mod.context_block(persona)
             if block:
                 sections.append(block)
         except PersonaError:
@@ -6193,7 +6201,7 @@ def _run_single_agent(agent_name: str, user_input: str,
         # Full config (constitution → prime_directive → mission → goals) + recent context.
         kind = session_kind(user_input, persona)
         config = load_config(persona=persona, kind=kind)
-        recent = load_recent_context(persona=persona, audience=agent_name)
+        recent = load_recent_context(persona=persona, audience=agent_name, kind=kind)
         system_prompt = f"## Your Role for This Session\n\n{agent}\n\n---\n\n{config}"
         # Conduct sections gated on this turn's triggers — scheduled-session conduct
         # and baseline-interview conduct live in config/modules/, not in the agent
@@ -9999,7 +10007,7 @@ def _run_pipeline_session_stream_inner(
     # latter carries the Coordinator package and specialist output, so the evening prompt's
     # words can appear in it on any turn that merely discusses the evening.
     config = load_config(persona=persona, kind=kind)
-    recent = load_recent_context(persona=persona, audience="synthesizer")
+    recent = load_recent_context(persona=persona, audience="synthesizer", kind=kind)
     system_prompt = f"## Your Role for This Session\n\n{agent_instructions}\n\n---\n\n{config}"
     # Conduct sections gated on this turn's triggers (mirrors _run_single_agent).
     # kind keys on the user's turn per the note above; the BASELINE_INCOMPLETE

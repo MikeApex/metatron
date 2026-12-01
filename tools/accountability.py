@@ -1019,7 +1019,15 @@ def _park_weekly_summary(persona: str, summary: dict, *, root: Path = ROOT) -> N
     }, root=root)
 
 
-def context_block(persona: str | None = None, *, root: Path | None = None) -> str:
+# The sessions where the week is looked back on (config/modules/synthesizer_scheduled_sessions.md
+# § Intention follow-through). [DB-0827-09], 2026-12-01: the summary was handed to the FIRST head-
+# layer load after Sunday's park — the morning brief or a nudge — and its 30-minute window had long
+# closed by the evening; it went unvoiced three Sundays running (11-29: "12 stated, 2 done").
+_LOOK_BACK_KINDS = ("evening_close", "weekly_review")
+_ANY = object()
+
+
+def context_block(persona: str | None = None, *, root: Path | None = None, kind=_ANY) -> str:
     """
     The parked weekly follow-through, for the head layer's context. "" when quiet.
 
@@ -1045,6 +1053,10 @@ def context_block(persona: str | None = None, *, root: Path | None = None) -> st
         state = _read_weekly_state(persona, root=root)
         summary = state.get("pending_summary")
         if not isinstance(summary, dict) or not summary:
+            return ""
+        # Held — not offered, and its window not started — until a looking-back session loads.
+        # A caller that names no kind (a script, a test) keeps the old behaviour.
+        if kind is not _ANY and kind not in _LOOK_BACK_KINDS:
             return ""
 
         now = datetime.now()
