@@ -463,6 +463,11 @@ Phase 5 was built iteratively across many sessions, each solving a local problem
 > **stay in `core/orchestrator.py`** beside `_resolve_data_objects()` / `_data_object_block()`;
 > their logic is `tools/saved_places.py`. All four are wired into both pipeline twins. Gate:
 > `python tests/test_places_phase3.py`.
+>
+> **⚠ One more, 2026-12-01 (`[DB-1128-02]`).** `_amend_action_receipts()` is a pipeline concern
+> and **stays in `core/orchestrator.py`** beside `_amend_goal_claims()`. Its logic is
+> `tools/action_receipts.py`. It is wired into both pipeline twins. Gate:
+> `python tests/test_action_receipts.py`.
 
 **Server split — `core/server.py` → 2 files:**
 

@@ -198,6 +198,17 @@ cap, and the builds freed the room. Reasoning: `archive/log/` § 2026-11-26.*
     `important_dates` and `contact_info.address` writes were each sent twice in the 12-01 trace.
     Read the results before assuming a defect.
   - The 11-28 machine ⚠ "reply ran out of tool rounds" (×3, the 40-contact review).
+  **✅ Reply half built 2026-12-01 (not deployed).**
+  - `tools/action_receipts.py`, wired after the goal-claim check in both twins. It replaces a
+    sentence the turn's tool results contradict, on the three live shapes:
+    - "cleared" when the contact write cleared nothing;
+    - "deferred" when every defer was refused;
+    - "it failed" when the retry succeeded.
+  - Questions, offers and plans are never touched. Each replacement is logged as
+    `FALSE_ACTION_CLAIM` with its sentence.
+  - `tests/test_action_receipts.py` 12/12.
+  - The write half (a clearable field, a defer refused when the user's words name a different
+    task, the "which Marcus" memory) is being built in the same sweep.
   The approval-card half of the same Inbox entries is a decision, not a bug. A card appears only
   on a near-match (`_dedup_candidates`, `tools/crm.py`), which is why Aaron and Jess got one and
   Errol didn't. It is Mike's decision 2 in the 12-01 sweep.

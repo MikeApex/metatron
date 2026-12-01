@@ -9153,6 +9153,20 @@ def _amend_goal_claims(text: str, before: dict | None, persona: str | None) -> s
         return text
 
 
+def _amend_action_receipts(text: str) -> str:
+    """[DB-1128-02] A sentence reporting a write that this turn's tool results contradict —
+    "cleared" when nothing was cleared, "deferred" when no defer succeeded, "it failed" when the
+    retry succeeded — is replaced (tools/action_receipts.py). Fails open to the text."""
+    try:
+        from tools.action_receipts import amend
+        return amend(text)
+    except PersonaError:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        logger.warning(f"[action_receipts] not applied: {type(exc).__name__}")
+        return text
+
+
 def _goal_after_reply(text: str, persona: str | None) -> None:
     """A delivered reply: a goal back today is stamped asked once; a goal turn's question count
     is logged. Never raises."""
@@ -9639,6 +9653,7 @@ def run_pipeline_session(user_input: str,
             filtered, _pending_raised_since(_pending_before, persona))
         if not _was_suppressed:
             filtered = _amend_goal_claims(filtered, _goals_before, persona)
+            filtered = _amend_action_receipts(filtered)
             filtered = _offer_receipt(filtered, persona, _pending_before, _model_text)
             # M9: the configured line appended only when the reply lacks its number.
             filtered = _ensure_crisis(filtered, crisis, persona)
@@ -10165,6 +10180,7 @@ def _run_pipeline_session_stream_inner(
         # False goal claims and internal ids (§ 19) — a change here goes out through the same
         # replace-with marker below, so what was streamed is withdrawn, never stacked.
         _final = _amend_goal_claims(_final, _goals_before, persona)
+        _final = _amend_action_receipts(_final)
         _goal_after_reply(_final, persona)
         # A noticed log's question, appended (never a replacement) when the reply did not
         # ask it — through the same replace-with marker below when it changes the text.
