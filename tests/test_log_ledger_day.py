@@ -155,6 +155,20 @@ def _():
         AMB._now_local = real
 
 
+@check("L9. a journal entry at 01:30 with a 04:00 day start goes to the same day as the log, and "
+       "read_journal() reads it back")
+def _():
+    from tools.diarist import read_journal, write_journal
+    with sandbox(clock=LATE) as s:
+        _day_starts(s["data"], "04:00")
+        out = write_journal("late reflection")
+        assert out.startswith("Journal entry written"), out
+        assert out.rstrip().endswith(f"{DAY.isoformat()}.json"), out
+        got = read_journal()
+        assert got.get("date") == DAY.isoformat(), got
+        assert any(e.get("text") == "late reflection" for e in got.get("entries", [])), got
+
+
 if __name__ == "__main__":
     for name, ok, detail in _results:
         print(f"  {'PASS' if ok else 'FAIL'}  {name}" + (f"\n        {detail}" if detail else ""))

@@ -47,7 +47,10 @@ def write_journal(text: str, entry_date: str = "", tags: list[str] | None = None
         Confirmation string.
     """
     if not entry_date:
-        entry_date = date.today().isoformat()
+        # The user's day (tools.logger.log_today), not the server's: the same file a default
+        # write_log goes to, so one evening is never split across two dates.
+        from tools.logger import log_today
+        entry_date = log_today()
     else:
         # Same guard, same reasoning, as write_log's log_date check
         # (tools/logger.py, [DB-0809-12]) — and this is why it is here now. On
@@ -62,10 +65,12 @@ def write_journal(text: str, entry_date: str = "", tags: list[str] | None = None
         except ValueError:
             return (f"Error: entry_date {entry_date!r} is not a valid YYYY-MM-DD date. "
                     f"Omit it to default to today.")
-        drift_days = abs((parsed - date.today()).days)
+        from tools.logger import log_today
+        user_today = date.fromisoformat(log_today())
+        drift_days = abs((parsed - user_today).days)
         if drift_days > 7:
             return (f"Error: entry_date {entry_date!r} is {drift_days} days from today "
-                    f"({date.today().isoformat()}) — refused as a likely hallucinated "
+                    f"({user_today.isoformat()}) — refused as a likely hallucinated "
                     f"date rather than a real backdate. Use the date from your clock "
                     f"line, or omit entry_date to default to today.")
 
@@ -114,7 +119,8 @@ def read_journal(entry_date: str = "") -> dict:
         Dict with 'date' and 'entries' list, or empty dict if no entry exists.
     """
     if not entry_date:
-        entry_date = date.today().isoformat()
+        from tools.logger import log_today
+        entry_date = log_today()
 
     journal_path = _journal_dir() / f"{entry_date}.json"
     if not journal_path.exists():
