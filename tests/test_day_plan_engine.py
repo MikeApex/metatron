@@ -728,6 +728,49 @@ def _():
     assert isinstance(out, dict) and out["notify"] and "physio" in out["body"], out
 
 
+@check("blocked day [DB-1201-01]: task nudges and checks stay quiet; a 'leave now' still goes")
+def _():
+    d, ids = _ready("blocked_day")
+    _no_gates()
+    _flags(nudges=True, owns_checkins=True)
+    plan = D.current(_PERSONA)
+    task = next(s for s in plan["suggestions"] if s.get("ref") and "copy" in s)
+    travel = next(s for s in plan["suggestions"] if "leave" in s["why"])
+    out = DS.set_day_shape("day_overrides", {"date": plan["day"], "what": "blocked",
+                                             "holds": True}, evidence="my birthday, day off")
+    assert not str(out).lower().startswith("error"), out
+    assert DS.day_blocked(datetime.fromisoformat(plan["day"]).date(), _PERSONA)
+    _stub_send("Time for the task.")
+    _CLOCK["now"] = datetime.fromisoformat(task["at"]) + timedelta(minutes=1)
+    out = D.nudge_tick()
+    assert isinstance(out, str) and "set today aside" in out, out
+    assert not _CALLS["send"], _CALLS["send"]
+    assert D.nudge_tick() == "nudges: nothing due"            # marked handled, not re-sent
+    block = D.render_block(D.current(_PERSONA))
+    assert "BLOCKED DAY (from code)" in block, block
+    # A "leave now" for an event is not a task nudge: it still goes out.
+    _stub_send("Time to head to physio.")
+    _CLOCK["now"] = datetime.fromisoformat(travel["at"]) + timedelta(minutes=1)
+    out = D.nudge_tick()
+    assert isinstance(out, dict) and "physio" in out["body"], out
+
+
+@check("blocked day [DB-1201-01]: a day not set aside nudges exactly as before")
+def _():
+    d, ids = _ready("not_blocked")
+    _no_gates()
+    _flags(nudges=True)
+    plan = D.current(_PERSONA)
+    task = next(s for s in plan["suggestions"] if s.get("ref") and "copy" in s)
+    DS.set_day_shape("day_overrides", {"date": "2026-10-27", "what": "blocked", "holds": True},
+                     evidence="tomorrow off")
+    _stub_send("Time for the task.")
+    _CLOCK["now"] = datetime.fromisoformat(task["at"]) + timedelta(minutes=1)
+    out = D.nudge_tick()
+    assert isinstance(out, dict) and out["notify"], out
+    assert "BLOCKED DAY" not in D.render_block(D.current(_PERSONA))
+
+
 @check("nudge shield, real scan: a nudge due 07:23 with a 07:30 morning brief is carried, not woken")
 def _():
     from unittest import mock

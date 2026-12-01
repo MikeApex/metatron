@@ -2761,6 +2761,16 @@ def render_block(plan: dict | None, kind: str | None = None, due_now: list[dict]
     caveat = _calendar_caveat(plan, now)
     if caveat:
         out.append(caveat)
+    try:
+        from tools.day_shape import day_blocked
+        if day_blocked(today):
+            # [DB-1201-01] The nudge tick already stays quiet; this keeps the scheduled sessions
+            # and replies from raising the same tasks themselves.
+            out.append("BLOCKED DAY (from code): the user has set today aside. Do not raise a "
+                       "task, ask whether one happened or suggest work today — answer what they "
+                       "bring up. Their events and medicines are unaffected.")
+    except Exception:  # noqa: BLE001 — never fail the block on the shape read
+        pass
     listed = _listed(plan)
     now_b = next((b for b in listed if _dt(b["start"]) <= now < _dt(b["end"])
                   and b["kind"] not in _NEXT_SKIP), None)
@@ -4094,6 +4104,30 @@ def _is_travel(x: dict) -> bool:
     return str(x.get("id") or "").startswith("nudge:travel")
 
 
+def _is_medication(ref: str | None) -> bool:
+    """A habit linked to a medicine — its reminder is kept on a day the user set aside."""
+    if not ref:
+        return False
+    try:
+        from tools.obligations import _find, _load, _split_id
+        t = _find(_load(), _split_id(ref)) or {}
+    except Exception:  # noqa: BLE001
+        return False
+    return bool(t.get("medication"))
+
+
+def _blocked_today(persona: str, plan: dict | None) -> bool:
+    """[DB-1201-01] Whether the plan's day is one the user set aside (`day_overrides`,
+    `what: blocked`). Never raises."""
+    try:
+        from tools.day_shape import day_blocked
+        day = _O()._d((plan or {}).get("day")) or _today()
+        with persona_scope(persona):
+            return day_blocked(day, persona)
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def _settled(x: dict) -> bool:
     """Whether a carried suggestion no longer needs saying. A task's: done or closed. A travel
     "leave now": its moment has passed — 20 minutes after it, the nudge tick's own window — since
@@ -4534,6 +4568,20 @@ def nudge_tick() -> str | dict:
                 and not _settled(h["item"])]
         if late:
             due = due + [x for x in late if x["id"] not in {d["id"] for d in due}]
+    # [DB-1201-01] A day the user set aside (a birthday, a day off): task nudges and checks are
+    # not said. What is kept: a "leave now" for an event they are going to, and a medicine's
+    # reminder. Marked handled as "blocked" so a quiet item does not come back later that day.
+    # The empty-day check-in below is also skipped. A reminder the user asked for ("remind me
+    # in an hour", `_due_reminders` above) still comes.
+    blocked = _blocked_today(persona, plan)
+    if blocked and due:
+        quiet = [x for x in due if not (_is_travel(x) or _is_medication(x.get("ref")))]
+        if quiet:
+            _mark(persona, day, quiet, "blocked")
+        due = [x for x in due if x not in quiet]
+        if not due:
+            _log("nudge", persona, outcome="blocked_day", items=len(quiet))
+            return f"nudges: {len(quiet)} quiet — the user set today aside"
     if due and shield:
         # A "leave now" cannot wait for the session: it goes out on time (Fable live-fix #1).
         hold = [x for x in due if not _is_travel(x)]
@@ -4553,7 +4601,8 @@ def nudge_tick() -> str | dict:
         text = send_one(persona, directive, nudge=True)
         outcome, what = ("sent" if text.strip() else "held"), "nudge"
         _mark(persona, day, due, outcome)
-    elif _flag("owns_checkins") and _empty_day(plan, now) and _checkin_due(state, day, now, idle):
+    elif (_flag("owns_checkins") and not blocked and _empty_day(plan, now)
+          and _checkin_due(state, day, now, idle)):
         from core.remote_client import send_one
         # The fixed job's prompt is kept verbatim — session_kind() matches on it to load the
         # scheduled-session conduct — but it was written for a check-in that fired all day

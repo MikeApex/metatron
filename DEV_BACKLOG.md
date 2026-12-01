@@ -677,8 +677,17 @@ with a date.** Nothing new joins this group open-ended.*
     nudged him about the 2025 IRA withdrawal task (`ob_261028_f38ab6`) and checked in on it.
   - Wanted: telling Metatron a day is blocked (personal time, a celebration) suppresses routine
     task nudges and check-ins for that day without being asked again.
-  - Being built by the 12-01 sweep (B-15). The existing day override (`day_overrides`) is the
-    starting point.
+  - **✅ Built 2026-12-01, not deployed.**
+    - The user sets a day aside by saying so: `set_day_shape` `day_overrides` with
+      `what: "blocked"`; the schema now names it.
+    - On that day the nudge tick says no task nudge or check and skips the empty-day check-ins.
+    - What still comes: a "leave now" for an event, a medicine's reminder, and a reminder the
+      user asked for.
+    - The plan block tells the Synthesizer not to raise tasks
+      (`tools/day_shape.py` `day_blocked`, `tools/day_plan.py` `_blocked_today`;
+      `tests/test_day_plan_engine.py` +2, all day-plan/ranking suites green).
+  - **Closes on:** after deploy, a day the user blocks produces no task nudge
+    (scheduler journal: `nudges: N quiet — the user set today aside`).
   @kind: feature
   *raised by Mike 2026-11-30 (Inbox ×3) · triaged 2026-12-01*
 
@@ -686,7 +695,14 @@ with a date.** Nothing new joins this group open-ended.*
   as a miss.**
   - Mike, 12-01: an optional reason on a skip (e.g. "no longer relevant"), so something not
     needed in a given period is not treated as a missed or neglected commitment.
-  - Being built by the 12-01 sweep (B-7) in `tools/obligations.py`.
+  - **12-01 read: the ledger already does most of this.**
+    - `update_task skipped` stores the user's words as `skip_reason`, and a skipped habit
+      period is left out of the adherence rate. On 12-01 the Rowan payroll transfer was recorded
+      as skipped "so it will not be flagged as missed".
+    - What is missing is a reason choice on the app's Skip button.
+    - Also undecided: whether "no longer relevant" on a recurring task should close the task for
+      good (dismiss) rather than skip this period.
+  @session: should "No longer relevant" skip this period only, or close the recurring task?
   @kind: feature
   *raised by Mike 2026-12-01 (Inbox) · triaged 2026-12-01*
 

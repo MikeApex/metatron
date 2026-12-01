@@ -120,7 +120,9 @@ SECTIONS = {
                    "full|partial} — a standing answer for events whose title has those words",
     "children_home": "{days, from, to} — when someone in their care is home and awake",
     "day_overrides": "{date, what, holds: true|false} — one day's exception to a window "
-                     "(\"I'm free of childcare today\")",
+                     "(\"I'm free of childcare today\"); what: \"blocked\" sets the whole day "
+                     "aside (\"I'm taking my birthday off\") — no task nudges, checks or "
+                     "check-ins that day; travel and medication reminders still come",
     "travel_mode": "transit, walking, driving or cycling",
     "location_sharing": "on or off",
 }
@@ -218,6 +220,20 @@ def _offset(spec: str, wake: time) -> time | None:
         dt = datetime.combine(date(2000, 1, 1), wake) + timedelta(minutes=mins)
         return dt.time()
     return _hhmm(spec)
+
+
+BLOCKED = "blocked"
+
+
+def day_blocked(day: date, persona: str | None = None) -> bool:
+    """[DB-1201-01] The user has set this whole day aside (Mike, 11-30, his birthday: the IRA
+    task was still nudged at 15:05 and checked at 15:35). A `day_overrides` entry with
+    `what: blocked`. Never raises — unreadable is "not blocked", the old behaviour."""
+    try:
+        return any(o["what"] == BLOCKED and o["date"] == day.isoformat()
+                   for o in _entries(read_shape(persona), "day_overrides"))
+    except Exception:  # noqa: BLE001
+        return False
 
 
 def _entries(s: dict, section: str) -> list[dict]:
@@ -630,8 +646,8 @@ def _validate_entry(section: str, raw) -> tuple[dict | None, str | None]:
         except ValueError:
             return None, "`date` as YYYY-MM-DD"
         what = str(raw.get("what") or "").strip().lower()
-        if what != "all" and what not in acts:
-            return None, f"`what` — 'all' or one of {', '.join(acts)}"
+        if what not in ("all", BLOCKED) and what not in acts:
+            return None, f"`what` — 'all', '{BLOCKED}' (the whole day set aside) or one of {', '.join(acts)}"
         holds = raw.get("holds")
         if not isinstance(holds, bool):
             holds = str(holds).strip().lower() in ("true", "yes", "1")
