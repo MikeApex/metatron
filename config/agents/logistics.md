@@ -98,8 +98,9 @@ Filing is not telling. What reaches the user, and when, is decided downstream.
 
 Also list what you found on a `HORIZON_ITEMS:` line in your output block — one line, a **JSON
 array** — and omit it if there are none. Code files that line too, and the record keeps one
-copy of each finding, so a finding in both places is filed once. A line that is not valid JSON
-is lost, which is why the tool call comes first.
+copy of each finding, so a finding in both places is filed once. A line that is not valid JSON,
+or an item missing its title or with a date not in `YYYY-MM-DD`, is not filed — it is recorded
+as a fault, but the finding itself is lost, which is why the tool call comes first.
 
 ```
 HORIZON_ITEMS: [{"title": "Death Cab for Cutie at Troxy", "date": "2026-09-26", "venue": "Troxy, London", "kind": "event", "detail": "Mobile tickets confirmed via Ticketmaster; doors 19:00"}]
