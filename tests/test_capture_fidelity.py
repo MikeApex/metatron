@@ -742,6 +742,68 @@ def test_a_flip_back_to_shadow_closes_the_window_and_on_again_opens_a_fresh_one(
         CFG["modes"] = saved
 
 
+_REAL_CONFIG = capture.config        # the real reader, captured before setup_module patches it
+
+
+def _open_then(cfg_for_second_turn) -> tuple:
+    """Open the Synthesizer's window on an `on` turn (day 0), then take one more turn five days
+    later under `cfg_for_second_turn`. Returns (window_day, state.json)."""
+    _reset()
+    d0 = datetime(2026, 12, 10).date()
+    assert capture.window_day(P, "synthesizer", today=d0) == 0
+    day = capture.window_day(P, "synthesizer", today=d0 + timedelta(days=5),
+                             cfg=cfg_for_second_turn)
+    return day, json.loads((capture._dir(P) / "state.json").read_text())
+
+
+def _kept(day, state) -> bool:
+    return (day == 5 and state["windows"].get("synthesizer") == {"opened": "2026-12-10"}
+            and not state.get("window_history"))
+
+
+def test_an_unreadable_capture_file_leaves_open_windows_alone():
+    """12-01 review: an unreadable file read as `capture off`, and one such turn closed every
+    open window — two weeks of holdouts lost to a transient read error."""
+    saved = capture._CONFIG
+    try:
+        capture._CONFIG = _tmp / "no-such-capture.yaml"
+        cfg = _REAL_CONFIG()
+        assert cfg.get("_file_modes") == {} and not cfg.get("enabled")
+        assert _kept(*_open_then(cfg))
+        bad = _tmp / "bad-capture.yaml"
+        bad.write_text("enabled: [unclosed\n  modes: {synthesizer: shadow\n")
+        capture._CONFIG = bad
+        assert _kept(*_open_then(_REAL_CONFIG()))
+    finally:
+        capture._CONFIG = saved
+
+
+def test_master_switch_off_or_mode_off_leaves_open_windows_alone():
+    assert _kept(*_open_then({**CFG, "enabled": False,
+                              "modes": {"synthesizer": "shadow", "goals_interviewer": "on"}}))
+    assert _kept(*_open_then({**CFG, "modes": {"synthesizer": "off", "goals_interviewer": "on"}}))
+    assert _kept(*_open_then({**CFG, "modes": {"synthesizer": False, "goals_interviewer": "on"}}))
+    assert _kept(*_open_then({**CFG, "modes": {"synthesizer": "bogus", "goals_interviewer": "on"}}))
+
+
+def test_only_a_shadow_the_file_names_closes_the_window():
+    saved = capture._CONFIG
+    try:
+        f = _tmp / "capture-shadow.yaml"
+        f.write_text("enabled: true\nmodes:\n  synthesizer: shadow\n")
+        capture._CONFIG = f
+        day, state = _open_then(_REAL_CONFIG())
+        assert day is None and "synthesizer" not in state["windows"], state
+        assert state["window_history"] == [{"agent": "synthesizer", "opened": "2026-12-10",
+                                            "closed": "2026-12-15"}]
+        # A file that never names the Synthesizer's mode reads it as the default (shadow), but
+        # a default is not a decision that the note is not ready: the window is kept.
+        f.write_text("enabled: true\nmodes:\n  goals_interviewer: on\n")
+        assert _kept(*_open_then(_REAL_CONFIG()))
+    finally:
+        capture._CONFIG = saved
+
+
 def test_report_names_the_window_it_reads():
     _reset()
     saved = (CFG["modes"], capture._now)
