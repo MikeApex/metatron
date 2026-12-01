@@ -340,16 +340,18 @@ The ceiling is 45.
 ## Results — 2026-12-01, same session
 
 Built locally, tested, not pushed or deployed. One Fable review found nine defects, all fixed in
-`aeaef6c` and each pinned as a test; a Fable verify pass followed.
+`aeaef6c`. A Fable verify pass then found a blocked-day regression, an over-eager date rule and
+missed standing changes; all were fixed in `c15a56f`, and every scenario is pinned as a test.
 
 ### What changed for a user (after Mike's deploy)
-1. **A reply can no longer report a write its own tool results contradict.** These four shapes,
-   all seen live, are replaced with the true sentence and logged (`tools/action_receipts.py`):
+1. **A reply can no longer report a write its own tool results contradict.** These three
+   shapes, all seen live, are replaced with the true sentence and logged
+   (`tools/action_receipts.py`):
    - "the note has been cleared" when nothing was cleared;
    - "deferred X" when the defer named a different task;
-   - "it failed" when the retry of that same item succeeded;
-   - "I've set December 8 as the target" when no write carries that date.
-   `[DB-1128-02]`.
+   - "it failed" when the retry of that same item succeeded.
+   A fourth, "I've set December 8 as the target" with no write carrying that date, is **logged
+   only**: the verify pass showed it would rewrite too many true sentences. `[DB-1128-02]`.
 2. **A contact field can really be cleared** (`clear_fields`), and **a defer that names a
    different task is refused** while a defer with only a reason goes through. `[DB-1128-02]`.
 3. **A stated change to a standing schedule reaches Logistics, by code**, with the instruction to

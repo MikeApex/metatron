@@ -1054,7 +1054,8 @@ with a date.** Nothing new joins this group open-ended.*
     still unwritten. So `synthesizer.md` § Size it ("on their yes … `plan_project`") is not
     followed for a one-off obligation, and the false date is a repeatable shape.
   - Next: on the user's yes to an M obligation, code or the Synthesizer must queue
-    `plan_project`; the receipt check gets a "date set" rule.
+    `plan_project`. A "date set" receipt rule exists but is log-only (`UNBACKED_DATE_CLAIM` via
+    `FALSE_ACTION_CLAIM` "logged only"). Read it after a week before letting it rewrite replies.
 - **[DB-0827-09] Accountability Index — measure which stated intentions, goals and planned
   events actually happened in a period**, reading both the user's follow-through and Metatron's
   intended effect. Raised by Mike 2026-08-26 while fixing the Diarist's plan-vs-event confusion.
