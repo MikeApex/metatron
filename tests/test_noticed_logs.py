@@ -274,6 +274,36 @@ def _():
         assert s["said_at"] and s["derived"] is True, s
 
 
+@check("17n. a number the user never said is not filed (week check 12-01: a film filed with "
+       "rating 5 after 'a remarkable film'); one they said is, and a duration from two times stays")
+def _():
+    import tools.data_objects as DO
+    import tools.noticed_logs as NL
+    with _sandbox(cfg={"derived_entries": "on"}) as (user, _s):
+        DO.create_object("Watched", identity="thing",
+                         fields={"title": "text", "rating": "text", "status": "text"})
+        c = {"kind": "entry", "target": "watched", "disposition": "save",
+             "proposal": {"title": "Lantern Road", "status": "watched", "rating": "5"},
+             "say": "film", "quote": "It was a remarkable film."}
+        assert NL.derived(P, "r1", c, [], frozenset(),
+                          user_text="We saw Lantern Road. It was a remarkable film.") \
+            == "derived_written"
+        row = _rows(user, "watched")[0]
+        assert "rating" not in row and row["title"] == "Lantern Road", row
+        c2 = {**c, "proposal": {"title": "Quiet Harbour", "rating": "4"}}
+        assert NL.derived(P, "r2", c2, [], frozenset(),
+                          user_text="Quiet Harbour, I'd give it 4 out of 5") == "derived_written"
+        assert any(r.get("rating") == "4" for r in _rows(user, "watched")), _rows(user, "watched")
+        DO.create_object("Sleep notes", identity="occurrence",
+                         fields={"sleep_hours": "text", "sleep_quality": "text"})
+        c3 = {"kind": "entry", "target": "sleep_notes", "disposition": "save",
+              "proposal": {"sleep_hours": "8", "sleep_quality": "well"},
+              "say": "sleep", "quote": "I slept well last night from about 11 to 7"}
+        assert NL.derived(P, "r3", c3, [], frozenset(),
+                          user_text="I slept well last night from about 11 to 7") == "derived_written"
+        assert _rows(user, "sleep_notes")[0].get("sleep_hours") == "8", _rows(user, "sleep_notes")
+
+
 @check("17c. meal times (Mike's rule + the 11-23 review): a time said wins; 'just had' is when "
        "it was said; else the usual time — never later than when it was said; the meal named is "
        "the one eaten; yesterday moves the date; a habit names an unnamed meal")

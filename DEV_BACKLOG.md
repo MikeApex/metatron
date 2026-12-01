@@ -696,9 +696,20 @@ with a date.** Nothing new joins this group open-ended.*
   way. It does not gate phase 3 (Mike, 2026-11-25: phase 3 proceeds without this check).
   @kind: chore
   *filed 2026-11-25 by Mike*
-  `due: 2026-12-02`
+  `due: 2026-12-09`
   **Read 2026-11-26 (early):** 2 categories crossed the threshold, 2 cards raised, both tests;
   31 derived proposals recorded.
+  **Week check, 2026-12-01 (VM, every row of `capture/derived.jsonl` read beside its quote).**
+  - The 31 shadow rows (11-22) were scored at build.
+  - **Of the 5 filed live since, 4 are right:** a gift idea, a dinner, a backlog note, a drink.
+    **One carried an invented value:** "You Can See Everything… a remarkable film" was filed
+    with `rating: "5"`.
+  - The item's fail rule would put the writer back in shadow. **Code now decides the narrower
+    thing instead:** a bare number the user never said is dropped from a self-filed entry. A
+    duration worked out from two times they gave is kept (`tools/noticed_logs.py`;
+    `tests/test_noticed_logs.py` 39/39, the new check failing on old code; not deployed).
+  - **The yes-rate half is still unmeasured:** only 2 cards so far, both tests. Re-read at the
+    date.
 
 ### Unbuilt — real capability that does not exist
 

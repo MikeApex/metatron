@@ -64,6 +64,8 @@ MATCH_IN_BACKGROUND = True
 _STALE_MATCHING_S = 600          # a `matching` offer older than this was orphaned by a restart
 _MAX_FACTS_SHOWN = 3             # held summaries the matcher sees, to name the list well
 _IDENT_RE = re.compile(r"\b[a-z]+_[a-z_]+\b")
+# A value that is only a number — a rating, a count, a score ([DB-1125-01], see derived()).
+_BARE_NUMBER_RE = re.compile(r"[+-]?\d+(?:[.,]\d+)?(?:/\d+)?")
 
 
 # ---------------------------------------------------------------------------
@@ -920,6 +922,27 @@ def derived(persona: str, rid: str, c: dict, writes: list, touched, user_text: s
             written = any(t in _WRITE_TOOLS and o["id"] in _names(a or {}) for t, a in writes)
             if o["id"] in set(touched or ()) or written:
                 return "derived_kept"
+            # A number the user never said is not filed ([DB-1125-01] week check, 2026-12-01: "You
+            # Can See Everything… a remarkable film" was filed with `rating: "5"`, a value the
+            # extractor invented — its known worst error). A field whose value is a bare number
+            # (a rating, a count, a score) is dropped unless those digits appear in the user's
+            # words or the quote. Dates and times are exempt: code fills or checks those below.
+            heard = f"{user_text or ''} {c.get('quote') or ''}"
+            ftypes = dict(o.get("fields") or {})
+            for k, v in list(prop.items()):
+                if k in ("date", "time", "at") or ftypes.get(k) in ("date", "time", "datetime"):
+                    continue
+                num = str(v).strip() if isinstance(v, (int, float, str)) else ""
+                # A duration worked out from two times they gave ("slept from 11 to 7" → 8 hours)
+                # is arithmetic on their words, not invention — kept when two numbers were said.
+                if (k.endswith(("hours", "minutes", "duration"))
+                        and len(re.findall(r"\d+", heard)) >= 2):
+                    continue
+                if (num and _BARE_NUMBER_RE.fullmatch(num)
+                        and not re.search(rf"(?<![\d.]){re.escape(num)}(?![\d.])", heard)):
+                    prop = {kk: vv for kk, vv in prop.items() if kk != k}
+            if not prop:
+                return "derived_invalid"
             said = said or _now()
             # A time or date given as a word ("now", "today") is when it was said — the extractor
             # once wrote `"time": "now"` into a cardiac log (review re-run, 2026-11-23).
