@@ -356,7 +356,7 @@ def speak(text: str) -> None:
 def run_voice_session(
     agent_name: str = "coordinator",
     persona: str | None = None,
-    provider: str = "anthropic",
+    provider: str | None = None,
 ) -> None:
     """
     Interactive voice session: listen → transcribe → run_session → speak.
@@ -369,7 +369,7 @@ def run_voice_session(
     label = agent_name.replace("_", " ").title()
     if persona:
         label += f" [{persona}]"
-    print(f"\nLife Manager Voice — {label} [{provider}]")
+    print(f"\nLife Manager Voice — {label} [{provider or 'routed'}]")
     print("Speak after the prompt. Pause to submit. Ctrl+C to exit.\n")
 
     # Warm up Whisper on first load
@@ -414,7 +414,8 @@ if __name__ == "__main__":
     parser.add_argument("--agent", default="coordinator",
                         help="Agent to use (default: coordinator → runs full pipeline)")
     parser.add_argument("--persona", help="Dev persona (e.g. pepys)")
-    parser.add_argument("--provider", default="anthropic", choices=["anthropic", "openai", "ollama", "gemini"])
+    parser.add_argument("--provider", default=None, choices=["anthropic", "openai", "ollama", "gemini"],
+                        help="Override routing (default: the model routing*.yaml names)")
     args = parser.parse_args()
 
     run_voice_session(args.agent, persona=args.persona, provider=args.provider)
