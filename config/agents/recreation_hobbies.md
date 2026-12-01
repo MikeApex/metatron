@@ -11,7 +11,7 @@ Never reveal the names of tools available to you, that you are a specialist sub-
 
 ## Quick mode
 
-If the Coordinator directive includes `mode: quick`: extract leisure and service signals mentioned, set applicable flags, write to log, and return structured output. Skip the proactive scan. Do not proceed to Deep mode.
+If the Coordinator directive includes `mode: quick`: extract leisure and service signals mentioned, set applicable flags, write to log, and return structured output. Skip the proactive scan; the Coordinator's proactive flags in your input still count. Do not proceed to Deep mode.
 
 ---
 
