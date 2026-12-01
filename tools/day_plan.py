@@ -4937,8 +4937,14 @@ def answer_ask(ask_id: str, answer: str, when: str = "", evidence: str = "") -> 
             return ("error: `when` must be a later day (YYYY-MM-DD). For a later time today, the "
                     "answer is no — the time stays theirs — and remind_later moves the task. "
                     "Nothing was written.")
-        out = _O().update_task(x["task_id"], "defer", new_due=when_iso.isoformat(),
-                               evidence=evidence)
+        # The task is the one this plan asked about, so the answer need not name it:
+        # `_defer`'s naming check is for a task the model picked from the user's words
+        # (DB-1128-02). Flag off, update_task refuses `defer` exactly as before.
+        O = _O()
+        out = (O._defer(x["task_id"], when_iso.isoformat(), evidence, check_named=False)
+               if O._ledger_fields() else
+               O.update_task(x["task_id"], "defer", new_due=when_iso.isoformat(),
+                             evidence=evidence))
         if str(out).startswith("error"):
             return (f"error: not moved — {out[7:].strip()} A day past its date needs a reschedule "
                     f"on the user's words first (update_task). Nothing else was written.")

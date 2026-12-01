@@ -262,6 +262,42 @@ def _():
     out = O.update_task(tid, "reopen", evidence="again")
     assert "already open" in out, out
 
+
+@check("DB-1128-02: a defer whose words name a different task is refused and nothing is hidden "
+       "(live 11-28: 'the spare-room cables task' deferred a job-posting step)")
+def _():
+    _fresh("wrong_task")
+    tid = _id(O.open_task("Post the job advert on the board", kind="deadline"))
+    out = O.update_task(tid, "defer", new_due="2026-11-02",
+                        evidence="don't show me the spare-room cables task until Monday")
+    assert out.startswith("error: not deferred") and "Ask the user which task" in out, out
+    t = _task(tid)
+    assert "eligible_from" not in t and not t.get("history"), t
+    assert tid in _now_section(), O.context_block()
+
+
+@check("DB-1128-02: a defer whose words name this task, or name nothing, still defers; a step "
+       "may be named by its plan; done/skipped/dismissed keep their bare confirmations")
+def _():
+    _fresh("named_ok")
+    tid = _id(O.open_task("Sort the spare-room cables", kind="deadline"))
+    out = O.update_task(tid, "defer", new_due="2026-11-02",
+                        evidence="don't show me the cables task until Monday")
+    assert "deferred until 2026-11-02" in out, out
+    tid2 = _id(O.open_task("Clean the gutters", kind="deadline"))
+    for words in ("not until Monday", "leave that till next week", "hide it until the 5th"):
+        out = O.update_task(tid2, "defer", new_due="2026-11-02", evidence=words)
+        assert "deferred until" in out, (words, out)
+    # A step of a plan answers to its plan's words.
+    plan = _id(O.open_task("Find a new job", kind="deadline"))
+    step = _id(O.open_task("Draft the advert text", kind="deadline"))
+    O._with_store(None, lambda doc: O._find(doc["tasks"], step).update(part_of=plan) or "ok")
+    out = O.update_task(step, "defer", new_due="2026-11-02",
+                        evidence="park the job stuff until Monday")
+    assert "deferred until" in out, out
+    tid3 = _id(O.open_task("Water the plants", kind="deadline"))
+    assert "error" not in O.update_task(tid3, "done", evidence="yes, done").split(":")[0], tid3
+
 def main() -> int:
     passed = sum(1 for _, ok, _ in _results if ok)
     for name, ok, detail in _results:

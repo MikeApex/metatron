@@ -2421,7 +2421,45 @@ def _set_window(task_id: str, new_due: str | None, after: str | None, evidence: 
     return _with_store(None, apply)
 
 
-def _defer(task_id: str, until: str | None, evidence: str | None) -> str:
+# The words of a request to hide something, not of what is hidden — dropped from `evidence`
+# before it is compared with a task, so "don't show me X until Monday" is judged on X alone.
+_DEFER_REQUEST_WORDS = frozenset({
+    "show", "hide", "until", "till", "defer", "postpone", "push", "back", "leave", "snooze",
+    "park", "shelve", "delay", "hold", "wait", "after", "before", "again", "list", "remove",
+    "away", "bother",
+    "mind", "forget", "ignore", "move", "pause", "off", "return", "appear", "reappear",
+    "resurface", "instead", "day", "fortnight", "couple", "few", "first", "end", "start",
+    "january", "february", "march", "april", "june", "july", "august", "september",
+    "october", "november", "december", "jan", "feb", "mar", "apr", "jun", "jul", "aug",
+    "sep", "sept", "oct", "nov", "dec",
+})
+_ORDINAL_DAY_RE = re.compile(r"^\d{1,2}(st|nd|rd|th)$")
+
+
+def _defer_names_other(t: dict, tasks: list[dict], evidence: str) -> bool:
+    """Do the user's words name something, and is it not this task?
+
+    [DB-1128-02] Live 11-28: "don't show me the spare-room cables task until Monday" matched no
+    open task, and the defer landed on an unrelated job-posting step while the reply named the
+    cables. Refused only when the words carry identifying tokens and NONE of them is in the
+    task's title (or, for a step, its plan's): words that name nothing — "not until Monday",
+    "leave that till next week", the reply to a task just raised — cannot be checked here and
+    still defer. Any one shared token is enough: `_tokens_match`'s two-token bar would refuse
+    "the cables task" for "Sort the spare-room cables"."""
+    said = frozenset(w for w in _task_tokens(evidence)
+                     if w not in _DEFER_REQUEST_WORDS and not _ORDINAL_DAY_RE.match(w))
+    if not said:
+        return False
+    titles = [str(t.get("what") or "")]
+    parent = _find(tasks, str(t.get("part_of") or "")) if t.get("part_of") else None
+    if parent is not None:
+        titles.append(str(parent.get("what") or ""))
+    own = frozenset().union(*(_task_tokens(x) for x in titles))
+    return not (said & own)
+
+
+def _defer(task_id: str, until: str | None, evidence: str | None,
+           check_named: bool = True) -> str:
     """update_task(action="defer"): not outstanding until `until` (Mike, 2026-10-24, ruled
     10-29: "don't show me this until Monday"). A separate action from reschedule because hiding
     a task and moving its date are different requests — a reschedule that also hid would
@@ -2430,7 +2468,10 @@ def _defer(task_id: str, until: str | None, evidence: str | None) -> str:
 
     Refused where hiding would hide a miss: past a deadline's own date or an interval's next
     due (reschedule moves those), and for a habit, whose periods the sweep would record as
-    missed while it was out of sight."""
+    missed while it was out of sight. Refused, too, when the user's words name a different task
+    (`_defer_names_other`). `check_named=False` is for Python callers that identified the task
+    themselves (the day plan's answer to its own question), whose evidence is an answer, not a
+    naming — never reachable from the tool."""
     until_iso, err = _iso_arg("new_due", until)
     if err:
         return err
@@ -2455,6 +2496,11 @@ def _defer(task_id: str, until: str | None, evidence: str | None) -> str:
         status, kind = t.get("status", "open"), t.get("kind", "deadline")
         if status != "open":
             return f"error: {tid} is {status}, not open — there is nothing to defer."
+        if check_named and _defer_names_other(t, doc["tasks"], evidence):
+            return (f"error: not deferred — the user's words (\"{evidence[:120]}\") do not name "
+                    f"{tid} (\"{t.get('what', '')}\"). Ask the user which task they mean; if "
+                    f"none of their open tasks is it, say so plainly. Do not defer a different "
+                    f"task and do not say this one was deferred. Nothing was written.")
         if kind == "habit":
             return ("error: a habit cannot be deferred — its days would be recorded as missed "
                     "while it was hidden. Record the days the user is skipping with skipped, or "
