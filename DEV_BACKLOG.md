@@ -394,6 +394,24 @@ the condition has not arrived, push the date rather than closing the item.
 
 ### Decisions — each needs one answer from Mike, not effort
 
+- **[DB-1126-07] Should Metatron ask one question before acting when a message is ambiguous?
+  The hold is built and recording in shadow, and its rate criterion is met.** The rest of the
+  item closed 12-01 (`archive/backlog_closed_2026-12.md`).
+  - Measured on the VM over 11-24 → 12-01: the Coordinator flagged a clarification on **3.1%
+    of user turns** (7 of 224), under the 5% bar.
+  - The plan's other criterion is Mike's to meet: read a sample of those flagged questions on
+    the VM and say whether they are genuine ambiguities (Stage 2 plan § 1 M7).
+  - The capture-fidelity precondition is built and inert until the flip (12-01: a held turn's
+    candidates are carried to the next turn, not scored as missed).
+  - On his yes:
+    - flip `_CLARIFY_HOLD_LIVE` (`core/orchestrator.py`);
+    - apply the two drafted Coordinator lines (plan § 3, D1–D2);
+    - delete `scripts/session_shape_baseline.py`.
+  - Undo is the one flag.
+  @kind: feature
+  @session: are the flagged questions genuine ambiguities? (~5 min reading on the VM)
+  *filed at Mike's request 2026-11-24 · reduced to §2 on 2026-12-01*
+
 - **[DB-1126-08] Invitations reach Iva, but the guest never appears on Mike's own Google Calendar
   event and an acceptance never flows back — CalDAV cannot do it.** Measured 2026-09-07: Google's
   CalDAV accepts and echoes an `ATTENDEE` line, but no guest appears in the Calendar UI and no
@@ -591,6 +609,13 @@ with a date.** Nothing new joins this group open-ended.*
   and removing"). **So the hold half passes, and the card half fails.** A user who asks inside quiet hours is never
   offered the choice to be interrupted. They are silently held to 07:00, and the reply gives the asked
   time as if it will be kept. Open on the card alone.
+  **Cause and fix, 2026-12-01.** The card was raised only when the model passed
+  `created_by="user"`. The 11-28 trace's `write_schedule` args omit it, so it defaulted to
+  `"agent"`. Now a one-off, user-facing reminder written on a turn carrying the user's own words
+  is treated as theirs for this question. It is safe for an agent's idea too, because the card
+  is the consent (`0fc305f`, `tools/schedule.py` `_turn_has_user_words`;
+  `tests/test_scheduler_quiet_hours.py` +2; not deployed). **Closes on:** after deploy, a
+  reminder asked for inside quiet hours shows the card.
   **Read 2026-11-26:** neither path seen since deploy (the journal holds only routine quiet-hours
   skips). Step in `[DB-1126-04]`.
 

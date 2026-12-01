@@ -1405,8 +1405,25 @@ def note_for_synthesizer(persona: str, job: Job | None, trace,
     return SynthTurn(persona, job.request_id, items[:cap], holdout, day, shadow)
 
 
+def _turn_on_clarify_hold() -> bool:
+    """The bound turn is waiting on the user's answer to a clarifying question (M7 live).
+    Never raises; unbound or unreadable is False."""
+    try:
+        from tools.turn_context import current
+        return bool((current() or {}).get("clarify_hold"))
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def after_synthesizer(turn: SynthTurn | None, trace) -> None:
     if turn is None:
+        return
+    # M7 precondition (Stage 2 plan § 1, review L7). On a held turn nothing is recorded or sent
+    # by design while the user is asked one question, so scoring it would count every
+    # candidate as missed. Carry them to the next turn instead, the same as a sign-off.
+    # Inert while core/orchestrator.py `_CLARIFY_HOLD_LIVE` is False: nothing binds the flag.
+    if _turn_on_clarify_hold():
+        defer(turn)
         return
     try:
         writes = writes_from_trace(trace)

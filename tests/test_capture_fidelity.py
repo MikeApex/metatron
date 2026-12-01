@@ -360,6 +360,29 @@ def test_signoff_holds_for_next_turn():
     assert "keep: something plain" in capture.note_for_synthesizer(P, nxt, None).note
 
 
+def test_clarify_hold_turn_is_carried_not_scored():
+    """M7 precondition: a turn held for a clarifying question records nothing by design, so
+    its candidates go to the next turn rather than being scored as missed."""
+    _reset()
+    from tools.turn_context import turn_scope
+    job = capture.Job(P, "synthesizer", "r-held")
+    job.result = {"candidates": [_c("task", "task", "book the MOT")], "ok": True, "ms": 1,
+                  "tin": 0, "tout": 0}
+    job._done.set()
+    turn = capture.note_for_synthesizer(P, job, None)
+
+    class T:            # a Synthesizer that wrote nothing, as a held turn must
+        pipeline = [type("A", (), {"turns": [], "subagents": []})()]
+    with turn_scope(user_turn=True) as bound:
+        bound["clarify_hold"] = True
+        capture.after_synthesizer(turn, T())
+    assert not [r for r in _rows() if r.get("row") == "candidate"], "a held turn was scored"
+    nxt = capture.Job(P, "synthesizer", "r-after")
+    nxt.result = {"candidates": [], "ok": True, "ms": 1, "tin": 0, "tout": 0}
+    nxt._done.set()
+    assert "keep: something plain" in capture.note_for_synthesizer(P, nxt, None).note
+
+
 # --- 9. lifecycle -----------------------------------------------------------------------------------------
 
 def test_cap_and_expiry():

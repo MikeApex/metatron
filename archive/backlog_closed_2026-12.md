@@ -29,8 +29,11 @@ trimmed in the same sweep and is not a reason to hold the item.
 - §1: the last open check, the Pattern Miner report, arrived (`insights/2026-11-29.json`, 09:01,
   scheduler journal 11-29 09:00 `firing weekly_pattern_miner`).
 - §2: `session_shape_baseline.py --since 2026-11-24 --until 2026-12-01`: clarifications on 3.1% of
-  user turns (7 of 224), under the 5% go-live bar; 0 of 200 replies lossy. Go-live is carried out by
-  this sweep (B-5).
+  user turns (7 of 224), under the 5% go-live bar; 0 of 200 replies lossy. **Not closed, and the
+  "carried out by this sweep" first written here was wrong.** The plan's second go-live criterion
+  is Mike reading a sample of the flagged questions on the VM (Stage 2 plan § 1 M7). The
+  capture-fidelity precondition was built in this sweep, inert until the flip. §2 stays in
+  `DEV_BACKLOG.md` as `[DB-1126-07]`, Decisions.
 - §3: the ~$4 clinical safety run is owned by `ROADMAP.md` § 0's before-Alpha re-run. It was a
   duplicate here.
 - §4: passed 11-28 (only `mike.md:18`, which agrees with Synth).
