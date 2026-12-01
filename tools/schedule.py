@@ -93,6 +93,18 @@ def _slug(name: str) -> str:
     return "_".join(filter(None, out.split("_")))[:60]
 
 
+def _turn_has_user_words() -> bool:
+    """True only when the current turn provably carries the user's own words (a bound turn
+    whose `user_turn` is set). Unbound — a script, a scheduler job — is False, the safe
+    direction: no card is raised and the reminder waits for quiet hours to end. Never raises."""
+    try:
+        from tools.turn_context import current
+        turn = current()
+        return bool(turn is not None and turn.get("user_turn"))
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def write_schedule(
     name: str,
     prompt: str,
@@ -230,8 +242,16 @@ def write_schedule(
     # approval (allow_in_quiet_hours, server-side) sets `respect_quiet_hours: false`.
     # Recurring jobs never qualify: an interval job has no single fire time to
     # consent to, and a blanket exemption is not a permission.
+    # Who asked is decided in code as well as by the argument ([DB-1029-18], live 2026-11-28):
+    # "remind me at 6:45 to …" at 06:15 was written with created_by left at its "agent" default,
+    # so no card was raised and the user was silently held to 07:00. A one-off user-facing
+    # reminder written on a turn carrying the user's own words is treated as theirs for this
+    # question. That stays safe for an agent-invented one-off, because the card IS the consent:
+    # nothing fires inside quiet hours unless the user taps approve.
+    user_asked = created_by == "user" or (
+        bool(entry.get("one_off")) and bool(user_facing) and _turn_has_user_words())
     quiet_window = None
-    if entry.get("one_off") and created_by == "user":
+    if entry.get("one_off") and user_asked:
         try:
             from core.scheduler import _load_config, time_in_quiet_hours
             cfg = _load_config()

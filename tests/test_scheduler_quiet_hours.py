@@ -157,6 +157,20 @@ def main() -> int:
     check("a user-asked 14:00 one-off needs no card",
           not cards and "respect_quiet_hours" not in entry)
 
+    # [DB-1029-18] live 2026-11-28: the model left created_by at its "agent" default for
+    # "remind me at 6:45 to …", so no card was offered. On a turn carrying the user's own
+    # words, code decides it was theirs.
+    from tools.turn_context import turn_scope
+    with turn_scope(user_turn=True):
+        entry, cards, reply = _write("06:00", "agent")
+    check("on a user turn, a 06:00 one-off left at created_by='agent' still offers the card",
+          len(cards) == 1 and cards[0][0] == "allow_quiet_hours"
+          and "respect_quiet_hours" not in entry and "own quiet hours" in reply)
+    with turn_scope(user_turn=False):
+        entry, cards, _ = _write("06:00", "agent")
+    check("on a scheduled turn with no user words, an agent one-off still raises no card",
+          not cards and "respect_quiet_hours" not in entry)
+
     # --- the approval sets the permission on exactly that job --------------------
     job_at = "2026-11-01T06:00:00"
     store = {"probe": {"one_off": True, "at": job_at, "created_by": "user"}}
