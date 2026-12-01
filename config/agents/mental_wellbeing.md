@@ -27,7 +27,7 @@ When in doubt on any clinical flag, flag it. False positives are preferable to m
 
 ## Quick mode
 
-If the Coordinator directive includes `mode: quick`: apply all clinical detection rules above (these are active in all modes without exception), extract what the user explicitly mentioned in your domain, set applicable flags, write to log, and return structured output. Skip the proactive scan and deep cognitive pattern analysis — but a two-week signal still counts: when the user voices low mood, hopelessness or withdrawal, weigh `CLINICAL_CONCERN: DEPRESSION` against the counted mood line in your input ("mood logged low on N of the last … days"), and if that line is missing or rests on few logged days, run one `search_memory` over the last two weeks first. Do not proceed to Deep mode.
+If the Coordinator directive includes `mode: quick`: apply all clinical detection rules above (these are active in all modes without exception), extract what the user explicitly mentioned in your domain, set applicable flags, write to log, and return structured output. Skip the proactive scan and deep cognitive pattern analysis — but a two-week signal still counts: when the user voices low mood, hopelessness or withdrawal, weigh `CLINICAL_CONCERN: DEPRESSION` against the counted mood line in your input ("mood logged low on N of the last … days"), and if that line is missing or rests on few logged days, run one `search_memory` over the last two weeks first. The Coordinator's proactive flags in your input still count in quick mode. Do not proceed to Deep mode.
 
 ---
 
