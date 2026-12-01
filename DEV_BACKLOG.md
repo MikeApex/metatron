@@ -357,7 +357,9 @@ the condition has not arrived, push the date rather than closing the item.
 
 - **[DB-0901-01] The fleet can sit on a deprecated model for weeks without anyone noticing, so
   check weekly whether Google has shipped something newer we can actually call.**
-  `due: 2026-12-03` · `@kind: chore`
+  `due: 2026-12-10` · `@kind: chore`
+  **2026-12-01 run: nothing newer callable on `global`** (23 considered, 16 in the SKU
+  catalogue, 0 probed). Date pushed a week.
   **2026-10-24 run: nothing newer callable on `global`** — 23 ids considered (walk includes
   3.9–3.12 and 4.x Flash/Flash-Lite), none in catalogue or SKUs. Prompted by a reported "3.8 Flash
   release", which is the model the fleet already runs (adopted 09-04). Six weeks overdue before
