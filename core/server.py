@@ -45,6 +45,7 @@ from pydantic import BaseModel
 
 from core import attachments as attachments_mod
 from core import auth
+from core import login_guard
 from core import interview as interview_mod
 from core import tts_worker
 from core.orchestrator import run_pipeline_session_stream, run_session
@@ -80,9 +81,35 @@ _DEFAULT_ORIGINS = [
     "capacitor://localhost",
     "https://metatron-vm.tail0acc5d.ts.net:8001",
 ]
+
+
+def _public_origins(raw: str) -> list[str]:
+    """
+    The public address(es) the server is reached at — `METATRON_PUBLIC_ORIGINS`, comma-separated,
+    e.g. `https://<vm>.<tailnet>.ts.net` once Tailscale Funnel is on `[DB-0905-02]`. Read from
+    the environment, never hardcoded: the hostname is the VM's, and a guessed one would be a
+    silent CORS failure. Each must be a bare `https://host[:port]` — a path, a wildcard or plain
+    http is refused (logged, not fatal: a typo must not crash-loop the server).
+    """
+    import re
+    out = []
+    for o in (x.strip().rstrip("/") for x in raw.split(",")):
+        if not o:
+            continue
+        if re.fullmatch(r"https://[A-Za-z0-9.-]+(:\d{1,5})?", o):
+            out.append(o)
+        else:
+            logger.error(f"[server] METATRON_PUBLIC_ORIGINS entry ignored, not https://host: {o!r}")
+    return out
+
+
 ALLOWED_ORIGINS = [
     o.strip() for o in os.environ.get("METATRON_ALLOWED_ORIGINS", "").split(",") if o.strip()
-] or _DEFAULT_ORIGINS
+] or list(_DEFAULT_ORIGINS)
+# Added to whichever list is in force, so setting the public address never drops the
+# Android app's https://localhost.
+ALLOWED_ORIGINS += [o for o in _public_origins(os.environ.get("METATRON_PUBLIC_ORIGINS", ""))
+                    if o not in ALLOWED_ORIGINS]
 
 app.add_middleware(
     CORSMiddleware,
@@ -162,6 +189,103 @@ async def require_auth(request: Request, call_next):
 _ADMIN_ONLY_PATHS = frozenset({"/docs", "/docs/oauth2-redirect", "/redoc", "/openapi.json"})
 
 
+# --- Public-internet hardening [DB-0905-02] ------------------------------------------------
+# Both are plain ASGI middlewares registered AFTER require_auth, so they sit outside it: the
+# headers land on a 401 too, and an oversized body is refused before anything parses it.
+
+# The routes reachable without a sign-in take a small JSON body at most (a username and a
+# password; a sign-up form). FastAPI parses a body in full before the handler runs, so without
+# a cap anyone on the internet could make the server parse a body of any size.
+_OPEN_BODY_MAX_BYTES = 16 * 1024
+
+
+class _OpenRouteBodyCap:
+    def __init__(self, app_):
+        self.app = app_
+
+    async def __call__(self, scope, receive, send):
+        if (scope["type"] != "http" or scope["method"] in ("GET", "HEAD", "OPTIONS")
+                or not auth.is_open_path(scope["path"])):
+            return await self.app(scope, receive, send)
+        declared = dict(scope.get("headers") or ()).get(b"content-length")
+        too_big = False
+        if declared is not None:
+            try:
+                too_big = int(declared) > _OPEN_BODY_MAX_BYTES
+            except ValueError:
+                too_big = True
+        if not too_big:
+            # Read it here, counting, so a chunked body with no length is held to the cap too.
+            chunks, size, more = [], 0, True
+            while more:
+                message = await receive()
+                if message["type"] != "http.request":
+                    return
+                chunk = message.get("body", b"")
+                size += len(chunk)
+                if size > _OPEN_BODY_MAX_BYTES:
+                    too_big = True
+                    break
+                chunks.append(chunk)
+                more = message.get("more_body", False)
+        if too_big:
+            await JSONResponse({"detail": "Request too large."}, status_code=413)(scope, receive, send)
+            return
+        body = b"".join(chunks)
+        replayed = False
+
+        async def replay():
+            nonlocal replayed
+            if not replayed:
+                replayed = True
+                return {"type": "http.request", "body": body, "more_body": False}
+            return await receive()
+        return await self.app(scope, replay, send)
+
+
+# Standard browser hardening. Deliberately no script-src / style-src / connect-src: the page is
+# one file of inline script and style, so a CSP that names those would either break it or need
+# 'unsafe-inline', which buys nothing. What is here cannot block a script, style, fetch, image
+# or socket — only plugins, a rewritten <base>, and being framed (clickjacking).
+_SECURITY_HEADERS = (
+    (b"x-content-type-options", b"nosniff"),
+    (b"x-frame-options", b"DENY"),
+    (b"referrer-policy", b"no-referrer"),
+    (b"content-security-policy", b"frame-ancestors 'none'; object-src 'none'; base-uri 'self'"),
+)
+_HSTS = (b"strict-transport-security", b"max-age=31536000")
+
+
+class _SecurityHeaders:
+    def __init__(self, app_):
+        self.app = app_
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        path = scope["path"]
+        private = not auth.is_open_path(path)
+
+        async def send_with_headers(message):
+            if message["type"] == "http.response.start":
+                headers = list(message.get("headers") or [])
+                present = {k.lower() for k, _ in headers}
+                extra = list(_SECURITY_HEADERS)
+                if scope.get("scheme") == "https":
+                    extra.append(_HSTS)
+                # A signed-in answer is somebody's data: no browser or proxy keeps a copy.
+                if private:
+                    extra.append((b"cache-control", b"no-store"))
+                headers += [(k, v) for k, v in extra if k not in present]
+                message = {**message, "headers": headers}
+            await send(message)
+        return await self.app(scope, receive, send_with_headers)
+
+
+app.add_middleware(_OpenRouteBodyCap)
+app.add_middleware(_SecurityHeaders)
+
+
 def bound_persona(identity: "auth.Identity", named: str | None) -> str:
     """
     The persona a request is for. **The one place this is decided** (plan § 4.3).
@@ -206,9 +330,28 @@ def _persona_exists(name: str) -> bool:
         return False
 
 
+def _login_source(request: Request) -> "login_guard.Source":
+    """Where a sign-in or sign-up came from, as far as it can be trusted (core/login_guard.py).
+    The TCP peer, never a header, decides whether a request is a direct tailnet connection;
+    `X-Forwarded-For` is read only behind the loopback proxy (tailscaled, for Funnel)."""
+    peer = request.client.host if request.client else None
+    return login_guard.source_of(peer, request.headers.get("x-forwarded-for"))
+
+
+def _refuse_locked(wait: int):
+    minutes = max(1, (wait + 59) // 60)
+    raise HTTPException(
+        status_code=429, headers={"Retry-After": str(wait)},
+        detail=f"Too many sign-in attempts. Try again in about {minutes} "
+               f"minute{'s' if minutes != 1 else ''}.")
+
+
 async def _refuse_login(detail: str = "Incorrect username or password.",
-                        status_code: int = 401):
+                        status_code: int = 401, guard_key: str | None = None,
+                        source: "login_guard.Source | None" = None):
     # Awaited here rather than in core.auth so the delay never blocks the event loop.
+    if guard_key is not None and source is not None:
+        login_guard.record_failure(guard_key, source)
     auth.note_login_failure()
     delay = auth.failure_delay()
     if delay:
@@ -230,7 +373,7 @@ _STATUS_REFUSALS = {
 
 
 @app.post("/auth/login")
-async def auth_login(req: LoginRequest, response: Response) -> dict:
+async def auth_login(req: LoginRequest, request: Request, response: Response) -> dict:
     """
     Exchange a username and password for a session token bound to that one persona.
 
@@ -244,6 +387,9 @@ async def auth_login(req: LoginRequest, response: Response) -> dict:
     Returns the token in the body *and* sets it as a cookie. Both carry the same value:
     the cookie serves the same-origin browser, the body serves the Android app, which is
     cross-origin and so never receives a SameSite=Lax cookie.
+
+    Locked accounts and addresses are refused (429) before any password is checked —
+    core/login_guard.py; a direct tailnet connection is exempt from the account lock.
     """
     username = (req.username or "").strip().lower()
     if not username or not req.password or len(req.password) > _MAX_PASSWORD_LENGTH:
@@ -256,12 +402,19 @@ async def auth_login(req: LoginRequest, response: Response) -> dict:
         logger.exception("[auth] account store unreadable at login")
         raise HTTPException(status_code=503, detail="Sign-in is unavailable right now.")
 
+    source = _login_source(request)
+    guard_key = login_guard.account_key(username if account is not None else None)
+    wait = login_guard.check(guard_key, source)
+    if wait:
+        _refuse_locked(wait)
+
     if account is not None:
         entry = await asyncio.to_thread(accounts_mod.authenticate, username, req.password)
         if entry is None:
-            await _refuse_login()
+            await _refuse_login(guard_key=guard_key, source=source)
         if entry.get("status") != "active":
             auth.note_login_success()   # the password was right; this is not a guess
+            login_guard.record_success(guard_key, source)
             raise HTTPException(status_code=403,
                                 detail=_STATUS_REFUSALS.get(entry.get("status"),
                                                             "This account can't sign in."))
@@ -275,9 +428,10 @@ async def auth_login(req: LoginRequest, response: Response) -> dict:
         # Spend the same scrypt an account check would, so a refusal's timing does not
         # say whether the name is an account (review F4).
         await asyncio.to_thread(accounts_mod.verify_password, req.password, _DUMMY_HASH)
-        await _refuse_login()
+        await _refuse_login(guard_key=guard_key, source=source)
 
     auth.note_login_success()
+    login_guard.record_success(guard_key, source)
     response.set_cookie(auth.COOKIE_NAME, token, max_age=auth.TOKEN_TTL_SECONDS,
                         **_SESSION_COOKIE_ATTRS)
     return {"token": token, "expires_in": auth.TOKEN_TTL_SECONDS,
@@ -357,7 +511,7 @@ _register_failures = 0
 
 
 @app.post("/auth/register")
-async def auth_register(req: RegisterRequest) -> dict:
+async def auth_register(req: RegisterRequest, request: Request) -> dict:
     """
     Ask for an account. Creates a `pending` entry and nothing else — no persona, no
     token, no scheduler. Mike approves it on the VM (`scripts/accounts.py approve`).
@@ -370,6 +524,10 @@ async def auth_register(req: RegisterRequest) -> dict:
     while _register_attempts and now - _register_attempts[0] > _REGISTER_WINDOW_SECONDS:
         _register_attempts.popleft()
     if len(_register_attempts) >= _REGISTER_MAX_PER_WINDOW:
+        raise HTTPException(status_code=429, detail="Try again later.")
+    # Per address too, once the server is public [DB-0905-02]: one address must not spend the
+    # whole server's hourly allowance and shut real sign-ups out (core/login_guard.py).
+    if not login_guard.allow_register(_login_source(request)):
         raise HTTPException(status_code=429, detail="Try again later.")
     _register_attempts.append(now)
 
@@ -1356,6 +1514,12 @@ async def connections_google_delete(request: Request, persona: str | None = None
     return await asyncio.to_thread(disconnect_google, persona_key)
 
 
+# Sockets opened but not yet past their auth frame. Far above what Mike and Iva's devices
+# open on a reconnect storm; low enough that a flood cannot hold the event loop's sockets.
+_WS_UNAUTHENTICATED_MAX = 32
+_ws_unauthenticated = 0
+
+
 @app.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket, persona: str | None = None) -> None:
     """
@@ -1400,7 +1564,15 @@ async def websocket_endpoint(websocket: WebSocket, persona: str | None = None) -
     # The connection is accepted before the check because a WebSocket cannot carry a
     # frame until it is open. It is registered with the manager only after the check
     # passes, so an unauthenticated socket never joins a broadcast group.
+    #
+    # Sockets still waiting for their auth frame are capped [DB-0905-02]: once the server is
+    # on the public internet, anyone can open one, and each holds a connection for up to 10s.
+    global _ws_unauthenticated
     await websocket.accept()
+    if _ws_unauthenticated >= _WS_UNAUTHENTICATED_MAX:
+        await websocket.close(code=1013)      # "try again later"
+        return
+    _ws_unauthenticated += 1
     try:
         opening = await asyncio.wait_for(websocket.receive_json(), timeout=10)
     except Exception:
@@ -1408,6 +1580,10 @@ async def websocket_endpoint(websocket: WebSocket, persona: str | None = None) -
         # a socket that has not authenticated within 10s does not get to linger.
         await websocket.close(code=1008)
         return
+    finally:
+        _ws_unauthenticated -= 1
+    if not isinstance(opening, dict):     # `[]` or `"x"` is valid JSON and not an auth frame
+        opening = {}
     identity = auth.decode_token(opening.get("token")) if opening.get("type") == "auth" else None
     if identity is None:
         await websocket.send_json({"type": "auth_failed"})
@@ -3294,5 +3470,13 @@ if __name__ == "__main__":
         print("No CA install needed — Tailscale cert is publicly trusted.")
         print("  Settings → Security → Install certificate → CA certificate\n")
 
+    # proxy_headers=False: uvicorn otherwise rewrites the client address from X-Forwarded-For
+    # whenever the peer is 127.0.0.1 — which, behind Tailscale Funnel, is every public request.
+    # core/login_guard.py needs the real TCP peer to tell a direct tailnet connection from the
+    # proxy, and reads the header itself, only behind loopback [DB-0905-02].
+    # ws_max_size: 1 MiB, from the 16 MiB default — a frame carries typed text and attachment
+    # ids (files go over /upload), and an unauthenticated socket may send one before its check.
+    # server_header=False: no "server: uvicorn" for scanners.
     uvicorn.run("core.server:app", host=args.host, port=args.port, reload=False,
-                timeout_graceful_shutdown=150, **ssl_kwargs)
+                timeout_graceful_shutdown=150, proxy_headers=False, server_header=False,
+                ws_max_size=1024 * 1024, **ssl_kwargs)

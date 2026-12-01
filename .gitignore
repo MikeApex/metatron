@@ -152,6 +152,8 @@ data/models/
 
 # Runtime data (sensitive or ephemeral)
 data/audio/
+# Sign-in lockout state — attacker addresses and failure counts (core/login_guard.py)
+data/auth/
 data/baselines/
 data/config/
 data/context.json

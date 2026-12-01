@@ -967,8 +967,21 @@ with a date.** Nothing new joins this group open-ended.*
   **Supersedes `ROADMAP.md` § *Pre-Alpha: Cloudflare Tunnel for phone connectivity***, which
   predates the auth gate and treats the vendor choice as settled.
   @kind: feature
-  @session: which transport — Tailscale Funnel, Cloudflare Tunnel, or a public 443? The Cloudflare
-  option needs a § Section 0 ruling on a second TLS-terminating vendor.
+  **Mike, 2026-12-01 (decision 1): Tailscale Funnel, "so long as it's secure. Better secure than
+  moving off Tailscale."** Hardening built and merged, not deployed (`core/login_guard.py`).
+  - Lockout: 5 wrong tries, then 1 minute doubling to 1 hour, kept across restarts. A direct
+    tailnet connection is exempt.
+  - Sign-up is limited per address, open routes take small bodies only, and security headers go
+    on every response.
+  - Unauthenticated sockets are capped. `METATRON_PUBLIC_ORIGINS` carries the Funnel hostname
+    for CORS.
+  - `tests/test_funnel_hardening.py` 20/20.
+  - Assessment and runbook: `archive/plans/funnel_readiness_2026-12-01.md`. **Verdict: yes, once
+    deployed AND the admin password is confirmed a generated ≥32-character secret.** It also
+    signs the tokens, so a weak one could be cracked offline from any stolen token.
+  - Unverified from here: whether Funnel's relay ever decrypts (the runbook has a fingerprint
+    check), and the exact CLI persistence.
+  @session: a guided Funnel walkthrough with Mike — the password check, the tailnet policy, `tailscale funnel --bg`, the smoke test, the APK rebuild (~30–40 min)
   *filed 2026-09-05 on Mike's explicit go-ahead, from a question about removing the Tailscale
   dependency on the app and web client*
 

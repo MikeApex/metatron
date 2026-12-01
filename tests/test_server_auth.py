@@ -36,6 +36,10 @@ from core.server import app  # noqa: E402
 # An authenticated socket loads its persona's history, so it needs a database — a
 # throwaway one, never the real conversation store.
 _tmp = tempfile.TemporaryDirectory()
+# Sign-in lockout state in this run's temp dir, never data/auth/ — a run's deliberate wrong
+# passwords must not accumulate across runs into a real lock (core/login_guard.py).
+from core import login_guard  # noqa: E402
+login_guard._reset_for_tests(Path(_tmp.name) / "login_guard.json")
 _DB = Path(_tmp.name) / "metatron.db"
 
 
