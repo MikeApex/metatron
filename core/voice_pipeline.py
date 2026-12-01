@@ -354,7 +354,7 @@ def speak(text: str) -> None:
 # ---------------------------------------------------------------------------
 
 def run_voice_session(
-    agent_name: str = "time_director",
+    agent_name: str = "coordinator",
     persona: str | None = None,
     provider: str = "anthropic",
 ) -> None:
@@ -411,7 +411,8 @@ def run_voice_session(
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Life Manager — Voice Mode")
-    parser.add_argument("--agent", default="time_director")
+    parser.add_argument("--agent", default="coordinator",
+                        help="Agent to use (default: coordinator → runs full pipeline)")
     parser.add_argument("--persona", help="Dev persona (e.g. pepys)")
     parser.add_argument("--provider", default="anthropic", choices=["anthropic", "openai", "ollama", "gemini"])
     args = parser.parse_args()
