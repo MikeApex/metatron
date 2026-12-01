@@ -334,3 +334,65 @@ ranked by user improvement per minute of his time**, and **D everything else**.
 - **Machine ⚠:** 23 → about 3.
 
 The ceiling is 45.
+
+---
+
+## Results — 2026-12-01, same session
+
+Built locally, tested, not pushed or deployed. One Fable review found nine defects, all fixed in
+`aeaef6c` and each pinned as a test; a Fable verify pass followed.
+
+### What changed for a user (after Mike's deploy)
+1. **A reply can no longer report a write its own tool results contradict.** These four shapes,
+   all seen live, are replaced with the true sentence and logged (`tools/action_receipts.py`):
+   - "the note has been cleared" when nothing was cleared;
+   - "deferred X" when the defer named a different task;
+   - "it failed" when the retry of that same item succeeded;
+   - "I've set December 8 as the target" when no write carries that date.
+   `[DB-1128-02]`.
+2. **A contact field can really be cleared** (`clear_fields`), and **a defer that names a
+   different task is refused** while a defer with only a reason goes through. `[DB-1128-02]`.
+3. **A stated change to a standing schedule reaches Logistics, by code**, with the instruction to
+   update the series or habit or ask, never only a note. One-off and past events are excluded. On
+   186 real turns: 2 detected, both genuine. `[DB-1128-01]`, first half.
+4. **A blocked day stays quiet** — no task nudges or check-ins. Medicines, a deadline due that
+   day, "leave now" alerts and reminders the user asked for still come. The block can be undone.
+   `[DB-1201-01]`.
+5. **"Which Marcus?" answers are remembered**, from the user's own words only; hedged answers and
+   background writes never settle one. `[DB-0818-05]`.
+6. **Crowded knowledge subjects return the most relevant facts plus the 5 newest**, and the
+   pre-fetch passes the user's turn. `[DB-0815-13]`.
+7. **Sign-out** (server route + app control). `[DB-1029-11]`.
+8. **A reminder asked for inside quiet hours offers the wake-me card.** `[DB-1029-18]`.
+9. **Self-filed log entries drop numbers the user never said.** `[DB-1125-01]`.
+10. **The routing-miss log refuses three more "it worked" phrasings** and keeps misses that
+    contradict a success claim. `[DB-0902-01]`.
+11. **Clarification-hold precondition** (capture carries a held turn), inert until Mike's read.
+
+### Closed today
+- `[DB-0902-05]`, `[DB-1126-07]` (bar §2), `[DB-0804-02]`, `[DB-1029-15]`, `[DB-1029-02]`,
+  `[DB-1029-03]`, `[DB-0827-03]`, `[DB-1029-14]`, `[DB-1029-10]` (live QA, test event deleted).
+- 11 Inbox entries triaged; all 23 machine ⚠ deleted.
+- Evidence: `archive/backlog_closed_2026-12.md`.
+
+### Live QA spend
+- Five turns: three on `danny_park`, two on `mike` (one event created and deleted).
+- About $0.05–0.06 a turn; roughly $0.30 in all against the $5 cap.
+
+### Mike's steps
+1. **Push and deploy** (`git push`, then `./deploy.sh`). It covers `core/`, `tools/`,
+   `config/agents/coordinator.md` and `static/index.html`. Then **rebuild and sideload the APK**
+   for sign-out.
+2. **Decisions** (the C-1 list above), plus three new ones:
+   - **8.** Should "remind me to call Marcus" ask which Marcus before creating the task, or create
+     it and flag the ambiguity? (Recommend: create, then ask.)
+   - **9.** Should "no longer relevant" skip this period only, or close the recurring task for
+     good? `[DB-1201-02]`
+   - **10.** Should the server enforce tool permissions? Phases 1–3 are met; set
+     `METATRON_TOOL_PERMISSIONS=enforce` on the VM (2 min). `[DB-1126-09]`
+3. **The clarification-hold read:** ~5 min on the VM. `[DB-1126-07]`
+
+### Still open, found today
+- A complex one-off obligation is not broken into steps, even on the user's yes. `[DB-0902-04]`
+- Reply latency (`[DB-1029-09]`) was not started. It is the largest build and needs its own chat
+  from the 10-28 handoff.
