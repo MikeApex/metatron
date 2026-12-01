@@ -197,6 +197,17 @@ def test_case8_serialize_annotations_only_when_set():
     assert _tr._serialize(t, 1)["annotations"] == {"clarification": {"value_shape": "free text"}}
 
 
+def test_case1b_empty_field_does_not_swallow_the_next_line():
+    """2026-12-01 sweep: all 7 'clarifications' in a week were the NEXT line read as the value —
+    a SCHEDULE_IMPACT field (4) or a code fence (3)."""
+    from core.orchestrator import _clarification_needed as P
+    assert P("CLARIFICATION_NEEDED:\nSCHEDULE_IMPACT: minor — shifted focus") is None
+    assert P("CLARIFICATION_NEEDED:\n```\nSPECIALISTS_TO_CALL: []") is None
+    assert P("CLARIFICATION_NEEDED: SCHEDULE_IMPACT: minor") is None
+    assert P("CLARIFICATION_NEEDED: ```") is None
+    assert P("CLARIFICATION_NEEDED: Ella or Bella — which one?") == "Ella or Bella — which one?"
+
+
 if __name__ == "__main__":
     failures = 0
     for name, fn in sorted(globals().items()):

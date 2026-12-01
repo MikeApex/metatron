@@ -8140,7 +8140,11 @@ def _whole_person_specialists(specialists: list, session: str | None,
 
 
 # --- M7: CLARIFICATION_NEEDED, measured in shadow ---------------------------------------
-_CLARIFICATION_LINE_RE = _re.compile(r"^\s*CLARIFICATION_NEEDED:\s*(.+)$", _re.MULTILINE)
+# `[ \t]*`, never `\s*`: an EMPTY field must not swallow the next line. Measured 2026-12-01 (sweep,
+# DB-1126-07): all 7 "clarifications" in a week were the next line — a SCHEDULE_IMPACT field (4)
+# or a code fence (3) — so the 3.1% go-live rate was parser noise, and the hold would have
+# stalled 7 ordinary turns a week.
+_CLARIFICATION_LINE_RE = _re.compile(r"^[ \t]*CLARIFICATION_NEEDED:[ \t]*(.*)$", _re.MULTILINE)
 _NO_CLARIFICATION_RE = _re.compile(
     r"^(?:(?:no|not)\b.*\b(?:needed|required|necessary|applicable)\b|nothing\b)", _re.I)
 
@@ -8159,6 +8163,9 @@ def _clarification_shape(value: str) -> str:
         return "null-ish"
     if v.startswith("["):
         return "bracket"
+    # Another field or a fence on the same line is not a question.
+    if v.startswith("```") or _re.match(r"^[A-Z][A-Z_]{3,}:", v):
+        return "null-ish"
     if _NO_CLARIFICATION_RE.match(v):
         return "negation"
     return "free text"

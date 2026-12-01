@@ -455,7 +455,15 @@ the condition has not arrived, push the date rather than closing the item.
     - delete `scripts/session_shape_baseline.py`.
   - Undo is the one flag.
   @kind: feature
-  @session: are the flagged questions genuine ambiguities? (~5 min reading on the VM)
+  **12-01, Mike asked to see them: none was a question.** The parser read the NEXT line when the
+  field was empty. 4 were a `SCHEDULE_IMPACT` line and 3 were a code fence, so the 3.1% was all
+  noise, and going live would have held 7 ordinary turns a week. The parser is fixed: an empty
+  field no longer swallows the next line, and a field label or fence is not a question
+  (`core/orchestrator.py` `_CLARIFICATION_LINE_RE`; `tests/test_clarification_hold.py` case 1b,
+  failing on old code). **Re-measure a week after deploy** (`session_shape_baseline.py --since
+  <deploy day>`), then show Mike the genuine ones, if any.
+  `due: 2026-12-09`
+  @session: after the re-measure, are the flagged questions genuine ambiguities?
   *filed at Mike's request 2026-11-24 · reduced to §2 on 2026-12-01*
 
 - **[DB-1126-08] Invitations reach Iva, but the guest never appears on Mike's own Google Calendar
