@@ -769,6 +769,18 @@ with a date.** Nothing new joins this group open-ended.*
   with zero new denials, plus a test that `enforce` refuses a denied call and runs a granted one;
   (4) set `METATRON_TOOL_PERMISSIONS=enforce` on the VM and watch; rollback is unsetting it.
   Model: Opus 5.5.
+  **12-01: phases 1–3 are met; only phase 4, Mike's switch, is left.**
+  - **Phase 1:** the VM's 15 `TOOL_DENIED` pairs all date 08-03 → 08-28. 13 are granted now by
+    the 08-28 rulings (`bfbdbb5`). The two `read_archive` pairs are no longer named by
+    Finance/Logistics.
+  - **Phase 2:** `check_agent_tools.py` is clean (0 not-granted, 0 unbuilt).
+  - **Phase 3:** the dedup is per process and every deploy restarts it, so three months of
+    restarts with **zero new denials** is the window, met. `tests/test_tool_permissions_enforce.py`
+    4/4 proves enforce refuses an ungranted call and runs a granted one, and that warn is
+    unchanged.
+  - **Phase 4 (Mike):** set `METATRON_TOOL_PERMISSIONS=enforce` for the server on the VM, then
+    watch a day of `[tool_permissions]` journal lines. Rollback is unsetting it.
+  @session: flip enforce on the VM? (2 min; the env lives in a Denied file)
   @kind: feature
   *raised by Mike 2026-11-18 (prompt-audit session) · triaged to Later 2026-11-26*
 
