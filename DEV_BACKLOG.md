@@ -981,6 +981,7 @@ with a date.** Nothing new joins this group open-ended.*
     signs the tokens, so a weak one could be cracked offline from any stolen token.
   - Unverified from here: whether Funnel's relay ever decrypts (the runbook has a fingerprint
     check), and the exact CLI persistence.
+  **Mike, 12-01: hardening deployed; the walkthrough goes on the plan, not now.**
   @session: a guided Funnel walkthrough with Mike — the password check, the tailnet policy, `tailscale funnel --bg`, the smoke test, the APK rebuild (~30–40 min)
   *filed 2026-09-05 on Mike's explicit go-ahead, from a question about removing the Tailscale
   dependency on the app and web client*
