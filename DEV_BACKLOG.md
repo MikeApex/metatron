@@ -811,7 +811,12 @@ with a date.** Nothing new joins this group open-ended.*
   - **Phase 4 (Mike):** set `METATRON_TOOL_PERMISSIONS=enforce` for the server on the VM, then
     watch a day of `[tool_permissions]` journal lines. Rollback is unsetting it.
   **Mike, 12-01: as recommended — enforce.** His VM step is in the 12-01 sweep reply.
-  @waiting: Mike sets METATRON_TOOL_PERMISSIONS=enforce on the VM
+  **Enforce ON since 2026-12-01 19:09 (Mike).** Verified on the VM: the `.env` line is present,
+  the server and both schedulers restarted at 19:09:43, the scheduler processes carry it, and the
+  server resolves `enforce`. Zero `[tool_permissions]` refusals in the turns since, including the
+  QA turns that used the new forget tool. **Closes on:** a day of ordinary use with no refusal
+  (`journalctl … | grep tool_permissions`). Rollback: remove the line and restart.
+  `due: 2026-12-03`
   @kind: feature
   *raised by Mike 2026-11-18 (prompt-audit session) · triaged to Later 2026-11-26*
 
