@@ -21,6 +21,7 @@ import inspect
 import json
 import logging
 import os
+import re
 import sys
 import threading
 import time
@@ -835,6 +836,14 @@ def _corrected_agents(persona: str | None = None) -> list[str]:
         return []
 
 
+# The Coordinator's USER_CORRECTION line, tolerating the markup a model puts on a label —
+# leading whitespace, a bullet (`-`, `*`, `•`, `>`, `1.`) and `**` around the label or its
+# colon — modelled on tools/specialist_requests._POS_LINE. A mention mid-sentence is not one.
+_USER_CORRECTION_LINE = re.compile(
+    r"^[ \t]*(?:(?:[-*•>]|\d+[.)])[ \t]*)?(?:\*\*)?[ \t]*USER_CORRECTION(?:\*\*)?[ \t]*:"
+    r"(?:\*\*)?[ \t]*(\S.*)$", re.MULTILINE)
+
+
 def _handle_user_correction(coord_output: str, persona: str | None = None,
                             user_turn: bool = True) -> None:
     """
@@ -860,12 +869,11 @@ def _handle_user_correction(coord_output: str, persona: str | None = None,
     """
     if not user_turn:
         return
-    import re as _re
-    match = _re.search(r'^USER_CORRECTION:\s*(.+)$', coord_output, _re.MULTILINE)
+    match = _USER_CORRECTION_LINE.search(coord_output or "")
     if match:
         try:
             from tools.logger import write_quality_event, is_null_ish
-            detail = match.group(1).strip()
+            detail = match.group(1).strip().strip("*_").strip()
             if is_null_ish(detail):
                 return
             blamed = _corrected_agents(persona)
