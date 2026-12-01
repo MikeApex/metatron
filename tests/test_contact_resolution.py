@@ -530,6 +530,31 @@ def _():
         assert '"id": "c_mark"' not in (seen["prefetch"] or ""), seen["prefetch"]
 
 
+@check("DB-0818-05. the prefetch asks 'which Sam?' and keeps the answer: the next user turn "
+       "naming one Sam stores it, and the turn after resolves Sam without asking; a scheduled "
+       "run (no user words) notes no question")
+def _():
+    day = date(2026, 11, 20)
+    with sandbox():
+        _seed()
+        block, _, _ = CR.people_block("Tell the user about Sam", "what do I know about Sam?", day)
+        assert "Sam matches 2 contacts — ask which:" in block, block
+        # The user answers "Ortiz, the plumber"; the Coordinator's directive names him.
+        block, _, people = CR.people_block("The user means Sam Ortiz; tell them what is known",
+                                           "Ortiz, the plumber", day)
+        assert [c["id"] for c in people] == ["c_sam2"], block
+        assert CRM._load_resolutions().get("sam", {}).get("contact_id") == "c_sam2", \
+            CRM._load_resolutions()
+        block, _, people = CR.people_block("Help text Sam", "remind me to text Sam", day)
+        assert "ask which" not in block and [c["id"] for c in people] == ["c_sam2"], block
+    with sandbox():
+        _seed()
+        CR.people_block("Weekly check-in: Sam", "", day)
+        assert CRM._load_questions() == {}, CRM._load_questions()
+        CR.people_block("Sam Ortiz", "Sam Ortiz", day)
+        assert CRM._load_resolutions() == {}, "an unasked question was answered"
+
+
 if __name__ == "__main__":
     for name, ok, detail in _results:
         print(f"  {'PASS' if ok else 'FAIL'}  {name}" + (f"\n        {detail}" if detail else ""))

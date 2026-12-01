@@ -17,6 +17,7 @@ Usage:
 Exits 0 if every test passes, 1 otherwise.
 """
 
+import json
 import sys
 import tempfile
 from pathlib import Path
@@ -147,6 +148,118 @@ def _recipient_allowlist():
         CRM.write_contact(name="", contact_id=cid, contact_info={"email": "iva.stod@gmail.com"})
         allowed = _known_recipients()
         assert "iva.stod@gmail.com" in allowed and "iva.diamond@bp.com" in allowed, allowed
+
+
+# ---------------------------------------------------------------------------
+# [DB-1128-02] A field can be cleared, and the reply says exactly what was.
+# Live 11-28 `notes: ""` changed nothing and the reply said "cleared" twice.
+# ---------------------------------------------------------------------------
+
+def _bill(**kw) -> str:
+    out = CRM.write_contact(name="Bill Example", notes="Likes hiking.", employer="Acme Ltd",
+                            nickname="Billy", contact_info={
+                                "phone": "+44 7914 352 618",
+                                "social": {"work_email": "bill@acme-example.org", "linkedin": "b-ex"}},
+                            **kw)
+    assert "PENDING_CONFIRMATION" not in out and not out.startswith("Error"), out
+    return out.splitlines()[0]
+
+
+def _rec(cid: str) -> dict:
+    return next(c for c in CRM._load_contacts() if c["id"] == cid)
+
+
+@check("clear_fields empties a note, and the result names what was cleared")
+def _clear_note():
+    with _temp_persona_dir():
+        cid = _bill()
+        out = CRM.write_contact(name="Bill Example", contact_id=cid, clear_fields=["notes"])
+        assert _rec(cid).get("notes") == "", _rec(cid)
+        assert "Cleared: notes." in out, out
+        assert _rec(cid).get("employer") == "Acme Ltd", "an unnamed field was touched"
+
+
+@check("an empty string still clears nothing (not reinterpreted)")
+def _empty_string_noop():
+    with _temp_persona_dir():
+        cid = _bill()
+        out = CRM.write_contact(name="Bill Example", contact_id=cid, notes="")
+        assert _rec(cid).get("notes") == "Likes hiking.", _rec(cid)
+        assert "Cleared" not in out, out
+
+
+@check("one social handle is cleared without touching the rest of contact_info")
+def _clear_social():
+    with _temp_persona_dir():
+        cid = _bill()
+        out = CRM.write_contact(name="Bill Example", contact_id=cid,
+                                clear_fields=["contact_info.social.work_email"])
+        info = _rec(cid)["contact_info"]
+        assert info.get("social") == {"linkedin": "b-ex"}, info
+        assert info.get("phone") == "+44 7914 352 618", info
+        assert "Cleared: contact_info.social.work_email." in out, out
+
+
+@check("clearing an already-empty field says so instead of claiming a clear")
+def _clear_already_empty():
+    with _temp_persona_dir():
+        cid = _bill()
+        out = CRM.write_contact(name="Bill Example", contact_id=cid,
+                                clear_fields=["spouse_name", "notes"])
+        assert "Cleared: notes." in out and "Already empty, nothing cleared: spouse_name." in out, out
+
+
+@check("unknown fields, the name, a create, and value+clear together are refused, nothing written")
+def _clear_refusals():
+    with _temp_persona_dir():
+        cid = _bill()
+        for kw in ({"clear_fields": ["favourite_colour"]}, {"clear_fields": ["name"]},
+                   {"clear_fields": ["notes"], "notes": "New note"}):
+            out = CRM.write_contact(name="Bill Example", contact_id=cid, **kw)
+            assert out.startswith("Error: not saved"), (kw, out)
+        assert _rec(cid).get("notes") == "Likes hiking.", _rec(cid)
+        out = CRM.write_contact(name="Someone New", clear_fields=["notes"])
+        assert out.startswith("Error"), out
+        assert len(CRM._load_contacts()) == 1
+
+
+@check("clearing an identity field asks as a rename does; approving it clears")
+def _clear_identity_gated():
+    with _temp_persona_dir():
+        cid = _bill()
+        out = CRM.write_contact(name="Bill Example", contact_id=cid, clear_fields=["nickname"])
+        assert "PENDING_CONFIRMATION" in out, out
+        assert "nickname: Billy → (cleared)" in json.loads(out)["description"]
+        assert _rec(cid).get("nickname") == "Billy", "cleared before approval"
+        token = json.loads(out)["confirm_token"]
+        CF.approve(token)
+        outcome = CF.execute(token)
+        assert outcome.get("status") == "executed", outcome
+        assert _rec(cid).get("nickname") == "", _rec(cid)
+
+
+@check("clearing a checked (imported) phone asks as replacing it does; the mark goes with it")
+def _clear_checked_gated():
+    with _temp_persona_dir():
+        out = CRM.write_contact(name="Bill Example", contact_info={"phone": "+44 7914 352 618"},
+                                _bulk=True, _verified_source="google_contacts")
+        cid = out.splitlines()[0]
+        out = CRM.write_contact(name="Bill Example", contact_id=cid,
+                                clear_fields=["contact_info.phone"])
+        assert "PENDING_CONFIRMATION" in out, out
+        assert _rec(cid)["contact_info"].get("phone") == "+44 7914 352 618"
+        token = json.loads(out)["confirm_token"]
+        CF.approve(token)
+        assert CF.execute(token).get("status") == "executed"
+        rec = _rec(cid)
+        assert "phone" not in rec["contact_info"], rec
+        assert "phone" not in (rec.get("verified_details") or {}), rec
+
+
+@check("clear_fields is in the tool schema, so a model can reach it")
+def _clear_in_schema():
+    props = CRM.WRITE_CONTACT_SCHEMA["input_schema"]["properties"]
+    assert props.get("clear_fields", {}).get("type") == "array", props.get("clear_fields")
 
 
 if __name__ == "__main__":

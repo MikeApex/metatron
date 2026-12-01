@@ -13,6 +13,7 @@ import os
 import re
 import threading
 import uuid
+from contextlib import contextmanager
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -778,6 +779,139 @@ def _resolution_note(name: str, contact: dict) -> str:
     )
 
 
+# ---------------------------------------------------------------------------
+# The question in flight — so the answer is stored on the paths actually taken
+# ---------------------------------------------------------------------------
+#
+# Live 2026-11-28 ([DB-0818-05]): asked "which Marcus?", the user answered, the answer
+# was used two turns later — and `name_resolutions.json` had still never been created on
+# the VM, three months after the store was built. The store above records only when a
+# model calls read_contact/log_interaction with the id AND the ambiguous name together.
+# Nothing in the live path does that: since 11-23 the Relationships specialist is handed
+# the ambiguity by the `people` prefetch ("Marcus matches 2 contacts — ask which"), asks
+# in prose, and on the next turn is handed the answered person already resolved — so no
+# tool call ever carries the pair; before 11-23 the model looked the answer up by its
+# full name or by id alone. Recording hung on a call shape the model never made.
+#
+# So code remembers the question instead of waiting for the model to restate it. When
+# code tells a model to ask which person a name means, the name and its candidates are
+# noted here. When, shortly after, code itself sees exactly one of those candidates
+# named — the next prefetch resolving "Marcus Delgado", a lookup by name landing on one
+# of them, an interaction logged or a detail written against one of them — that is
+# recorded through `_record_resolution`, unchanged, so both 08-27 rules still hold: it
+# re-checks that the name is ambiguous at that moment, and a correction keeps history.
+#
+# What does NOT settle a question: a bare `read_contact(contact_id=…)`. A model reading
+# each candidate in turn to describe them to the user would otherwise store the first
+# one it read as the answer.
+#
+# Standing cost: one small JSON file per persona, holding only questions younger than
+# `_QUESTION_TTL`. Expired entries are pruned on every read, and the file is deleted when
+# no question is left, so nothing accumulates and nothing outlives a restart by more than
+# the TTL. No meter reports it; at a few hundred bytes none needs to.
+
+_QUESTION_LOCK = threading.Lock()
+# Long enough for an answer given a few turns later, short enough that a full name said
+# in an unrelated conversation later in the day is not taken as the answer.
+_QUESTION_TTL = timedelta(minutes=15)
+
+# Lock ordering: taken only on its own, and never held while calling anything that takes
+# _CRM_LOCK or _RESOLUTION_LOCK. It may be taken while _CRM_LOCK is held.
+
+
+def _questions_path() -> Path:
+    """Where this persona's open "which one did you mean?" questions live."""
+    return persona_data_dir() / "crm" / "name_questions.json"
+
+
+def _load_questions() -> dict:
+    """Open questions, expired ones dropped. `{}` for anything unreadable."""
+    path = _questions_path()
+    if not path.exists():
+        return {}
+    try:
+        data = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return {}
+    questions = data.get("questions") if isinstance(data, dict) else None
+    if not isinstance(questions, dict):
+        return {}
+    cutoff = datetime.now() - _QUESTION_TTL
+    live = {}
+    for key, q in questions.items():
+        try:
+            if datetime.fromisoformat(str(q.get("asked"))) >= cutoff:
+                live[key] = q
+        except (AttributeError, TypeError, ValueError):
+            continue
+    return live
+
+
+def _save_questions(questions: dict) -> None:
+    path = _questions_path()
+    if not questions:
+        path.unlink(missing_ok=True)
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "w") as f:
+        json.dump({"version": 1, "questions": questions}, f, indent=2)
+    os.chmod(path, 0o600)
+
+
+def _note_question(name: str, matches: list[dict]) -> None:
+    """Code has just told a model to ask which of `matches` `name` means. Never raises."""
+    key = _normalize_reference(name)
+    ids = sorted({str(m.get("id") or "") for m in matches} - {""})
+    if not key or len(ids) < 2:
+        return
+    try:
+        with _QUESTION_LOCK:
+            questions = _load_questions()
+            questions[key] = {"name": name, "candidates": ids,
+                              "asked": datetime.now().isoformat(timespec="seconds")}
+            _save_questions(questions)
+    except Exception:  # noqa: BLE001 — a lookup must not fail on a memory of it
+        pass
+
+
+def _settle_questions(contact_ids, source: str) -> list[str]:
+    """
+    Code has just seen these contacts named. Any open question exactly ONE of them answers
+    is closed and recorded as the user's answer; a question two of them answer is left
+    open (that is the user naming both, not choosing). Returns the names recorded.
+
+    Must be called with no CRM lock held — `_record_resolution` reads contacts.json and
+    takes its own lock. Never raises.
+    """
+    seen = {str(i) for i in (contact_ids or []) if i}
+    if not seen:
+        return []
+    answered: list[tuple[str, str]] = []
+    try:
+        with _QUESTION_LOCK:
+            questions = _load_questions()
+            for key, q in list(questions.items()):
+                hit = set(q.get("candidates") or []) & seen
+                if len(hit) == 1:
+                    answered.append((str(q.get("name") or key), hit.pop()))
+                    del questions[key]
+            if answered:
+                _save_questions(questions)
+    except Exception:  # noqa: BLE001
+        return []
+    return [name for name, cid in answered if _record_resolution(name, cid, source)]
+
+
+@contextmanager
+def _crm_lock_then_settle(settle_ids: list[str], source: str):
+    """`with _CRM_LOCK`, then — once it is released, including on a `return` from inside
+    the block — settle any question answered by the ids the block appended."""
+    with _CRM_LOCK:
+        yield
+    if settle_ids:
+        _settle_questions(settle_ids, source)
+
+
 def _dedup_candidates(contacts: list[dict], name: str) -> list[dict]:
     """Existing contacts whose name/first_name/nickname/referred_to_as comes close
     enough to `name` to be worth surfacing before a new record is created —
@@ -929,6 +1063,93 @@ def _apply_verified_marks(contact: dict, contact_info: dict | None,
         contact.pop("verified_details", None)
 
 
+# ---------------------------------------------------------------------------
+# Clearing a field  [DB-1128-02]
+# ---------------------------------------------------------------------------
+#
+# An update writes only the values it is given (`if value:`), so `notes: ""` changed
+# nothing. Live 2026-11-28 a false note the user asked to remove survived two replies
+# saying it had been cleared. Empty strings are NOT reinterpreted as "clear" — the
+# defaults are empty strings, so every update would then wipe every field it left out.
+# Clearing is its own named argument instead, `clear_fields`, and the reply says exactly
+# what it cleared and what was already empty.
+
+_CLEARABLE_FIELDS = frozenset({
+    "first_name", "last_name", "nickname", "primary_contact_type", "relationship_type",
+    "relationship_quality", "last_contact", "contact_frequency_preference", "spouse_name",
+    "education", "occupation", "employer", "how_met", "timezone", "notes",
+    "referred_to_as", "kids_names", "contact_info", "important_dates", "tags",
+})
+# Clearing one of these changes who the record IS, so it goes through the rename gate.
+_IDENTITY_FIELDS = ("first_name", "last_name", "nickname")
+_EMPTY_COLLECTION = {"referred_to_as": [], "kids_names": [], "contact_info": {},
+                     "important_dates": [], "tags": []}
+
+
+def _clear_paths(clear_fields) -> tuple[list[str], str]:
+    """The fields named in `clear_fields`, validated: (paths, error). `name` and
+    `tone_shape` cannot be cleared; `contact_info.<key>` and
+    `contact_info.social.<platform>` reach one detail without touching the rest."""
+    if not clear_fields:
+        return [], ""
+    if isinstance(clear_fields, str):
+        clear_fields = [clear_fields]
+    paths, bad = [], []
+    for raw in clear_fields:
+        p = str(raw or "").strip()
+        parts = p.split(".")
+        ok = (p in _CLEARABLE_FIELDS
+              or (len(parts) == 2 and parts[0] == "contact_info" and parts[1])
+              or (len(parts) == 3 and parts[:2] == ["contact_info", "social"] and parts[2]))
+        if not ok:
+            bad.append(p or "(empty)")
+        elif p not in paths:
+            paths.append(p)
+    if bad:
+        return [], (f"Error: not saved, nothing changed. Cannot clear {', '.join(bad)}. "
+                    f"clear_fields takes field names ({', '.join(sorted(_CLEARABLE_FIELDS))}), "
+                    f"'contact_info.<key>' or 'contact_info.social.<platform>'. The name "
+                    f"cannot be cleared.")
+    return paths, ""
+
+
+def _current_at(contact: dict, path: str):
+    parts = path.split(".")
+    if parts[0] != "contact_info" or len(parts) == 1:
+        return contact.get(path)
+    info = contact.get("contact_info") or {}
+    if len(parts) == 2:
+        return info.get(parts[1])
+    return (info.get("social") or {}).get(parts[2]) if isinstance(info.get("social"), dict) else None
+
+
+def _clear_at(contact: dict, path: str) -> None:
+    parts = path.split(".")
+    if parts[0] != "contact_info" or len(parts) == 1:
+        contact[path] = _EMPTY_COLLECTION.get(path, "")
+        return
+    info = dict(contact.get("contact_info") or {})
+    if len(parts) == 2:
+        info.pop(parts[1], None)
+    else:
+        social = dict(info.get("social") or {})
+        social.pop(parts[2], None)
+        if social:
+            info["social"] = social
+        else:
+            info.pop("social", None)
+    contact["contact_info"] = info
+
+
+def _cleared_details(paths: list[str]) -> list[str]:
+    """Which of the checked details (email/phone/address) these paths remove."""
+    out = []
+    for f in _VERIFIABLE_DETAILS:
+        if "contact_info" in paths or f"contact_info.{f}" in paths:
+            out.append(f)
+    return out
+
+
 def write_contact(
     name: str,
     first_name: str = "",
@@ -954,6 +1175,7 @@ def write_contact(
     tone_shape: str = "",
     contact_id: str = "",
     confirm_token: str = "",
+    clear_fields: list[str] | None = None,
     _bulk: bool = False,
     _verified_source: str = "",
 ) -> str:
@@ -963,6 +1185,11 @@ def write_contact(
     If contact_id is provided and matches an existing record, that record is
     updated with any non-empty fields supplied. If contact_id is empty, a new
     contact is created.
+
+    `clear_fields` (update only) empties the named fields — an empty string never
+    does. Clearing an identity field asks as a rename does; clearing a checked
+    email/phone/address asks as replacing one does. The reply lists what was
+    cleared and what was already empty ([DB-1128-02]).
 
     Returns the contact ID (new or existing).
 
@@ -1024,7 +1251,32 @@ def write_contact(
         ("employer", employer), ("how_met", how_met), ("timezone", timezone),
         ("contact_info", contact_info), ("important_dates", important_dates),
         ("tags", tags), ("notes", notes), ("tone_shape", tone_shape),
+        ("clear_fields", clear_fields),
     ) if v}
+
+    _clears, _clear_err = _clear_paths(clear_fields)
+    if _clear_err:
+        return _clear_err
+    if _clears and not contact_id:
+        return ("Error: not saved, nothing changed. clear_fields empties fields on an "
+                "existing contact — pass its contact_id. A new contact simply leaves them out.")
+    _supplied = {f for f, v in (
+        ("first_name", first_name), ("last_name", last_name), ("nickname", nickname),
+        ("primary_contact_type", primary_contact_type), ("relationship_type", relationship_type),
+        ("relationship_quality", relationship_quality), ("last_contact", last_contact),
+        ("contact_frequency_preference", contact_frequency_preference),
+        ("spouse_name", spouse_name), ("education", education), ("occupation", occupation),
+        ("employer", employer), ("how_met", how_met), ("timezone", timezone), ("notes", notes),
+    ) if v} | {f for f, v in (("referred_to_as", referred_to_as), ("kids_names", kids_names),
+                               ("contact_info", contact_info),
+                               ("important_dates", important_dates), ("tags", tags))
+               if v is not None}
+    _both = [p for p in _clears if p in _supplied
+             or (p.startswith("contact_info.") and contact_info
+                 and _current_at({"contact_info": contact_info}, p) not in (None, ""))]
+    if _both:
+        return (f"Error: not saved, nothing changed. {', '.join(_both)} was given a value and "
+                f"also named in clear_fields — send one or the other.")
 
     _approved = False
     if confirm_token:
@@ -1173,7 +1425,10 @@ def write_contact(
         ("tags", tags),
     ]
 
-    with _CRM_LOCK:
+    # An update to one of the people a "which one?" question was just asked about answers
+    # it — settled after _CRM_LOCK is released (see "The question in flight").
+    _settle_ids: list[str] = []
+    with _crm_lock_then_settle(_settle_ids, "write_contact"):
         contacts = _load_contacts()
 
         if contact_id:
@@ -1214,6 +1469,13 @@ def write_contact(
                                      ("last_name", last_name), ("nickname", nickname))
                         if v and v.strip().casefold()
                         != str(contact.get(f) or "").strip().casefold()
+                    ]
+                    # Clearing who a record is called is as much a change of identity
+                    # as renaming it.
+                    _identity_changes += [
+                        (f, str(contact.get(f) or ""), "(cleared)")
+                        for f in _IDENTITY_FIELDS
+                        if f in _clears and str(contact.get(f) or "").strip()
                     ]
                     if _identity_changes and not _approved and not _bulk:
                         _who = str(contact.get("name") or "").strip() or contact_id
@@ -1272,6 +1534,14 @@ def write_contact(
                             if _incoming.casefold() == _current.casefold():
                                 continue
                             _checked_conflicts.append((_f, _current, _incoming, _mark))
+                    # Removing a checked detail loses it exactly as replacing it does.
+                    if _clears and not _approved and not _bulk:
+                        for _f in _cleared_details(_clears):
+                            _mark = _standing_verified(contact, _f)
+                            if _mark:
+                                _checked_conflicts.append(
+                                    (_f, str(_mark.get("value") or "").strip(), "(cleared)",
+                                     _mark))
 
                     if _checked_conflicts:
                         _who = str(contact.get("name") or "").strip() or contact_id
@@ -1302,9 +1572,35 @@ def write_contact(
                             value = _merge_contact_info(contact.get("contact_info"), value)
                         contact[field] = value
                     _apply_verified_marks(contact, contact_info, _verified_source, today)
+                    _cleared, _already = [], []
+                    for _p in _clears:
+                        _was = _current_at(contact, _p)
+                        if _was in (None, "", [], {}):
+                            _already.append(_p)
+                            continue
+                        _clear_at(contact, _p)
+                        _cleared.append(_p)
+                    if _cleared:
+                        # A removed checked detail takes its mark with it.
+                        _marks = dict(_verified_marks(contact))
+                        for _f in _cleared_details(_cleared):
+                            _marks.pop(_f, None)
+                        if _marks:
+                            contact["verified_details"] = _marks
+                        else:
+                            contact.pop("verified_details", None)
                     contact["updated"] = today
                     _save_contacts(contacts)
-                    return f"{contact_id}\n\nWarning: {_warning}" if _warning else contact_id
+                    if not _bulk:  # an import is not the user answering anything
+                        _settle_ids.append(contact_id)
+                    _out = [contact_id]
+                    if _cleared:
+                        _out.append(f"Cleared: {', '.join(_cleared)}.")
+                    if _already:
+                        _out.append(f"Already empty, nothing cleared: {', '.join(_already)}.")
+                    if _warning:
+                        _out.append(f"Warning: {_warning}")
+                    return "\n\n".join(_out)
             return f"Error: no contact found with id '{contact_id}'"
 
         new_contact: dict = {
@@ -1559,6 +1855,10 @@ def read_contact(contact_id: str = "", name: str = "") -> str:
             _record_resolution(name, contact_id, "read_contact")
         for contact in contacts:
             if contact.get("id") == contact_id:
+                if name:
+                    # A name given with the id is the model naming its choice; a bare id
+                    # is not settled on — see "The question in flight".
+                    _settle_questions([contact_id], "read_contact")
                 return json.dumps(_shown(contact), indent=2)
         merged = _resolve_merged(contacts, contact_id)
         if merged is not None:
@@ -1576,10 +1876,12 @@ def read_contact(contact_id: str = "", name: str = "") -> str:
         if len(matches) > 1:
             remembered = _apply_resolution(contacts, name, matches)
             if remembered is None:
+                _note_question(name, matches)
                 return _ambiguous_match(name, matches, "returned")
             result = _shown(remembered).copy()
             result["_resolution_note"] = _resolution_note(name, remembered)
             return json.dumps(result, indent=2)
+        _settle_questions([matches[0].get("id")], "read_contact")
         return json.dumps(_shown(matches[0]), indent=2)
 
     return "Error: provide either contact_id or name"
@@ -1722,6 +2024,7 @@ def log_interaction(
             if len(matches) > 1:
                 remembered = _apply_resolution(contacts, name, matches)
                 if remembered is None:
+                    _note_question(name, matches)
                     return _ambiguous_match(name, matches, "logged")
                 matches = [remembered]
             target = matches[0]
@@ -1764,6 +2067,11 @@ def log_interaction(
 
     if resolution_to_record is not None:
         _record_resolution(*resolution_to_record, "log_interaction")
+    # An interaction filed against one of the people a question was just asked about is
+    # the answer to it (see "The question in flight"). Outside _CRM_LOCK, as above. Not
+    # for a Python caller with a source (the nightly sweep): that is nobody answering.
+    if not source:
+        _settle_questions([target.get("id")], "log_interaction")
 
     if _duplicate:
         return (f"Already logged for {target['name']} on {interaction_date} "
@@ -2236,7 +2544,8 @@ WRITE_CONTACT_SCHEMA = {
     "name": "write_contact",
     "description": (
         "Create or update a contact record in the CRM. "
-        "If contact_id is provided, updates that record with the supplied fields. "
+        "If contact_id is provided, updates that record with the supplied fields; "
+        "to remove a value, name it in clear_fields (an empty string removes nothing). "
         "If contact_id is empty, creates a new contact and returns its ID. "
         "On creation, if the name closely matches an existing contact, NOTHING IS "
         "SAVED and the user is asked to approve creating a separate record. Show them "
@@ -2380,6 +2689,18 @@ WRITE_CONTACT_SCHEMA = {
                 "description": (
                     "ID of an existing contact to update. "
                     "Leave empty to create a new contact."
+                ),
+            },
+            "clear_fields": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": (
+                    "On an update (contact_id given): fields to EMPTY, e.g. ['notes'], "
+                    "['employer', 'occupation'], ['contact_info.phone'] or "
+                    "['contact_info.social.work_email']. This is the only way to remove a "
+                    "value — an empty string is ignored and changes nothing. The name cannot "
+                    "be cleared. The result lists what was cleared and what was already "
+                    "empty: tell the user only what it says was cleared."
                 ),
             },
             "confirm_token": {

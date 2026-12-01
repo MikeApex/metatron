@@ -405,7 +405,8 @@ def _read_people(agent: str, e: dict, ctx: dict) -> tuple[str, str, bool]:
     """4c (#12, M2, M3): the people this dispatch names, matched exactly to contacts, and the
     overdue and upcoming-dates lists. Resolved from the Coordinator's own directive and — on a
     real user turn only — the user's words (build() blanks them otherwise). Never calls
-    get_tone_shape; never writes. Its own read, so it is emitted even when the on-file read
+    get_tone_shape; writes no contact — on a user turn it keeps the "which one?" question and
+    its answer ([DB-0818-05], `tools/contact_resolution.py` rule 4). Its own read, so it is emitted even when the on-file read
     (`people_on_file`, below) runs out of time (review of 1c6f39d, item 5b)."""
     from tools.contact_resolution import DEFAULT_UPCOMING_DAYS, people_block
     try:

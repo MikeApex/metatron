@@ -267,11 +267,14 @@ def _():
 
 @check("existing persona data with no resolution file behaves exactly as before")
 def _():
+    # 2026-12-01: the specific lookup now comes FIRST. Asked "which Bill?" and then looked
+    # up as "Bill Reyes" is the user's answer and is stored on purpose — see the
+    # "answer kept on the paths actually used" group below.
     with _temp_persona_dir():
         _seed()
         assert not CRM._resolutions_path().exists()
-        assert _is_ambiguous(CRM.read_contact(name="Bill"))
         assert _resolved_id(CRM.read_contact(name="Bill Reyes")) == "c2"
+        assert _is_ambiguous(CRM.read_contact(name="Bill"))
         assert not CRM._resolutions_path().exists(), "read path created a store"
 
 
@@ -299,6 +302,101 @@ def _():
         instruction = json.loads(CRM.read_contact(name="Bill"))["_instruction"]
         assert "name=" in instruction, instruction
         assert "contact_id" in instruction, instruction
+
+
+# ---------------------------------------------------------------------------
+# The answer kept on the paths actually used  (2026-12-01, live FAIL 11-28)
+#
+# Live, nothing ever passed the id AND the ambiguous name together, so the store
+# was never created. The answer arrives as a full-name lookup, a write against one
+# of the people asked about, or (tests/test_contact_resolution.py) the next turn's
+# prefetch naming one of them — so code remembers the question and settles it.
+# ---------------------------------------------------------------------------
+
+@check("asked which Bill, then looked up by full name: the answer is kept")
+def _():
+    with _temp_persona_dir():
+        _seed()
+        assert _is_ambiguous(CRM.read_contact(name="Bill"))
+        # The user says "Reyes, the plumber"; the agent looks him up by full name.
+        assert _resolved_id(CRM.read_contact(name="Bill Reyes")) == "c2"
+        again = CRM.read_contact(name="Bill")
+        assert not _is_ambiguous(again), "asked again after the answer was looked up"
+        assert _resolved_id(again) == "c2", again
+
+
+@check("asked which Bill, then an interaction filed by id alone: the answer is kept")
+def _():
+    with _temp_persona_dir():
+        _seed()
+        assert _is_ambiguous(CRM.log_interaction(name="Bill", summary="quote"))
+        CRM.log_interaction(contact_id="c2", summary="boiler quote")
+        assert _resolved_id(CRM.read_contact(name="Bill")) == "c2"
+
+
+@check("asked which Bill, then a detail written to one of them: the answer is kept")
+def _():
+    with _temp_persona_dir():
+        _seed()
+        assert _is_ambiguous(CRM.read_contact(name="Bill"))
+        out = CRM.write_contact(name="Bill Okafor", contact_id="c5", occupation="teacher")
+        assert out.startswith("c5"), out
+        assert _resolved_id(CRM.read_contact(name="Bill")) == "c5"
+
+
+@check("reading each candidate by bare id answers nothing (describing them is not choosing)")
+def _():
+    with _temp_persona_dir():
+        _seed()
+        assert _is_ambiguous(CRM.read_contact(name="Bill"))
+        CRM.read_contact(contact_id="c1")
+        CRM.read_contact(contact_id="c2")
+        assert CRM._load_resolutions() == {}, CRM._load_resolutions()
+        assert _is_ambiguous(CRM.read_contact(name="Bill"))
+
+
+@check("naming two of the people asked about answers nothing; the question stays open")
+def _():
+    with _temp_persona_dir():
+        _seed()
+        assert _is_ambiguous(CRM.read_contact(name="Bill"))
+        assert CRM._settle_questions(["c1", "c2"], "test") == []
+        assert CRM._load_resolutions() == {}
+        assert "bill" in CRM._load_questions()
+
+
+@check("an expired question is not answered by a later mention")
+def _():
+    from datetime import datetime, timedelta
+    with _temp_persona_dir():
+        _seed()
+        assert _is_ambiguous(CRM.read_contact(name="Bill"))
+        data = json.loads(CRM._questions_path().read_text())
+        old = datetime.now() - CRM._QUESTION_TTL - timedelta(minutes=1)
+        data["questions"]["bill"]["asked"] = old.isoformat(timespec="seconds")
+        CRM._questions_path().write_text(json.dumps(data))
+        CRM.read_contact(name="Bill Reyes")
+        assert CRM._load_resolutions() == {}, CRM._load_resolutions()
+
+
+@check("a name no longer ambiguous when the answer arrives is not stored (08-27 rule 1)")
+def _():
+    with _temp_persona_dir():
+        _seed([{"id": "z1", "name": "Zoe Adams"}, {"id": "z2", "name": "Zoe Baxter"}])
+        assert _is_ambiguous(CRM.read_contact(name="Zoe"))
+        _seed([{"id": "z1", "name": "Zoe Adams"}])
+        CRM.read_contact(name="Zoe Adams")
+        assert CRM._load_resolutions() == {}, CRM._load_resolutions()
+
+
+@check("the question note is 0600 and is deleted once answered")
+def _():
+    with _temp_persona_dir():
+        _seed()
+        assert _is_ambiguous(CRM.read_contact(name="Bill"))
+        assert CRM._questions_path().stat().st_mode & 0o777 == 0o600
+        CRM.read_contact(name="Bill Reyes")
+        assert not CRM._questions_path().exists(), "answered question left on disk"
 
 
 # ---------------------------------------------------------------------------

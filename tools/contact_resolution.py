@@ -25,11 +25,16 @@ The rules, each tested in tests/test_contact_resolution.py:
 3. **Stored tone shape only (M2).** `get_tone_shape` is never called from here — with no profile
    it starts a background mailbox sweep and a model call, so prefetching it would seed a profile
    for every name mentioned. Without a current `tone_profile` consent nothing about tone is said.
-4. **Read only.** Nothing here writes a contact, a resolution or anything else.
+4. **Writes no contact.** `resolve` writes nothing. `people_block`, on a real user turn only,
+   keeps the user's answer to "which one?" ([DB-0818-05], 2026-12-01): it notes each name it
+   lists as "ask which", and when a later turn names exactly one of those people it records that
+   as the answer, through `crm._settle_questions` → `crm._record_resolution` (the 08-27 rules,
+   unchanged). This block is where the question is asked live, so it is where the answer is kept.
 
 Cost: loading contacts.json once per Relationships dispatch (~50 ms at ~1k contacts); the block
-is ≈0.5–3k tokens in the specialist's user message. Nothing persists between requests — the M1
-snapshot lives on the request trace and dies with it.
+is ≈0.5–3k tokens in the specialist's user message. The M1 snapshot lives on the request trace
+and dies with it; the only thing that persists is rule 4's open-question note (a few hundred
+bytes, gone after 15 minutes — costs in `tools/crm.py` "The question in flight").
 """
 
 from __future__ import annotations
@@ -467,6 +472,15 @@ def people_block(directive: str, user_text: str, today: date,
     try:
         contacts = CRM._load_contacts() if contacts is None else contacts
         got = resolve([directive, user_text], contacts, cache)
+        if str(user_text or "").strip():
+            # [DB-0818-05] Rule 4: settle first (a question from an earlier turn that exactly
+            # one person named here answers), re-resolve so the stored answer settles the name
+            # in this same block, then note each name still ambiguous as asked. Not on a
+            # scheduled run — no user words, so nobody was asked anything.
+            if CRM._settle_questions([c.get("id") for c in got["resolved"]], "people"):
+                got = resolve([directive, user_text], contacts, cache)
+            for word, matches in got["ambiguous"]:
+                CRM._note_question(word, matches)
         permitted = CRM._tone_profiles_permitted()
         parts: list[str] = []
         people = got["resolved"][:MAX_PEOPLE]
