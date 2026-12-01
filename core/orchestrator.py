@@ -1314,8 +1314,11 @@ def load_recent_context(persona: str | None = None, days: int = 5, audience: str
         except Exception:
             pass
 
-    # Recent logs (short-term: last N days)
-    today = date.today()
+    # Recent logs (short-term: last N days). "Today" is the user's ledger day — the file a
+    # default write_log goes to — so between midnight and their `day_starts` the day they are
+    # still in is the one rendered as today, field by field.
+    from tools.logger import log_today
+    today = date.fromisoformat(log_today(persona))
     recent_entries = []
     for i in range(days):
         d = (today - timedelta(days=i)).isoformat()

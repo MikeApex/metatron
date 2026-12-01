@@ -1048,14 +1048,15 @@ def _get_path(d: dict, dotted: str) -> Any:
 
 
 def _read_log_object(o: dict, agent: str, f: dict) -> Any:
-    from tools.logger import read_log
+    from tools.logger import log_today, read_log
     lim = limits()
     days = max(1, min(int(f.get("days") or lim["log_read_default_days"]),
                       int(lim["log_read_max_days"])))
     paths = dict(o.get("log_fields") or {})
     out = []
+    today = date.fromisoformat(log_today())     # the user's day: the file write_log defaults to
     for i in range(days - 1, -1, -1):
-        d = (date.today() - timedelta(days=i)).isoformat()
+        d = (today - timedelta(days=i)).isoformat()
         day = read_log(d) or {}
         vals = ({k: _get_path(day, p) for k, p in paths.items()} if paths else day)
         vals = {k: v for k, v in vals.items() if v not in (None, "", [], {})}

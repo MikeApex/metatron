@@ -5190,9 +5190,11 @@ def _logged_entries(day: date) -> dict[str, list[dict]] | None:
     are none; None when a log that could hold them cannot be read. A pure file read: no index, no
     write.
 
-    A log file is dated by the machine's calendar, the view by the persona's ledger day (its
-    `day_starts` and timezone) — second review, finding 5: a dose logged at 01:30 on a day that
-    starts at 04:00 sits in the next date's file but belongs to the day before. So each entry is
+    A log file written before 2026-12-01 is dated by the machine's calendar, the view by the
+    persona's ledger day (its `day_starts` and timezone) — second review, finding 5: a dose logged
+    at 01:30 on a day that starts at 04:00 sits in the next date's file but belongs to the day
+    before. write_log now files a default-date write under the ledger day itself
+    (tools.logger.log_today), but those older files stay as they are — so each entry is still
     placed by its `logged_at` (stamped by write_log, persona-local), read from the same-date file
     and both neighbours; an entry from before the stamp existed falls back to its file's date."""
     try:
@@ -5451,8 +5453,9 @@ def _log_unlinked_dose(name: str) -> str:
     for this medicine, a `taken` one means nothing more is written; an entry marked
     `taken: false` is rewritten with `taken: true` and its dose, time and notes left alone; only
     when there is none does code write its own stub. Through tools.logger.write_log directly (not
-    dispatch_tool), with the persona already bound by the caller. Returns the note line, or ""
-    when nothing was recorded. Never raises."""
+    dispatch_tool), with the persona already bound by the caller — its default date is the same
+    ledger day `_today()` reads here, so the stub lands in the file the view reads first. Returns
+    the note line, or "" when nothing was recorded. Never raises."""
     try:
         from tools.logger import write_log
         entries = (_logged_entries(_today()) or {}).get(_med_key(name), [])

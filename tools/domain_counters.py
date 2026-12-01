@@ -96,12 +96,14 @@ def owners() -> set[str]:
 
 # --- reading the day files: the persona's day, not the server's file date ---------------------
 #
-# A day file is named by the SERVER's calendar (write_log's `date.today()`), but "today" for the
-# user is their own: their zone and their `day_starts` boundary. Changing write_log/read_log's
-# defaults is out of scope here, so the counters place each field the way
-# tools/obligations._logged_entries places a dose — by its write time, converted to the persona's
-# zone and day boundary, read from the same-date file and both neighbours. A field with no write
-# time (written before stamps existed) keeps its file's date.
+# "Today" for the user is their own: their zone and their `day_starts` boundary. Since 2026-12-01
+# write_log's default date IS that day (tools.logger.log_today), but day files written before
+# then were named by the SERVER's calendar, so a 01:30 entry sits in the next date's file. The
+# counters therefore still place each field the way tools/obligations._logged_entries places a
+# dose — by its write time, converted to the persona's zone and day boundary, read from the
+# same-date file and both neighbours. For a file written since, this is a no-op: a default-date
+# write's stamp falls in its file's own ledger day, or on a different server date (then the file
+# date is kept). A field with no write time (written before stamps existed) keeps its file's date.
 
 def _day_offset() -> timedelta:
     """The bound persona's `day_starts` boundary (tools.obligations), or midnight."""
@@ -154,7 +156,8 @@ def _place(stamp: Any, file_day: date, zone, offset: timedelta) -> date:
     whose file date differs from its stamp was given an explicit `log_date` (a backfill: "I
     slept badly on Tuesday"), and its file date is the day it is about. No stamp: the file's
     date. The stamp is the server's local time (write_log's `datetime.now()`), converted to the
-    persona's zone."""
+    persona's zone. Needed for server-dated files from before write_log defaulted to the
+    persona's ledger day; for later files it lands on the file's own date."""
     if not stamp:
         return file_day
     try:
