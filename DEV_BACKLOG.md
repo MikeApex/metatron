@@ -1462,6 +1462,36 @@ not a blackhole. Swept during `/backlog deep`.*
 > is not a routine operation. If it is ever needed again, expect to re-prune afterwards.
 
 *(swept 2026-12-01 by the backlog sweep — **all 23 ⚠ signatures deleted.**
+- **[user corrected a prior turn]** User corrected stretching habit frequency in the previous turn, and this turn adds progress note on IRA withdrawal requirement.  
+  `2026-12-01T20:10:22.695287Z`
+
+- **[user corrected a prior turn]** User corrected stretching habit frequency from once daily to twice a day, every day  
+  `2026-12-01T20:09:23.178051Z`
+
+- **[user corrected a prior turn]** User corrected a prior error: task drop clean-up performed in previous turn  
+  `2026-12-01T20:08:30.980276Z`
+
+- **[user corrected a prior turn]** User corrected a prior error: removed test pottery class notes and calendar entries, and user stated 'It was only a test; never mention it.'  
+  `2026-12-01T20:07:31.522438Z`
+
+- **[user corrected a prior turn]** user corrected the previous turn where the test pottery class removal was requested, but no action was taken by the system; coordinator correctly routes to Logistics to handle the insurance call update while ensuring no lingering trace of the pottery class exists.  
+  `2026-12-01T17:23:55.516064Z`
+
+- **[a reply ran out of tool rounds before it finished]** reply reached the 4-round tool limit; last round called: run_subagent(learning_growth)  
+  `2026-12-01T17:14:59.130743Z`
+
+- **[user corrected a prior turn]** User corrected a misheard name in a previous turn: Vessy instead of Bessie  
+  `2026-12-01T17:11:17.117656Z`
+
+- **[user corrected a prior turn]** user requested deletion of a calendar event just created as a test entry  
+  `2026-12-01T16:20:16.229025Z`
+
+- **[a specialist missed a signal it should have caught]** Coordinator dismissed user's calendar scheduling request ('put lunch with Alex Tester at Dishoom King's Cross on Thursday 10 December at 1pm on my calendar') as test input noise rather than routing to Logistics.  
+  `2026-12-01T16:19:46.759304Z`
+
+- **[user corrected a prior turn]** user sent a calendar booking test string ('Test entry, no invitations please: put lunch with Alex Tester at Dishoom King's Cross on Thursday 10 December at 1pm on my calendar.') which was ignored in favor of the conversation context above  
+  `2026-12-01T16:18:52.976532Z`
+
 - **Fixed.** The scheduled-session / quiet-check / anticipatory-pass / inbox-prompt
   self-reports are the class the 11-26 guard fixed (`5ee2da2`); its two post-deploy leaks went to
   `[DB-0902-01]`. The morning-brief Mental Wellbeing/Physical Health misses passed 11-28. The
