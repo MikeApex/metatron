@@ -263,7 +263,8 @@ def test_both_twins_carry_capture():
         assert "_capture.after_synthesizer(capture_turn, _capture_trace)" in src
     # The extractor starts before the Coordinator and the note is built after the specialists.
     for src in (ns, st):
-        assert src.index("_capture.start(") < src.index('"coordinator", coord_input')
+        # the Coordinator runs through _run_coordinator (its cut-package retry, 2026-12-01)
+        assert src.index("_capture.start(") < src.index("_run_coordinator(")
         assert src.index("_dispatch_from_coordinator(") < src.index("note_for_synthesizer(")
 
 

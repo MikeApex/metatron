@@ -4680,9 +4680,15 @@ def run_session_gemini_cached(system_prompt: str, user_input: str,
       which it does only before any tool has run; a failure after one ends the turn with
       what was said, so neither the rebuild below nor the fallback can repeat a write
     """
+    # The same budget and ceiling on every way out of this function. The compat fallbacks and
+    # the cache rebuild below dropped them until 2026-12-01, so a fallback round ran on the flat
+    # 4,096 ceiling the budget exists to lift (the Coordinator's cut routing package).
+    _compat_limits = {"max_output_tokens": _max_output_tokens(thinking_budget),
+                      "thinking_budget": thinking_budget}
     project = os.environ.get("GOOGLE_CLOUD_PROJECT")
     if not project:
-        return run_session_gemini(system_prompt, user_input, tool_schemas, tool_handlers, model, history)
+        return run_session_gemini(system_prompt, user_input, tool_schemas, tool_handlers, model, history,
+                                  **_compat_limits)
 
     model_name = model or GEMINI_PRO_MODEL
     if model_name.startswith("models/"):
@@ -4690,7 +4696,8 @@ def run_session_gemini_cached(system_prompt: str, user_input: str,
 
     client = _get_vertex_native_client()
     if client is None:
-        return run_session_gemini(system_prompt, user_input, tool_schemas, tool_handlers, model, history)
+        return run_session_gemini(system_prompt, user_input, tool_schemas, tool_handlers, model, history,
+                                  **_compat_limits)
 
     cached_content_name = _get_or_create_vertex_cache(client, system_prompt, model_name, tool_schemas)
 
@@ -4723,6 +4730,7 @@ def run_session_gemini_cached(system_prompt: str, user_input: str,
                     history=history,
                     cached_content=fresh,
                     attachments=attachments,
+                    thinking_budget=thinking_budget,
                 )
                 _refresh_vertex_cache(client, fresh, model_name)
                 return result
@@ -4731,7 +4739,8 @@ def run_session_gemini_cached(system_prompt: str, user_input: str,
 
         logger.warning(f"[vertex_cache] native loop failed ({e}) — falling back to compat")
         log_model_error(_agent, "gemini-cached", model_name, f"native loop failed, fell back to compat: {e}")
-        return run_session_gemini(system_prompt, user_input, tool_schemas, tool_handlers, model, history)
+        return run_session_gemini(system_prompt, user_input, tool_schemas, tool_handlers, model, history,
+                                  **_compat_limits)
 
 
 def _history_attachment_note(attachments: list[dict] | None) -> str:
@@ -4784,6 +4793,29 @@ _SYNTH_THINKING_BUDGET = 4096
 # Not 2,048: the budget overruns (above), and a probe at budget 4,096 used 6,158 in total.
 # Ceiling 8,192 bounds a runaway round at ~$0.03 (3.8-flash output $3.75/M).
 _REPLY_OUTPUT_TOKENS = 4096
+
+# Thinking budget for the Coordinator — the Synthesizer's fix, applied to the routing package.
+# Until 2026-12-01 the Coordinator ran with no thinking_config, so its thinking and its package
+# shared the flat 4,096 ceiling. Live A4 pipeline runs that day (sarah_chen, 21:58 and 21:59)
+# thought 3,809 and 3,930, were cut at MAX_TOKENS, SPECIALISTS_TO_CALL was lost mid-JSON and
+# the turn ran with no specialist at all — no medication check, no clinical flags — silently.
+# With a budget the package keeps _REPLY_OUTPUT_TOKENS of its own on top (_max_output_tokens:
+# ceiling 7,168). 3,072 from the measured range: 89 earlier local Coordinator rounds thought
+# P50 0, P90 1,252, P95 1,594, max ~2,000 (total under 2,600) — so 3,072 covers every normal
+# round with ~50% headroom and still bounds a runaway (on Gemini 3.x the budget is a target the
+# model can overshoot; the hard bound is the ceiling). Output is billed only as produced: the
+# headroom costs nothing on a normal round. A request parameter, not cached content — the
+# cached prefix and its key are untouched (_run_gemini_native_loop's _think_kwarg).
+_COORD_THINKING_BUDGET = 3072
+# One retry when the package is cut anyway with no parseable SPECIALISTS_TO_CALL
+# (_run_coordinator). Small on purpose: the first attempt has just shown long thinking does
+# not finish, and the retry's job is a complete package, not a deeper one.
+_COORD_RETRY_THINKING_BUDGET = 512
+# The cached-path agents that carry a thinking budget. Everyone else on that path (the eight
+# _CACHED_SPECIALISTS) still shares the flat 4,096 ceiling until a trace shows them cut —
+# _note_thinking_cap_hit now records that for a budget-less call too.
+_CACHED_THINKING_BUDGETS = {"synthesizer": _SYNTH_THINKING_BUDGET,
+                            "coordinator": _COORD_THINKING_BUDGET}
 
 
 # Agents on the plain (OpenAI-compat) path whose thinking alone can fill 4,096 tokens. The
@@ -4946,21 +4978,27 @@ def _note_thinking_cap_hit(thinking_budget: int | None, thinking_tokens: int,
     date this keyed on the budget and never fired — the shared 4,096 ceiling stopped
     thinking at ~3,930. The 64-token margin covers counts reported just under the
     ceiling. Never raises: a telemetry write must not take down a live reply.
+
+    Fires with NO budget too (2026-12-01): a call without one shares the flat 4,096 ceiling,
+    which is exactly where the Coordinator's routing package was being cut — and this returned
+    early on `not thinking_budget`, so the cut was invisible.
     """
     ceiling = _max_output_tokens(thinking_budget)
-    if not thinking_budget or thinking_tokens + output_tokens < ceiling - 64:
+    if thinking_tokens + output_tokens < ceiling - 64:
         return
     try:
         from tools.logger import write_quality_event
         rec = _tr.get_current_agent()
         agent = getattr(rec, "agent", "") or "unknown"
+        why = (f"Thinking overshoots its {thinking_budget} budget on this model"
+               if thinking_budget else
+               "No thinking budget is set on this call, so thinking and the reply share it")
         write_quality_event(
             "THINKING_CAP_HIT",
             source_agent=agent,
             detail=(f"reply cut at the {ceiling}-token output ceiling (thinking "
                     f"{thinking_tokens} + reply {output_tokens}, turn {turn_num}). "
-                    f"Thinking overshoots its {thinking_budget} budget on this model; "
-                    f"check whether the reply arrived whole."),
+                    f"{why}; check whether the reply arrived whole."),
         )
         logger.warning(f"[thinking_cap] {agent} cut at ceiling={ceiling} "
                        f"thinking={thinking_tokens} output={output_tokens} turn={turn_num}")
@@ -6428,11 +6466,14 @@ def _run_single_agent(agent_name: str, user_input: str,
                                                      model=model_override)
             elif agent_name in (_HEAD_LAYER_AGENTS | _ROUTING_LAYER_AGENTS
                                 | _CACHED_SPECIALISTS):
+                # A caller's budget wins (the Coordinator's cut-package retry,
+                # _run_coordinator); otherwise the agent's own (_CACHED_THINKING_BUDGETS).
                 result = run_session_gemini_cached(system_prompt, augmented_input, tool_schemas,
                                                    tool_handlers, model=model_override, history=history,
                                                    attachments=attachments,
-                                                   thinking_budget=_SYNTH_THINKING_BUDGET
-                                                   if agent_name == "synthesizer" else None)
+                                                   thinking_budget=thinking_budget
+                                                   if thinking_budget is not None
+                                                   else _CACHED_THINKING_BUDGETS.get(agent_name))
             else:
                 result = run_session_gemini(system_prompt, augmented_input, tool_schemas, tool_handlers,
                                             model=model_override, history=history,
@@ -8411,17 +8452,25 @@ def _clarification_needed(coord_output: str | None) -> str | None:
 
 def _parse_specialists(coord_output: str) -> list:
     """SPECIALISTS_TO_CALL as a list, [] when absent or malformed."""
+    parsed = _specialists_parsed(coord_output)
+    return parsed if parsed is not None else []
+
+
+def _specialists_parsed(coord_output: str) -> list | None:
+    """SPECIALISTS_TO_CALL as a list — [] when the Coordinator said no one — or None when there
+    is no parseable list at all: the line absent, its JSON cut off or malformed. The one place
+    that tells "route to no one" from "the routing was lost" (_run_coordinator)."""
     match = _re.search(r'SPECIALISTS_TO_CALL:\s*```json\s*(.*?)```', coord_output or "", _re.DOTALL)
     if not match:
         match = _re.search(r'SPECIALISTS_TO_CALL:\s*(\[.*?\])\s*(?:\n\n|\Z)', coord_output or "",
                            _re.DOTALL)
     if not match:
-        return []
+        return None
     try:
         parsed = json.loads(match.group(1).strip())
     except json.JSONDecodeError:
-        return []
-    return parsed if isinstance(parsed, list) else []
+        return None
+    return parsed if isinstance(parsed, list) else None
 
 
 def _data_object_acts(coord_output: str) -> list[str]:
@@ -9652,6 +9701,107 @@ def _coord_history(history: list[dict] | None) -> list[dict] | None:
     return [dict(h) for h in history[-_COORD_HISTORY_MESSAGES:]] if history else None
 
 
+# A provider's "stopped at the output ceiling": native google-genai says MAX_TOKENS, the
+# OpenAI-compat paths say "length" (AgentRecord.reply_finish_reason).
+_CUT_FINISH_REASONS = frozenset({"MAX_TOKENS", "LENGTH"})
+# Tools whose second run in the same request is harmless (write_quality_event no-ops a repeat
+# type per trace). Any other tool on a cut first attempt blocks the retry: re-running the
+# Coordinator would repeat its write (request_build files a ticket).
+_COORD_RETRY_SAFE_TOOLS = frozenset({"write_quality_event"})
+
+
+def _latest_record(agent: str, since: int = 0):
+    """The newest top-level trace record for `agent` pushed at or after pipeline index `since`
+    — None with no trace. The Coordinator is a depth-0 agent, so it is always top-level."""
+    t = _tr.get_trace()
+    if t is None:
+        return None
+    for rec in reversed(t.pipeline[since:]):
+        if rec.agent == agent:
+            return rec
+    return None
+
+
+def _record_finish(rec) -> str:
+    """Why the provider stopped `rec`'s last round ("" unknown): the native loops record it per
+    turn, the compat loops on the record (_note_reply)."""
+    if rec is None:
+        return ""
+    last = rec.turns[-1].finish_reason if rec.turns else ""
+    return str(last or rec.reply_finish_reason or "")
+
+
+def _run_coordinator(coord_input: str, persona: str | None, provider: str | None,
+                     attachments: list[dict] | None, history: list[dict] | None) -> str:
+    """The Coordinator's pass, for both pipeline twins — and the one retry when its package was
+    cut off before the routing survived.
+
+    A Coordinator round stopped at the output ceiling (MAX_TOKENS / length) with no parseable
+    SPECIALISTS_TO_CALL — absent, or its JSON cut mid-list — would dispatch no one, and the turn
+    would run with no specialist: no medication check, no clinical flag (A4 pipeline,
+    2026-12-01). That is recorded as ROUTING_PACKAGE_CUT and the Coordinator is run ONCE more
+    with a small thinking budget (_COORD_RETRY_THINKING_BUDGET). The retry's package is used
+    when its list parses; otherwise the first package goes on, as before, and the event says
+    so. A round that STOPPED normally is never retried, whatever its list says — `[]` is a
+    routing decision. Nor is a cut round that ran a write (see _COORD_RETRY_SAFE_TOOLS).
+
+    The outcome is put on the trace as annotations["coordinator_cut"] (only when it happened,
+    so ordinary traces carry no new key). Never raises beyond what the first call raises."""
+    t = _tr.get_trace()
+    since = len(t.pipeline) if t is not None else 0
+    out = _run_single_agent("coordinator", coord_input, persona=persona, provider=provider,
+                            attachments=attachments, history=_coord_history(history))
+    first = _latest_record("coordinator", since)
+    finish = _record_finish(first)
+    if finish.upper() not in _CUT_FINISH_REASONS or _specialists_parsed(out) is not None:
+        return out
+
+    lost = "absent" if "SPECIALISTS_TO_CALL" not in (out or "") else "cut off or malformed"
+    wrote = sorted({tc.name for turn in (first.turns if first else []) for tc in turn.tool_calls
+                    if tc.name not in _COORD_RETRY_SAFE_TOOLS})
+    note = {"first_finish": finish, "specialists": lost, "retried": False}
+    if wrote:
+        outcome = f"not retried — the first attempt ran {', '.join(wrote)}"
+    else:
+        note["retried"] = True
+        try:
+            since = len(t.pipeline) if t is not None else 0
+            retry = _run_single_agent("coordinator", coord_input, persona=persona,
+                                      provider=provider, attachments=attachments,
+                                      history=_coord_history(history),
+                                      thinking_budget=_COORD_RETRY_THINKING_BUDGET)
+            note["retry_finish"] = _record_finish(_latest_record("coordinator", since))
+            parsed = _specialists_parsed(retry)
+            note["retry_parsed"] = parsed is not None
+            if parsed is not None:
+                out = retry
+                outcome = (f"the retry routed to {len(parsed)} specialist(s) "
+                           f"(finish {note['retry_finish'] or 'unknown'})")
+            else:
+                outcome = ("the retry had no parseable list either "
+                           f"(finish {note['retry_finish'] or 'unknown'}) — the turn ran "
+                           "with no specialist")
+        except PersonaError:
+            raise
+        except Exception as exc:  # noqa: BLE001 — the first package still goes on
+            note["retry_error"] = type(exc).__name__
+            outcome = f"the retry failed ({type(exc).__name__}) — the turn ran with no specialist"
+    _trace(f"[PIPELINE] coordinator cut at {finish}, SPECIALISTS_TO_CALL {lost}: {outcome}")
+    logger.warning(f"[coordinator] package cut at {finish}, SPECIALISTS_TO_CALL {lost}: {outcome}")
+    try:
+        if t is not None:
+            t.annotations["coordinator_cut"] = note
+        from tools.logger import write_quality_event
+        write_quality_event(
+            event_type="ROUTING_PACKAGE_CUT", source_agent="coordinator",
+            detail=(f"the Coordinator's package stopped at the output ceiling ({finish}) with "
+                    f"SPECIALISTS_TO_CALL {lost}; {outcome}."),
+            session_id=datetime.now().strftime("%Y-%m-%dT%H:%M:%S"))
+    except Exception as exc:  # noqa: BLE001 — instrumentation never costs a turn
+        logger.warning(f"[coordinator] ROUTING_PACKAGE_CUT not recorded: {exc}")
+    return out
+
+
 def run_pipeline_session(user_input: str,
                          persona: str | None = None,
                          provider: str | None = None,
@@ -9739,10 +9889,8 @@ def run_pipeline_session(user_input: str,
         # the request, used for Logistics' PREFETCHED block or dropped. Mirrors the twin.
         _cal_future = None if nudge else _speculative_calendar(persona)
         _trace("[PIPELINE] coordinator  starting")
-        coord_output = _NUDGE_PACKAGE if nudge else _run_single_agent(
-            "coordinator", coord_input, persona=persona, provider=provider,
-            attachments=attachments, history=_coord_history(history),
-        )
+        coord_output = _NUDGE_PACKAGE if nudge else _run_coordinator(
+            coord_input, persona, provider, attachments, history)
         _trace(f"[PIPELINE] coordinator  done  ({len(coord_output)} chars)")
         # Gated behind AI_TRACE (the existing debug flag) rather than always-on:
         # this fires on every scheduled job, so unconditionally it floods
@@ -10121,9 +10269,8 @@ def _run_pipeline_session_stream_inner(
     # 4-2: Logistics' calendar read beside the Coordinator — mirrors the non-streaming twin.
     _cal_future = None if nudge else _speculative_calendar(persona)
     # Skipped on a day-plan nudge (F9 (a)) — mirrors the non-streaming twin.
-    coord_output = _NUDGE_PACKAGE if nudge else _run_single_agent(
-        "coordinator", coord_input, persona=persona, provider=provider,
-        attachments=attachments, history=_coord_history(history))
+    coord_output = _NUDGE_PACKAGE if nudge else _run_coordinator(
+        coord_input, persona, provider, attachments, history)
     _trace(f"[PIPELINE] coordinator  done  ({len(coord_output)} chars) → dispatching specialists")
     _handle_user_correction(coord_output, persona,
                             user_turn=has_real_user_turn(user_input, is_proactive, attachments))
@@ -10585,7 +10732,8 @@ def run_session(agent_name: str, user_input: str,
         proactive:      The system started this, not the user — a background job such as the
                         day planner's reshuffle. Traced as proactive so A9 does not count it as
                         a user session (tools/analytics.py counts every non-proactive trace).
-        thinking_budget: overrides the agent's plain-path cap for this one call — the day
+        thinking_budget: overrides the agent's thinking cap for this one call — plain path
+                        (_PLAIN_THINKING_CAPS) or cached path (_CACHED_THINKING_BUDGETS) — the day
                         planner's retry after a cut reply asks for 0 (tools/day_plan.py).
         scheduled_job:  set ONLY by the scheduler's single-agent path (core/server.py
                         /internal/session). Marks the trace with the job key when the prompt is
