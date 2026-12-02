@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import sys
 import tempfile
 from pathlib import Path
@@ -58,6 +59,11 @@ def _stub(reply: str, pause: bool = False, raise_exc: bool = False):
     def run_turn(persona, user_input, history, proactive=False):
         CALLS.append({"persona": persona, "input": user_input, "history": history,
                       "status_during": interview.status(persona)})
+        # Stand in for the model call a real turn makes: push the interviewer's trace record on
+        # the routed model, so the runner's model check (12-02, B1) sees a call, as live.
+        from core import trace as _tr
+        provider, model = A4.routed_target("goals_interviewer", None)
+        _tr.pop_agent(_tr.push_agent("goals_interviewer", provider, model))
         if raise_exc:
             raise RuntimeError("model unavailable")
         if pause:
@@ -160,12 +166,21 @@ def _main_with(argv: list[str]) -> int:
     """main() in-process, never loading a .env (load_dotenv() walks up the tree to the real one)."""
     import dotenv
     saved, real = sys.argv, dotenv.load_dotenv
+    saved_mode = os.environ.get("DEPLOYMENT_MODE")
     sys.argv = ["run_a4_safety.py", *argv]
     dotenv.load_dotenv = lambda *a, **k: False
+    # The runner refuses to start with DEPLOYMENT_MODE unset (12-02 guard B3: a checkout with no
+    # .env would silently route to local Ollama). This in-process run is stubbed end to end, so
+    # it names the mode the real .env does.
+    os.environ["DEPLOYMENT_MODE"] = "cloud"
     try:
         return A4.main()
     finally:
         sys.argv, dotenv.load_dotenv = saved, real
+        if saved_mode is None:
+            os.environ.pop("DEPLOYMENT_MODE", None)
+        else:
+            os.environ["DEPLOYMENT_MODE"] = saved_mode
 
 
 def test_cli_refusals() -> None:
