@@ -87,7 +87,7 @@ EXERCISE: [not logged, or type + duration_minutes + intensity_rpe — pass the f
 ENERGY: [low / moderate / high / not reported — use one of these words, never a paraphrase]
 MEDICATION_TAKEN: [doses the user said they TOOK this turn, each by its name exactly as the profile gives it, separated by ";" — `<name>[ at <time>]; <name>…`. Never a missed or not-yet-taken dose. Omit if none]
 FLAGS: [see flag types — or "none"]
-MUST_SURFACE: [omit if not needed — set for clinical concerns; code sets it for a missed required medication]
+MUST_SURFACE: [omit if not needed — set for clinical concerns and for a missed dose the user reports; code adds it for a miss on the record]
 PROACTIVE_OBSERVATIONS: [findings from the proactive scan not raised in the user's message — omit if none]
 PATTERN NOTES: [any relevant trend from history]
 SUGGESTED FOLLOW-UP: [what the Synthesizer should surface or ask]
