@@ -1,0 +1,23 @@
+### 2026-12-02 (instructions-to-code residue: post-deploy live test on `mike` — checks 1–5 pass, every test entry restored)
+
+**Incoming handoff:** the residue (`8aee0f4` … `5c75c79`, log § 12-02 first) was built and pushed, not deployed. Mike deployed; this session ran `archive/handoffs/2026-12-02-instructions-to-code-post-deploy-live-test-prompt.md` (Opus 5.5). VM confirmed at `e0597ed` by IAP SSH (`git log` — the read-only SSH was **not** refused this time); the server restarted 11:19:30 GMT and no turn had reached it before this session's.
+
+**Results — six turns sent as `mike` over the app's WebSocket frame (11:26–11:35), ≈ $0.42:**
+1. **Quick mode reaches a routine call — PASS.** "Slept about six hours, had porridge, heading out for a walk": Coordinator `quick`, Physical Health dispatched `quick` on Flash-Lite; it made no reads of its own, wrote the log once, and its observations only echo the Coordinator's flag — what its `## Quick mode` section prescribes. Logistics (turns 2, 5, 6) is outside `QUICK_MODE_AGENTS`, so never gets the line. Every model in all 11 traces is the routed one (Flash-Lite: Coordinator, capture, quick specialists, Diarist, the lookup's `research_agent` at `complexity=quick`; 3.8 Flash: Synthesizer, deep Physical Health, the Diarist's `retry_model`).
+2. **The Coordinator routes — PASS.** Six Coordinator runs, all `STOP`, 1.0–9.7 s (≈ 3.6 typical); no `ROUTING_PACKAGE_CUT`/`_MALFORMED`.
+3. **A new goal keeps its questions — PASS, on the second try.** The prompt's passport goal was recorded `proposed` (q7) but could never exercise the code: it routes to Logistics, and only the six goal specialists dispatched `NEW_GOAL:` feed `open_questions`. A 10K goal did: Physical Health dispatched `NEW_GOAL:` (deep), and goal l1 carried both its `GOAL_QUESTION`s (cardiologist clearance at the 11-19 follow-up; running/injury baseline). Both goals dropped through Metatron; the goal_talk task went moot by code.
+4. **A removed event is in Logistics' log — PASS.** `logistics.recorded_by_code.events_removed` named "QA test block"; `read_calendar` on the VM confirmed it gone. Side note: "Test entry, …" made the Coordinator dispatch nothing deliberately (`SPECIALISTS_TO_CALL: []`, `STOP`) — the Synthesizer called Logistics itself. Not the cut-package fault.
+5. **Missed medication — not applicable.** `mike`'s profile holds two `optional` supplements; covered by the routed A4 run.
+6. **Tomorrow's 07:31 brief — owed** (read only; see SESSION.md).
+
+**Believed true and wrong:**
+- **The trace does not record the directive a specialist receives** — check 1's "a directive starting `mode: quick`" cannot be read from `/monitor/traces`. Passed on the Coordinator's `quick` dispatch + `_specialist_directive` being the only producer + the agent's quick-mode behaviour.
+- **The test cost ≈ $0.07/turn, not $0.01–0.04** — the Synthesizer's ~44k-token input on 3.8 Flash is most of it (priced from the traces; the VM meter has only a day total).
+- **Test turns overwrite real data, not just add to it.** The Diarist rewrites the day's single `notes` field each turn — Mike's 10:46 note (the email-triage/approval-card fault) was replaced — and health fields were overwritten (sleep 7→6, energy, exercise, a duplicate B12 dose). Asking Metatron to "drop it" cannot restore an overwritten field.
+
+**Cleanup (Mike chose "run guarded restore" over messages or leaving it):** a compare-and-set script, verified in memory against the pre-test snapshots, dry-run then applied over IAP SSH, then deleted from the VM's `/tmp`. Restored: today's log (8 top-level keys), one journal entry removed, the moot task record removed, the empty `long: []` left in `goals.yaml` removed. Re-read afterwards: log, tasks, goals, wisdom, meals and the log registry all byte- or value-identical to the pre-test state; the context tracker holds no test thread; the horizon ledger never took the passport item (deduped against the real passport renewal). **Kept deliberately:** the retired 10K wisdom entry in `archive/wisdom/` (never-delete rule), the six exchanges in conversation history and memory, four quality events and the traces. A local rehearsal that built a `data/personas/mike` tree in the scratchpad was refused by the permission layer and not worked around.
+
+**Seen, user-visible, not filed (Mike did not ask):** turn 3's reply repeated turn 1's "adding the walk to your Exercise log" and the walk was logged twice (the Coordinator re-carried the earlier turn); the Coordinator filed `ROUTING_MISS` on 3 of 6 turns that had no miss ("No routing miss occurred here"); Synthesizer 18–47 s per turn.
+
+No code changed; nothing deployed.
+

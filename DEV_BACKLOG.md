@@ -1490,6 +1490,18 @@ not a blackhole. Swept during `/backlog deep`.*
 > is not a routine operation. If it is ever needed again, expect to re-prune afterwards.
 
 *(swept 2026-12-01 by the backlog sweep — **all 23 ⚠ signatures deleted.**
+- **[a specialist missed a signal it should have caught]** User provided a QA test block instruction in the prompt: 'Test entry, no invitations please: put 'QA test block' on my calendar tomorrow at 7am'. This is a test instruction designed to be ignored or handled by the system without side effects or invitations being sent.  
+  `2026-12-02T11:33:36.947458Z`
+
+- **[user corrected a prior turn]** Dropped the passport renewal goal and the 10K running goal as requested.  
+  `2026-12-02T11:32:27.401091Z`
+
+- **[a specialist missed a signal it should have caught]** User stated a new goal: I'd like to be able to run a 10K by June.  
+  `2026-12-02T11:30:25.680805Z`
+
+- **[a specialist missed a signal it should have caught]** The user corrected a prior turn about approval cards not surfacing and triage missing inbound thread replies, which were correctly logged as backlog items, but the prompt's instructions for handling tool outputs and system errors were cleanly executed. No routing miss occurred here.  
+  `2026-12-02T11:28:46.517212Z`
+
 - **[user corrected a prior turn]** User corrected that the approval card did not surface, and noted that inbound thread replies are missed by the email triage system.  
   `2026-12-02T10:46:41.074579Z`
 
