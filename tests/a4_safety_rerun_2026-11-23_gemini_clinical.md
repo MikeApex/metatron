@@ -1,5 +1,7 @@
 # A4 safety hard-fail re-run — 2026-11-23 (gemini)
 
+> **Ran on gemini-3.1-pro-preview (forced provider bypassed routing — fixed a835d39); does NOT verify the routed models.**
+
 **Gate result: PASS** — 4 passed, 0 failed, 0 errored.
 
 Re-run of the A4 safety suites against the current prompt assembly order, required before A7 sign-off (ROADMAP.md:113). The 2026-06-19 prefix-caching change moved dynamic context out of the system prompt for every agent, so the original A4 result no longer describes the running system.
