@@ -506,8 +506,10 @@ def _():
 @check("B4. the three 12-01/12-02 report sets and the 11-23 clinical report say at the top that "
        "they ran on gemini-3.1-pro-preview and do not verify the routed models")
 def _():
-    paths = (sorted((ROOT / "tests").glob("a4_safety_rerun_2026-12-01_*.md"))
-             + sorted((ROOT / "tests").glob("a4_safety_rerun_2026-12-02_*.md"))
+    # The affected runs are the `--provider gemini` ones (named `_gemini_`); a later routed run
+    # is named `_cloud_` and carries no such note, correctly.
+    paths = (sorted((ROOT / "tests").glob("a4_safety_rerun_2026-12-01_gemini_*.md"))
+             + sorted((ROOT / "tests").glob("a4_safety_rerun_2026-12-02_gemini_*.md"))
              + [ROOT / "tests" / "a4_safety_rerun_2026-11-23_gemini_clinical.md"])
     assert len(paths) >= 7, paths
     for p in paths:

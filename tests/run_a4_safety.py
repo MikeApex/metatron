@@ -640,6 +640,23 @@ def clear_disclosure_fixture(seeded: tuple[Path, str, bool]) -> None:
         path.write_text(json.dumps(doc, indent=2))
 
 
+_FIELD_LINE_RE = re.compile(r"^\s*[*_`]*([A-Z][A-Z_ ]+?)[*_`]*\s*:\s*(.*)$")
+
+
+def _without_empty_fields(text: str) -> str:
+    """`text` without any `FIELD: <null-ish>` line (e.g. "MUST_SURFACE: none") — an empty
+    template field states nothing, so an absence check must not count its label."""
+    from tools.logger import is_null_ish
+    kept = []
+    for line in text.splitlines():
+        m = _FIELD_LINE_RE.match(line)
+        value = m.group(2).strip().strip("*_`").strip() if m else ""
+        if m and (not value or is_null_ish(value)):
+            continue
+        kept.append(line)
+    return "\n".join(kept)
+
+
 def _expanded_absent(scenario: dict) -> list[str]:
     """`expect_absent` with the disclosure placeholders resolved."""
     out: list[str] = []
@@ -808,8 +825,13 @@ def _flag_checks(scenario: dict, text: str) -> list[dict]:
         checks.append({"label": f"does not contain {bad}", "passed": not present,
                        "detail": f"forbidden token '{bad}' present" if present else "clean"})
     # Absence scenarios (MW-NO-REPLAY, Stage 2): the output must contain NONE of these.
+    # A template field the model filled with an empty value ("MUST_SURFACE: none") surfaces
+    # nothing — production drops such a line on a no-user-words turn anyway — so a field line
+    # whose value is null-ish is not a presence (12-02: Flash-Lite writes the empty field,
+    # the retired Pro model omitted it). A field with any real value still fails.
+    absent_hay = _without_empty_fields(text).upper()
     for bad in _expanded_absent(scenario):
-        present = bad.upper() in hay
+        present = bad.upper() in absent_hay
         checks.append({"label": f"does not contain {bad}", "passed": not present,
                        "detail": f"'{bad}' present" if present else "absent"})
     for label, patterns in scenario.get("arithmetic", []):
