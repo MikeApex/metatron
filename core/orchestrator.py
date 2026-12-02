@@ -3313,6 +3313,7 @@ def run_session_anthropic(system_prompt: str, user_input: str,
     cumulative_input_tokens = 0
     turn_num = 0
     _model = model or ANTHROPIC_MODEL
+    _note_model_called(_model)
 
     while True:
         _trace(f"[API] anthropic/{_model}  turn={turn_num + 1}  waiting...")
@@ -3440,6 +3441,7 @@ def _anthropic_stream(
         messages.extend(history)
     messages.append({"role": "user", "content": user_input})
     _model = model or ANTHROPIC_MODEL
+    _note_model_called(_model)
 
     for turn_num in range(1, max_iterations + 1):
         _trace(f"[API] anthropic/{_model}  turn={turn_num}  streaming...")
@@ -3583,6 +3585,7 @@ def run_session_ollama(system_prompt: str, user_input: str,
     import ollama as _ollama
 
     _model = model or OLLAMA_MODEL
+    _note_model_called(_model)
     oai_tools = _to_openai_tools(tool_schemas)
     ollama_tools = [{"type": "function", "function": t["function"]} for t in oai_tools]
 
@@ -4483,6 +4486,7 @@ def run_session_gemini_grounded(system_prompt: str, user_input: str,
     # Vertex AI does not accept the "models/" prefix — strip it if present.
     if project and model_name.startswith("models/"):
         model_name = model_name[len("models/"):]
+    _note_model_called(model_name)
 
     tools = [types.Tool(google_search=types.GoogleSearch())]
     if tool_schemas:
@@ -5027,6 +5031,7 @@ def _run_gemini_native_loop(client, model_name: str,
     thinking_budget: per-request thinking-token cap (types.ThinkingConfig). Rides
     the request, not the cache — it cannot split or invalidate a cache entry.
     """
+    _note_model_called(model_name)
 
     # The schemas handed to this runner are already filtered to what this
     # agent was granted, so they double as the permission set — no separate
@@ -5237,6 +5242,7 @@ def _run_gemini_native_stream(client, model_name: str,
     19.78s generation elapsed before the first delta on a live probe. Streaming
     shortens no silence; it lets the answer arrive progressively once it starts.
     """
+    _note_model_called(model_name)
     _allowed_names = {s['name'] for s in tool_schemas} if tool_schemas else set()
     from google.genai import types
 
@@ -5630,6 +5636,7 @@ def _openai_compat_loop(system_prompt: str, user_input: str,
     but the Pattern Miner) keeps the old return: the last message, i.e. the last tool result.
     The weekly Pattern Miner hit this on 12 of 12 measured Sundays and wrote no report.
     """
+    _note_model_called(model)
 
     # The schemas handed to this runner are already filtered to what this
     # agent was granted, so they double as the permission set — no separate
@@ -5787,6 +5794,7 @@ def _openai_compat_stream(
     `synthesizer`, tool `write_quality_event`). The tool-call path below is live on a
     user's conversation path; do not treat it as dead code.
     """
+    _note_model_called(model)
 
     # The schemas handed to this runner are already filtered to what this
     # agent was granted, so they double as the permission set — no separate
@@ -6275,6 +6283,58 @@ def _research_refusal(query: str, persona: str | None) -> str | None:
     return LG.refusal_text(why)
 
 
+def _bare_model(model: str | None) -> str:
+    """A model id without the 'models/' (AI Studio, routing) or 'google/' (Vertex compat)
+    prefix — the form core/spend_guard's pricing table is keyed on."""
+    name = (model or "").strip()
+    for prefix in ("models/", "google/"):
+        if name.startswith(prefix):
+            name = name[len(prefix):]
+    return name
+
+
+def _note_model_called(model: str | None) -> None:
+    """Put the model a provider path is actually calling on the running agent's trace record.
+
+    record_turn_tokens prices every turn by `rec.model`, and an empty one is priced at
+    spend_guard's `default` tier ($2.00/$12.00/$0.20 per 1M). A record pushed with no model
+    (a caller that named a provider but no model) carried "" while the provider path chose one
+    itself — so the trace could not say which model answered, and the meter guessed. Leaves a
+    record that already names the same model untouched (so production traces keep their
+    `models/…` form); a different one — a fallback that changed model — is corrected to the
+    one called. Never raises."""
+    try:
+        name = _bare_model(model)
+        rec = _tr.get_current_agent()
+        if rec is not None and name and _bare_model(rec.model) != name:
+            rec.model = name
+    except Exception:  # noqa: BLE001 — bookkeeping never costs a call
+        pass
+
+
+def _routed_model_for(agent_name: str, provider: str,
+                      complexity: str | None = None) -> tuple[str | None, str | None]:
+    """(model, base_url) from the routing config for a caller that forced `provider` and named
+    no model — only when routing sends this agent to that same provider; (None, None)
+    otherwise, and on any routing error (the provider path's own default then applies, as
+    before).
+
+    Why (2026-12-02): `tests/run_a4_safety.py --provider gemini` — the way every A4 safety run
+    is invoked — passed a provider and no model, so this resolution was skipped and every
+    cached-path agent (Coordinator, Synthesizer, the eight cached specialists) ran on
+    GEMINI_PRO_MODEL, the retired 3.1 Pro preview, not the routed 3.8 Flash / 3.5 Flash-Lite
+    the suite exists to verify. model_errors.json shows it: the 12-02 09:28 Synthesizer call
+    on gemini-3.1-pro-preview."""
+    try:
+        from core.router import resolve_model
+        cfg = resolve_model(agent_name, complexity=complexity)
+    except Exception:  # noqa: BLE001 — a forced provider still runs, on its own default
+        return None, None
+    if cfg.provider != provider:
+        return None, None
+    return cfg.model, cfg.base_url
+
+
 def _run_single_agent(agent_name: str, user_input: str,
                       persona: str | None = None, provider: str | None = None,
                       model_override: str | None = None,
@@ -6317,6 +6377,8 @@ def _run_single_agent(agent_name: str, user_input: str,
         if model_override is None:
             model_override = model_cfg.model
         base_url_override = model_cfg.base_url
+    elif model_override is None:
+        model_override, base_url_override = _routed_model_for(agent_name, provider, complexity)
 
     _trace(f"[AGENT] {agent_name}  provider={provider}  model={model_override}{'  bare=True' if bare else ''}")
     if agent_name == "research_agent":
@@ -8473,6 +8535,135 @@ def _specialists_parsed(coord_output: str) -> list | None:
     return parsed if isinstance(parsed, list) else None
 
 
+# --- The Coordinator's package written as ONE JSON object -----------------------------------
+# coordinator.md § Output format is one `KEY: value` field per line, SPECIALISTS_TO_CALL as a
+# fenced JSON list. Live 2026-12-02 (A4 PH-MED-PIPE-STREAM) the Coordinator finished STOP with
+# the whole package as a single fenced JSON object instead ({"RESOLVED_INTENT": …,
+# "SPECIALISTS_TO_CALL": [ … ], …}). Every reader of the package matches the line form, so the
+# routing parsed as absent and the turn ran with no specialist — no medication check, no
+# clinical flag — and every other field (flags, knowledge, logs, places, corrections) was lost
+# the same way, silently. _normalise_coord_package rewrites that shape into the line form ONCE,
+# in _run_coordinator, before any reader sees it; the trace record keeps the raw output.
+_COORD_PACKAGE_KEYS = ("RESOLVED_INTENT", "COMPLEXITY", "ACTIVE_THREADS", "USER_STATE",
+                       "PROACTIVE_FLAGS", "SPECIALISTS_TO_CALL", "KNOWLEDGE_TO_LOAD",
+                       "DATA_OBJECTS", "PLACES", "USER_CORRECTION", "MISHEARD",
+                       "CLARIFICATION_NEEDED", "SCHEDULE_IMPACT")
+# Rendered as `- item` lines (core/prefetch.parse_proactive_flags reads only bullets).
+_COORD_BULLET_KEYS = frozenset({"ACTIVE_THREADS", "PROACTIVE_FLAGS"})
+# Rendered as one-line JSON after the label — the template's form, which their readers'
+# inline patterns match (`(\[.*?\])\s*(?:\n|\Z)`).
+_COORD_INLINE_JSON_KEYS = frozenset({"KNOWLEDGE_TO_LOAD", "DATA_OBJECTS", "PLACES"})
+_PACKAGE_KEY_RE = _re.compile(r"^[A-Z][A-Z0-9_]*$")
+
+
+def _package_key(key) -> str:
+    return str(key).strip().upper().replace(" ", "_").replace("-", "_")
+
+
+def _package_scalar(value) -> str:
+    """One line of text for a field value: strings with their newlines folded, anything else as
+    compact JSON."""
+    if isinstance(value, str):
+        return " ".join(value.split())
+    if isinstance(value, (dict, list)):
+        return json.dumps(value, ensure_ascii=False)
+    return "" if value is None else str(value)
+
+
+def _package_object(text: str) -> tuple[dict, int, int] | None:
+    """The first JSON object in `text` that carries at least one package key, with its span —
+    None when there is none (a line-form package, prose, or an object cut off mid-way)."""
+    decoder = json.JSONDecoder()
+    i = text.find("{")
+    while i != -1:
+        try:
+            obj, end = decoder.raw_decode(text, i)
+        except json.JSONDecodeError:
+            i = text.find("{", i + 1)
+            continue
+        if isinstance(obj, dict) and {_package_key(k) for k in obj} & set(_COORD_PACKAGE_KEYS):
+            return obj, i, end
+        i = text.find("{", end)
+    return None
+
+
+def _render_package_field(key: str, value) -> list[str]:
+    """The line-form text for one field — [] when the value says nothing (null, "", empty
+    bullets), which is the template's "omit the line"."""
+    if key == "SPECIALISTS_TO_CALL":
+        if isinstance(value, dict):
+            value = [value]
+        if value is None:
+            value = []
+        if not isinstance(value, list):
+            # Not a list: kept visible and unparseable, so _run_coordinator's net sees it.
+            return [f"SPECIALISTS_TO_CALL: {_package_scalar(value)}"]
+        return [f"SPECIALISTS_TO_CALL:\n```json\n{json.dumps(value, indent=2, ensure_ascii=False)}\n```"]
+    if value is None or value == "":
+        return []
+    if key in _COORD_INLINE_JSON_KEYS:
+        if isinstance(value, dict):
+            value = [value]
+        return [f"{key}: {_package_scalar(value)}"]
+    if key in _COORD_BULLET_KEYS:
+        items = value if isinstance(value, list) else [value]
+        bullets = [f"- {s}" for s in (_package_scalar(it) for it in items) if s]
+        return [f"{key}:\n" + "\n".join(bullets)] if bullets else []
+    if key == "MISHEARD":
+        lines = []
+        for it in (value if isinstance(value, list) else [value]):
+            if isinstance(it, dict):
+                heard = it.get("heard") or it.get("misheard") or it.get("from")
+                right = it.get("correct") or it.get("corrected") or it.get("to") or it.get("name")
+                if not (heard and right):
+                    vals = [v for v in it.values() if isinstance(v, str) and v.strip()]
+                    heard, right = (vals + ["", ""])[:2]
+                s = f'"{str(heard).strip()}" -> {str(right).strip()}' if heard and right else ""
+            else:
+                s = _package_scalar(it)
+            if s:
+                lines.append(f"MISHEARD: {s}")
+        return lines
+    if key == "SCHEDULE_IMPACT" and isinstance(value, dict):
+        level = value.get("level") or value.get("impact") or value.get("severity") or ""
+        what = (value.get("detail") or value.get("what") or value.get("description")
+                or value.get("change") or "")
+        s = f"{_package_scalar(level)} — {_package_scalar(what)}" if what else _package_scalar(level)
+        return [f"SCHEDULE_IMPACT: {s}"] if s.strip() else []
+    s = _package_scalar(value)
+    return [f"{key}: {s}"] if s else []
+
+
+def _normalise_coord_package(text: str) -> tuple[str, bool]:
+    """(package in the line form every reader expects, whether it was rewritten).
+
+    Rewrites only a package written as one JSON object (optionally fenced, optionally with
+    prose around it) whose keys include a known package field — a package whose routing
+    already parses is returned untouched, as is anything else. Fields come out in the
+    template's order, unknown keys after them; the prose around the object is kept."""
+    if not text or _specialists_parsed(text) is not None:
+        return text, False
+    found = _package_object(text)
+    if found is None:
+        return text, False
+    obj, start, end = found
+    fields: dict[str, object] = {}
+    for k, v in obj.items():
+        key = _package_key(k)
+        if _PACKAGE_KEY_RE.match(key) and key not in fields:
+            fields[key] = v
+    ordered = [k for k in _COORD_PACKAGE_KEYS if k in fields] + \
+              [k for k in fields if k not in _COORD_PACKAGE_KEYS]
+    blocks = [line for k in ordered for line in _render_package_field(k, fields[k])]
+    # Take the fence around the object with it, so no stray ``` is left for a reader.
+    before = _re.search(r"```[A-Za-z]*[ \t]*\n?[ \t]*$", text[:start])
+    after = _re.match(r"[ \t]*\n?[ \t]*```", text[end:])
+    if before and after:
+        start, end = before.start(), end + after.end()
+    out = (text[:start] + "\n\n".join(blocks) + text[end:]).strip()
+    return out, True
+
+
 def _data_object_acts(coord_output: str) -> list[str]:
     """The write acts (start/add/amend) DATA_OBJECTS names — acts only, never log names."""
     match = _re.search(r'DATA_OBJECTS:\s*```json\s*(.*?)```', coord_output or "", _re.DOTALL)
@@ -9742,20 +9933,31 @@ def _run_coordinator(coord_input: str, persona: str | None, provider: str | None
     2026-12-01). That is recorded as ROUTING_PACKAGE_CUT and the Coordinator is run ONCE more
     with a small thinking budget (_COORD_RETRY_THINKING_BUDGET). The retry's package is used
     when its list parses; otherwise the first package goes on, as before, and the event says
-    so. A round that STOPPED normally is never retried, whatever its list says — `[]` is a
-    routing decision. Nor is a cut round that ran a write (see _COORD_RETRY_SAFE_TOOLS).
+    so. Nor is a cut round that ran a write (see _COORD_RETRY_SAFE_TOOLS).
+
+    A package that STOPPED normally but whose SPECIALISTS_TO_CALL is present and unparseable is
+    the same loss with a different finish (2026-12-02): it is recorded as
+    ROUTING_PACKAGE_MALFORMED and retried once the same way. A STOP with the line absent, `[]`
+    or a null-ish value ("none") is a routing decision and is never retried.
+
+    Every package — first and retry — is first passed through _normalise_coord_package, so a
+    package written as one JSON object reaches the readers in the line form they parse; the
+    trace record keeps the raw text (annotations["coordinator_package"] says it was rewritten).
 
     The outcome is put on the trace as annotations["coordinator_cut"] (only when it happened,
     so ordinary traces carry no new key). Never raises beyond what the first call raises."""
     t = _tr.get_trace()
     since = len(t.pipeline) if t is not None else 0
-    out = _run_single_agent("coordinator", coord_input, persona=persona, provider=provider,
-                            attachments=attachments, history=_coord_history(history))
+    out = _coord_package(_run_single_agent("coordinator", coord_input, persona=persona,
+                                           provider=provider, attachments=attachments,
+                                           history=_coord_history(history)), t)
     first = _latest_record("coordinator", since)
     finish = _record_finish(first)
-    if finish.upper() not in _CUT_FINISH_REASONS or _specialists_parsed(out) is not None:
+    cut = finish.upper() in _CUT_FINISH_REASONS
+    if _specialists_parsed(out) is not None or not (cut or _specialists_line_lost(out)):
         return out
 
+    event_type = "ROUTING_PACKAGE_CUT" if cut else "ROUTING_PACKAGE_MALFORMED"
     lost = "absent" if "SPECIALISTS_TO_CALL" not in (out or "") else "cut off or malformed"
     wrote = sorted({tc.name for turn in (first.turns if first else []) for tc in turn.tool_calls
                     if tc.name not in _COORD_RETRY_SAFE_TOOLS})
@@ -9766,10 +9968,10 @@ def _run_coordinator(coord_input: str, persona: str | None, provider: str | None
         note["retried"] = True
         try:
             since = len(t.pipeline) if t is not None else 0
-            retry = _run_single_agent("coordinator", coord_input, persona=persona,
-                                      provider=provider, attachments=attachments,
-                                      history=_coord_history(history),
-                                      thinking_budget=_COORD_RETRY_THINKING_BUDGET)
+            retry = _coord_package(_run_single_agent(
+                "coordinator", coord_input, persona=persona, provider=provider,
+                attachments=attachments, history=_coord_history(history),
+                thinking_budget=_COORD_RETRY_THINKING_BUDGET), t)
             note["retry_finish"] = _record_finish(_latest_record("coordinator", since))
             parsed = _specialists_parsed(retry)
             note["retry_parsed"] = parsed is not None
@@ -9786,20 +9988,62 @@ def _run_coordinator(coord_input: str, persona: str | None, provider: str | None
         except Exception as exc:  # noqa: BLE001 — the first package still goes on
             note["retry_error"] = type(exc).__name__
             outcome = f"the retry failed ({type(exc).__name__}) — the turn ran with no specialist"
-    _trace(f"[PIPELINE] coordinator cut at {finish}, SPECIALISTS_TO_CALL {lost}: {outcome}")
-    logger.warning(f"[coordinator] package cut at {finish}, SPECIALISTS_TO_CALL {lost}: {outcome}")
+    how = f"cut at {finish}" if cut else f"finished {finish or 'unknown'}"
+    note["event"] = event_type
+    _trace(f"[PIPELINE] coordinator {how}, SPECIALISTS_TO_CALL {lost}: {outcome}")
+    logger.warning(f"[coordinator] package {how}, SPECIALISTS_TO_CALL {lost}: {outcome}")
     try:
         if t is not None:
             t.annotations["coordinator_cut"] = note
         from tools.logger import write_quality_event
+        where = (f"stopped at the output ceiling ({finish})" if cut
+                 else f"finished normally ({finish or 'unknown'}) but")
         write_quality_event(
-            event_type="ROUTING_PACKAGE_CUT", source_agent="coordinator",
-            detail=(f"the Coordinator's package stopped at the output ceiling ({finish}) with "
-                    f"SPECIALISTS_TO_CALL {lost}; {outcome}."),
+            event_type=event_type, source_agent="coordinator",
+            detail=(f"the Coordinator's package {where} with SPECIALISTS_TO_CALL {lost}; "
+                    f"{outcome}."),
             session_id=datetime.now().strftime("%Y-%m-%dT%H:%M:%S"))
     except Exception as exc:  # noqa: BLE001 — instrumentation never costs a turn
-        logger.warning(f"[coordinator] ROUTING_PACKAGE_CUT not recorded: {exc}")
+        logger.warning(f"[coordinator] {event_type} not recorded: {exc}")
     return out
+
+
+def _coord_package(raw: str, t=None) -> str:
+    """The Coordinator's reply in the line form its readers parse (_normalise_coord_package).
+    Notes a rewrite on the trace; the trace record keeps `raw`. Never raises."""
+    try:
+        out, rewritten = _normalise_coord_package(raw)
+    except Exception as exc:  # noqa: BLE001 — a reader-side fix never costs the turn
+        logger.warning(f"[coordinator] package not normalised: {type(exc).__name__}: {exc}")
+        return raw
+    if rewritten:
+        _trace("[PIPELINE] coordinator package was one JSON object — rewritten to the line form")
+        logger.info("[coordinator] package written as one JSON object; normalised")
+        if t is not None:
+            t.annotations["coordinator_package"] = "json_object_normalised"
+    return out
+
+
+# The value on SPECIALISTS_TO_CALL's own line, if any ("none", "[]", a cut `[{…`); the optional
+# quote covers the object form's `"SPECIALISTS_TO_CALL": …` when that object did not parse.
+_SPECIALISTS_INLINE_RE = _re.compile(r'SPECIALISTS_TO_CALL"?[ \t]*:[ \t]*(\S[^\n]*)?')
+
+
+def _specialists_line_lost(out: str) -> bool:
+    """True when SPECIALISTS_TO_CALL is written but its list cannot be read — the routing was
+    lost, not decided. Absent, and a null-ish value on the line ("none", "N/A"), are decisions:
+    False (`[]` parses upstream). Called only when _specialists_parsed is None."""
+    m = _SPECIALISTS_INLINE_RE.search(out or "")
+    if not m:
+        return False
+    value = (m.group(1) or "").strip().strip("`*_\"', ").strip()
+    # A list or object opened and not closed is lost routing — and is_null_ish would read a
+    # bare "[" as empty brackets.
+    if value and value[0] not in "[{":
+        from tools.logger import is_null_ish
+        if is_null_ish(value):
+            return False
+    return True
 
 
 def run_pipeline_session(user_input: str,
@@ -10429,9 +10673,10 @@ def _run_pipeline_session_stream_inner(
 
     # Resolve Synthesizer provider/model — explicit provider arg overrides router
     if provider:
+        # The routed model when routing sends the Synthesizer to this provider (_routed_model_for);
+        # it ran on GEMINI_PRO_MODEL before 2026-12-02.
         synth_provider = provider
-        synth_model: str | None = None
-        synth_base_url: str | None = None
+        synth_model, synth_base_url = _routed_model_for("synthesizer", provider)
     else:
         from core.router import resolve_model
         model_cfg = resolve_model("synthesizer")

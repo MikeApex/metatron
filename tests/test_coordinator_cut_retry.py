@@ -237,17 +237,23 @@ for _twin in ("blocking", "stream"):
         assert len(events) == 1 and "no parseable list either" in events[0]["detail"], events
 
 
-@check("3e. a cut package with a PARSEABLE list is not retried (the routing survived), nor is a "
-       "STOP package whose list is malformed (finish decides)")
+@check("3e. a cut package with a PARSEABLE list is not retried (the routing survived); a STOP "
+       "package whose list is malformed is retried since 12-02, under its own event type "
+       "(ROUTING_PACKAGE_MALFORMED — tests/test_coordinator_json_package.py)")
 def _():
     long_but_routed = GOOD + "\n\nUSER_CORRECTION: the user said Tuesday, not Thurs"
-    for attempts in ([(long_but_routed, "MAX_TOKENS")], [(CUT, "STOP")]):
-        coord = Coord(attempts)
-        with sandbox() as sb:
-            _run("blocking", coord, Script({}), sb)
-            events = [e for e in _events(sb) if e["event_type"] == "ROUTING_PACKAGE_CUT"]
-        assert coord.calls == [ORC._COORD_THINKING_BUDGET], (attempts[0][1], coord.calls)
-        assert events == [], events
+    coord = Coord([(long_but_routed, "MAX_TOKENS")])
+    with sandbox() as sb:
+        _run("blocking", coord, Script({}), sb)
+        events = [e for e in _events(sb) if e["event_type"].startswith("ROUTING_PACKAGE")]
+    assert coord.calls == [ORC._COORD_THINKING_BUDGET], coord.calls
+    assert events == [], events
+    coord = Coord([(CUT, "STOP"), (GOOD, "STOP")])
+    with sandbox() as sb:
+        _run("blocking", coord, Script({}), sb)
+        events = [e["event_type"] for e in _events(sb)
+                  if e["event_type"].startswith("ROUTING_PACKAGE")]
+    assert len(coord.calls) == 2 and events == ["ROUTING_PACKAGE_MALFORMED"], (coord.calls, events)
 
 
 @check("3f. a cut round that already ran a write (request_build) is NOT re-run — the event "
