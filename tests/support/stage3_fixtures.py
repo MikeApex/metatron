@@ -72,7 +72,14 @@ def sandbox(persona: str = PERSONA, profile: dict | None = None, clock: datetime
             import yaml
             (cfg / "profile.yaml").write_text(yaml.safe_dump(
                 {"location": {"country": location_country}}))
-        pairs = [(persona_mod, "_ROOT", root), (trace_mod, "ROOT", root),
+        import core.spend_guard as SG
+        # The spend meter is the host's REAL daily file (spend_guard._budget_root collapses a
+        # worktree onto the main checkout): a scripted turn that records tokens on its trace
+        # record would otherwise be billed into it (12-02: 22 fake calls, ~$0.7, from two
+        # suites). The standing rule — stub every live meter a seam ends in.
+        pairs = [(SG, "record_tokens", lambda *a, **k: None),
+                 (SG, "record_cache_storage", lambda *a, **k: None),
+                 (persona_mod, "_ROOT", root), (trace_mod, "ROOT", root),
                  (O, "_now", lambda: state["clock"]),
                  (LOG, "run_background", lambda *a, **k: None),
                  (DI, "run_background", lambda *a, **k: None),

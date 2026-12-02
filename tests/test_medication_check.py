@@ -143,6 +143,35 @@ def _():
     assert out.startswith(model) and "could not be read: UNKNOWN" in out[len(model):], out
 
 
+@check("4'. the record read RAISING gives the same UNKNOWN sentence as ok False (never \"\", which "
+       "reads like nothing missed), and so does a failure part-way through; the pre-fix code "
+       "returned \"\" for both (12-02 review A6)")
+def _():
+    def boom(persona=None, day=None):
+        raise OSError("task store unreadable")
+    with _with_view(_view(ok=False)):
+        expected = CC.medication_note(PERSONA)["text"]
+    with patched([(O, "medication_taken", boom)]):
+        n = CC.medication_note(PERSONA)
+        out = _h1(PH_PLAIN)
+    assert n == {"text": expected, "flags": [], "critical": []}, n
+    assert "could not be read: UNKNOWN" in out[len(PH_PLAIN):], out
+    # a row that breaks the loop (missed=True but no usable criticality lookup) — part-way failure
+    with _with_view(_view(_row())), patched([(CC, "_is_critical", lambda row: 1 / 0)]):
+        assert CC.medication_note(PERSONA)["text"] == expected
+    # pre-fix: the exception paths returned an empty note
+    import inspect
+    import re as _re
+    src = inspect.getsource(CC.medication_note)
+    old_src, n_sub = _re.subn(r"return _unknown_note\(\)\n    try:", 'return {"text": "", "flags": [], '
+                              '"critical": []}\n    try:', src, count=1)
+    assert n_sub == 1
+    ns: dict = {}
+    exec(compile(old_src, "<pre-fix medication_note>", "exec"), vars(CC), ns)
+    with patched([(O, "medication_taken", boom)]):
+        assert ns["medication_note"](PERSONA)["text"] == "", "control: the old code said nothing"
+
+
 @check("5. an optional row: MISSED_OPTIONAL, no MUST_SURFACE")
 def _():
     with _with_view(_view(_row("vitamin D", crit="optional"))):
@@ -225,8 +254,11 @@ def _():
                 assert _h1(model).startswith(model)
     with _with_view(_view(_row(missed=False))):
         assert _h1(PH_PLAIN) == PH_PLAIN, "nothing to say adds nothing"
+    # A failing view never raises — and since 12-02 (review A6) it says UNKNOWN rather than
+    # nothing, because an empty note reads like "nothing missed".
     with patched([(O, "medication_taken", lambda **k: 1 / 0)]):
-        assert _h1(PH_PLAIN) == PH_PLAIN, "a failing view never raises and adds nothing"
+        out = _h1(PH_PLAIN)
+        assert out.startswith(PH_PLAIN) and "could not be read: UNKNOWN" in out, out
 
 
 # --- 9–13: the pipeline and every path ---------------------------------------------------

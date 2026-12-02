@@ -4667,7 +4667,8 @@ def run_session_gemini_cached(system_prompt: str, user_input: str,
                                model: str | None = None,
                                history: list[dict] | None = None,
                                attachments: list[dict] | None = None,
-                               thinking_budget: int | None = None) -> str:
+                               thinking_budget: int | None = None,
+                               max_output_tokens: int | None = None) -> str:
     """
     Gemini session with Vertex context caching via the native SDK.
 
@@ -4687,8 +4688,10 @@ def run_session_gemini_cached(system_prompt: str, user_input: str,
     # The same budget and ceiling on every way out of this function. The compat fallbacks and
     # the cache rebuild below dropped them until 2026-12-01, so a fallback round ran on the flat
     # 4,096 ceiling the budget exists to lift (the Coordinator's cut routing package).
-    _compat_limits = {"max_output_tokens": _max_output_tokens(thinking_budget),
+    _compat_limits = {"max_output_tokens": max_output_tokens or _max_output_tokens(thinking_budget),
                       "thinking_budget": thinking_budget}
+    # Passed on only when set, so the native loop's own default applies otherwise.
+    _ceiling_kwarg = {"max_output_tokens": max_output_tokens} if max_output_tokens else {}
     project = os.environ.get("GOOGLE_CLOUD_PROJECT")
     if not project:
         return run_session_gemini(system_prompt, user_input, tool_schemas, tool_handlers, model, history,
@@ -4713,6 +4716,7 @@ def run_session_gemini_cached(system_prompt: str, user_input: str,
             cached_content=cached_content_name,
             attachments=attachments,
             thinking_budget=thinking_budget,
+            **_ceiling_kwarg,
         )
         _refresh_vertex_cache(client, cached_content_name, model_name)
         return result
@@ -4735,6 +4739,7 @@ def run_session_gemini_cached(system_prompt: str, user_input: str,
                     cached_content=fresh,
                     attachments=attachments,
                     thinking_budget=thinking_budget,
+                    **_ceiling_kwarg,
                 )
                 _refresh_vertex_cache(client, fresh, model_name)
                 return result
@@ -4815,6 +4820,11 @@ _COORD_THINKING_BUDGET = 3072
 # (_run_coordinator). Small on purpose: the first attempt has just shown long thinking does
 # not finish, and the retry's job is a complete package, not a deeper one.
 _COORD_RETRY_THINKING_BUDGET = 512
+# The retry keeps the FIRST attempt's output ceiling (12-02 review A4): only thinking is cut, so
+# the package gets more room of its own than the first attempt had, never less.
+# _max_output_tokens(512) would have been 4,608 — a smaller ceiling than the 7,168 the package
+# had just been cut at.
+_COORD_RETRY_OUTPUT_TOKENS = _REPLY_OUTPUT_TOKENS + _COORD_THINKING_BUDGET
 # The cached-path agents that carry a thinking budget. Everyone else on that path (the eight
 # _CACHED_SPECIALISTS) still shares the flat 4,096 ceiling until a trace shows them cut —
 # _note_thinking_cap_hit now records that for a budget-less call too.
@@ -4972,7 +4982,8 @@ def _past_soft_deadline() -> bool:
 
 
 def _note_thinking_cap_hit(thinking_budget: int | None, thinking_tokens: int,
-                           output_tokens: int, turn_num: int) -> None:
+                           output_tokens: int, turn_num: int,
+                           ceiling: int | None = None) -> None:
     """
     Record a quality event when a reply was cut at the output ceiling.
 
@@ -4987,7 +4998,7 @@ def _note_thinking_cap_hit(thinking_budget: int | None, thinking_tokens: int,
     which is exactly where the Coordinator's routing package was being cut — and this returned
     early on `not thinking_budget`, so the cut was invisible.
     """
-    ceiling = _max_output_tokens(thinking_budget)
+    ceiling = ceiling or _max_output_tokens(thinking_budget)
     if thinking_tokens + output_tokens < ceiling - 64:
         return
     try:
@@ -5017,7 +5028,8 @@ def _run_gemini_native_loop(client, model_name: str,
                              max_iterations: int = 8,
                              cached_content: str | None = None,
                              attachments: list[dict] | None = None,
-                             thinking_budget: int | None = None) -> str:
+                             thinking_budget: int | None = None,
+                             max_output_tokens: int | None = None) -> str:
     """
     Agentic loop using the google-genai native SDK.
 
@@ -5030,8 +5042,13 @@ def _run_gemini_native_loop(client, model_name: str,
 
     thinking_budget: per-request thinking-token cap (types.ThinkingConfig). Rides
     the request, not the cache — it cannot split or invalidate a cache entry.
+
+    max_output_tokens: the hard ceiling when a caller sets it apart from the budget (the
+    Coordinator's retry keeps its first ceiling with a smaller budget); else
+    _max_output_tokens(thinking_budget).
     """
     _note_model_called(model_name)
+    _ceiling = max_output_tokens or _max_output_tokens(thinking_budget)
 
     # The schemas handed to this runner are already filtered to what this
     # agent was granted, so they double as the permission set — no separate
@@ -5051,13 +5068,13 @@ def _run_gemini_native_loop(client, model_name: str,
         # Tools and system_instruction are baked into the cache — must not repeat them here.
         config = types.GenerateContentConfig(
             cached_content=cached_content,
-            max_output_tokens=_max_output_tokens(thinking_budget),
+            max_output_tokens=_ceiling,
             **_think_kwarg,
         )
     else:
         config = types.GenerateContentConfig(
             system_instruction=system_prompt,
-            max_output_tokens=_max_output_tokens(thinking_budget),
+            max_output_tokens=_ceiling,
             **_tools_kwarg,
             **_think_kwarg,
         )
@@ -5106,7 +5123,8 @@ def _run_gemini_native_loop(client, model_name: str,
             input_tokens = getattr(response.usage_metadata, "prompt_token_count", 0) or 0
             output_tokens = getattr(response.usage_metadata, "candidates_token_count", 0) or 0
             thinking_tokens = _thinking_tokens_gemini(response.usage_metadata)
-            _note_thinking_cap_hit(thinking_budget, thinking_tokens, output_tokens, turn_num)
+            _note_thinking_cap_hit(thinking_budget, thinking_tokens, output_tokens, turn_num,
+                                   ceiling=_ceiling)
             cache_read = getattr(response.usage_metadata, "cached_content_token_count", 0) or 0
             cumulative_input_tokens += input_tokens
             _cache_suffix = f" cache_read={cache_read}" if cache_read else ""
@@ -6183,7 +6201,7 @@ _CACHED_SPECIALISTS = {
 # construction. Exactly the eight personal specialists.
 _EVIDENCE_AGENTS = frozenset(_CACHED_SPECIALISTS)
 
-# --- 4f (#9): quick mode — BUILT, NOT SWITCHED ON -------------------------------------------
+# --- 4f (#9): quick mode — LIVE since 2026-12-01 (_QUICK_MODE_LIVE below) --------------------
 # The specialists whose agent file has a `## Quick mode` section that a quick dispatch should
 # trigger. Logistics has one and is excluded (ruling 4-8; its section is deleted in C33).
 QUICK_MODE_AGENTS = frozenset({
@@ -6344,9 +6362,13 @@ def _run_single_agent(agent_name: str, user_input: str,
                       attachments: list[dict] | None = None,
                       thinking_budget: int | None = None,
                       prefetch: str | None = None,
-                      evidence: str = "") -> str:
+                      evidence: str = "",
+                      max_output_tokens: int | None = None) -> str:
     """
     Run one agent pass and return its raw output (no filter applied).
+
+    max_output_tokens: the output ceiling on the Gemini paths when a caller sets it apart from
+    the thinking budget (the Coordinator's retry, _run_coordinator); None keeps each path's own.
 
     evidence: the #6 flags/headline a run_subagent follow-up is handed (subagent_evidence),
     appended after the directive — kept apart from `user_input` so the PREFETCHED block's
@@ -6535,11 +6557,14 @@ def _run_single_agent(agent_name: str, user_input: str,
                                                    attachments=attachments,
                                                    thinking_budget=thinking_budget
                                                    if thinking_budget is not None
-                                                   else _CACHED_THINKING_BUDGETS.get(agent_name))
+                                                   else _CACHED_THINKING_BUDGETS.get(agent_name),
+                                                   **({"max_output_tokens": max_output_tokens}
+                                                      if max_output_tokens else {}))
             else:
                 result = run_session_gemini(system_prompt, augmented_input, tool_schemas, tool_handlers,
                                             model=model_override, history=history,
-                                            max_output_tokens=_WIDE_OUTPUT_AGENTS.get(agent_name, 4096),
+                                            max_output_tokens=max_output_tokens
+                                            or _WIDE_OUTPUT_AGENTS.get(agent_name, 4096),
                                             thinking_budget=thinking_budget
                                             if thinking_budget is not None
                                             else _PLAIN_THINKING_CAPS.get(agent_name),
@@ -7902,8 +7927,15 @@ def _strip_horizon_key(text: str, spans: list) -> str:
 # `3. HORIZON_ITEMS:`, `> HORIZON_ITEMS:`, `` `HORIZON_ITEMS:` ``, `HORIZON_ITEMS :` returned
 # no record). A mention inside a sentence ("no HORIZON_ITEMS: line needed") is not a label.
 # `value` is the rest of the label's own line.
+# LINEAR BY CONSTRUCTION (12-02 review A1): a heading is `#+(?!#)` \u2014 the WHOLE run of `#`, never
+# a prefix of it \u2014 so a run of n `#` splits into markers exactly one way. The earlier `#+` inside
+# the repeated group could split it 2^n ways and backtracked catastrophically on a line of `#`
+# with no label after it (26 `#` \u2248 10 s, 40 unbounded \u2014 the whole server stalled on one
+# specialist's output). Every other marker is one character or `\d+` closed by `.`/`)`, which
+# also splits one way. tests/test_regex_timing.py holds a 200-character adversarial line per
+# model-text regex to < 50 ms.
 _HORIZON_LABEL_LINE_RE = _re.compile(
-    r"^[ \t]*(?:(?:#+|>|[-*+\u2022]|\d+[.)])[ \t]*)*(?:\*\*|`)?HORIZON_ITEMS(?:\*\*|`)?"
+    r"^[ \t]*(?:(?:#+(?!#)|>|[-*+\u2022]|\d+[.)])[ \t]*)*(?:\*\*|`)?HORIZON_ITEMS(?:\*\*|`)?"
     r"[ \t]*:(?:\*\*|`)?[ \t]*(?P<value>[^\n]*)$",
     _re.M)
 # A value that only says "nothing found" (12-01 verification N1 — the earlier "first word, any
@@ -7911,15 +7943,25 @@ _HORIZON_LABEL_LINE_RE = _re.compile(
 # bus pass expires 2026-12-31", "nothing urgent, though the passport expires 2027-02-01",
 # "none, but see below"). A placeholder is: empty or wrapper punctuation only; or the word
 # none / no / nothing / n/a / nil / null / empty as a WHOLE word — not the `No-`/`No.`/`No/`
-# start of a noun — optionally followed by a short tail with no digit and no contrast word
-# (`_HORIZON_TAIL_CONTRAST`). Anything else is content, recorded as unmatched.
+# start of a noun — optionally followed by a tail made ONLY of the closed phrases in
+# `_HORIZON_TAIL_PHRASES` and placeholder words. Anything else is content, recorded as unmatched.
+# A closed list since 12-02 (review A7): the earlier "short tail with no digit and no contrast
+# word" still dropped "no, car MOT due in March", "None. Boiler service overdue" and "nothing
+# new - tax return due end of January".
 _HORIZON_PLACEHOLDER_HEAD = _re.compile(
     r"^[\s(\[{*_`\"'.\-\u2014\u2013]*"
     r"(?:(?P<word>none|no|nothing|n/a|nil|null|empty)(?![-./]?\w)(?P<tail>.*))?$",
     _re.I | _re.S)
-_HORIZON_TAIL_CONTRAST = _re.compile(
-    r"\b(?:but|though|although|except|however|apart\s+from|other\s+than)\b", _re.I)
-_HORIZON_TAIL_MAX = 60
+_HORIZON_PLACEHOLDER_WORDS = frozenset({"none", "no", "nothing", "n/a", "nil", "null", "empty"})
+# The closed list a placeholder's tail may be built from, in any order and combination ("none
+# found this week", "nothing new to report right now", "N/A — nothing found"). Longest first,
+# so "new items" is taken whole before "new".
+_HORIZON_TAIL_PHRASES = tuple(sorted(
+    (p.split() for p in ("found", "new", "new items", "items", "this week", "today", "to report",
+                         "needed", "upcoming", "pending", "at the moment", "right now")),
+    key=len, reverse=True))
+# Separators between tail words. "n/a" keeps its slash; nothing else is a word character.
+_HORIZON_TAIL_SEP = _re.compile(r"[^\w/]+")
 
 
 def _is_horizon_placeholder(value: str) -> bool:
@@ -7929,9 +7971,17 @@ def _is_horizon_placeholder(value: str) -> bool:
         return False
     if m.group("word") is None:
         return True                                   # empty, or wrapper punctuation only
-    tail = m.group("tail") or ""
-    return (len(tail.strip()) <= _HORIZON_TAIL_MAX and not _re.search(r"\d", tail)
-            and not _HORIZON_TAIL_CONTRAST.search(tail))
+    words = [w for w in _HORIZON_TAIL_SEP.split((m.group("tail") or "").lower()) if w]
+    i = 0
+    while i < len(words):
+        if words[i] in _HORIZON_PLACEHOLDER_WORDS:
+            i += 1
+            continue
+        phrase = next((p for p in _HORIZON_TAIL_PHRASES if words[i:i + len(p)] == p), None)
+        if phrase is None:
+            return False                              # a word outside the closed list: content
+        i += len(phrase)
+    return True
 
 
 # The next labelled field (`WISDOM_PROPOSAL:`, `**NEXT:**`) — the label was left empty.
@@ -8519,20 +8569,103 @@ def _parse_specialists(coord_output: str) -> list:
 
 
 def _specialists_parsed(coord_output: str) -> list | None:
-    """SPECIALISTS_TO_CALL as a list — [] when the Coordinator said no one — or None when there
-    is no parseable list at all: the line absent, its JSON cut off or malformed. The one place
-    that tells "route to no one" from "the routing was lost" (_run_coordinator)."""
-    match = _re.search(r'SPECIALISTS_TO_CALL:\s*```json\s*(.*?)```', coord_output or "", _re.DOTALL)
-    if not match:
-        match = _re.search(r'SPECIALISTS_TO_CALL:\s*(\[.*?\])\s*(?:\n\n|\Z)', coord_output or "",
-                           _re.DOTALL)
-    if not match:
-        return None
+    """SPECIALISTS_TO_CALL as a list — [] when the Coordinator said no one (`[]`, or a null-ish
+    value: none / no / n/a / nil …, any tail) — or None when there is no parseable list at all:
+    the label absent, its JSON cut off or malformed. The one place that tells "route to no one"
+    from "the routing was lost" (_run_coordinator); every reader goes through it."""
+    state, value = _specialists_field(coord_output)
+    return value if state in ("list", "none") else None
+
+
+# SPECIALISTS_TO_CALL as a LABEL: at the start of its line, after optional whitespace and ONE
+# marker a model puts before a field (a bullet, a numbered item, a heading, a quote), with bold,
+# underscores or a backtick around the label or its colon. A mention inside a sentence
+# ("…so SPECIALISTS_TO_CALL: stays empty") is not a label (12-02 review A2). `q`: the quoted
+# key of a JSON object (`"SPECIALISTS_TO_CALL": …`), which is never dispatched from — it is
+# routing written in a shape the readers do not take, so it reads as lost (one retry), never
+# as a decision. One optional marker, no nested repetition: linear (tests/test_regex_timing.py).
+_SPECIALISTS_LABEL_RE = _re.compile(
+    r'^[ \t]*(?:(?:[-*+•>]|\d+[.)]|#{1,6})[ \t]*)?(?:\*\*|__|`)?(?P<q>")?'
+    r'SPECIALISTS_TO_CALL"?(?:\*\*|__|`)?[ \t]*:(?:\*\*|__|`)?[ \t]*', _re.M)
+# A null-ish first word on the label's line (or the next line) is an explicit decision.
+_SPECIALISTS_NULL_WORDS = frozenset({"none", "no", "n/a", "na", "nil", "null", "nobody",
+                                     "nothing", "empty"})
+# A fence opener: ``` with any tag (json, JSON, none) and nothing else on its line.
+_FENCE_OPENER_RE = _re.compile(r"```[\w.+-]*[ \t]*$")
+
+
+def _specialists_field(text: str | None) -> tuple[str, list | None]:
+    """How the package states its routing: ("list", [...]) | ("none", []) — an explicit
+    decision | ("lost", None) — written but unreadable | ("absent", None) — no label.
+
+    The value is read from the first unquoted label: a JSON list on the label's own line or
+    the lines after it (decoded with raw_decode from its "[", so a single newline or another
+    field after it does not matter), or the fenced block immediately after the label (any tag,
+    or none). Bold, backticks and underscores around the value are markup."""
+    text = text or ""
+    quoted = False
+    for m in _SPECIALISTS_LABEL_RE.finditer(text):
+        if m.group("q"):
+            quoted = True
+            continue
+        return _specialists_value(text, m.end())
+    return ("lost", None) if quoted else ("absent", None)
+
+
+def _specialists_value(text: str, pos: int) -> tuple[str, list | None]:
+    """The value after a SPECIALISTS_TO_CALL label ending at `pos` (see _specialists_field)."""
+    eol = text.find("\n", pos)
+    eol = len(text) if eol == -1 else eol
+    line = text[pos:eol]
+    if not line.strip():
+        # Nothing on the label's line: the value is the next non-blank line.
+        nxt = eol
+        while nxt < len(text):
+            end = text.find("\n", nxt + 1)
+            end = len(text) if end == -1 else end
+            if text[nxt:end].strip():
+                break
+            nxt = end
+        if nxt >= len(text):
+            return "lost", None
+        pos = nxt + 1 if text[nxt] == "\n" else nxt
+        eol = text.find("\n", pos)
+        eol = len(text) if eol == -1 else eol
+        line = text[pos:eol]
+        # A bullet before a null-ish word ("- none") is a list item's markup.
+        lead = len(line) - len(line.lstrip(" \t-*+•>"))
+    else:
+        lead = 0
+    stripped_line = line.strip()
+    if _FENCE_OPENER_RE.fullmatch(stripped_line):
+        body_start = eol + 1
+        close = text.find("```", body_start)
+        body = text[body_start:close if close != -1 else len(text)]
+        return _specialists_decode(body.strip(), 0)
+    # Markup before the value: bold, underscores, backticks, quotes.
+    i = pos + lead
+    while i < eol and text[i] in " \t*_`\"'":
+        i += 1
+    if i < eol and text[i] in "[{":
+        return _specialists_decode(text, i)
+    first = _re.split(r"[\s,.;:!?)\]—–*_`\"']+|-(?!\w)", text[i:eol].strip(), 1)[0]
+    if first.lower() in _SPECIALISTS_NULL_WORDS:
+        return "none", []
+    from tools.logger import is_null_ish
+    if is_null_ish(text[i:eol].strip()):
+        return "none", []
+    return "lost", None
+
+
+def _specialists_decode(text: str, i: int) -> tuple[str, list | None]:
+    if not text[i:].lstrip().startswith("["):
+        return "lost", None
+    i += len(text[i:]) - len(text[i:].lstrip())
     try:
-        parsed = json.loads(match.group(1).strip())
+        value, _end = json.JSONDecoder().raw_decode(text, i)
     except json.JSONDecodeError:
-        return None
-    return parsed if isinstance(parsed, list) else None
+        return "lost", None
+    return ("list", value) if isinstance(value, list) else ("lost", None)
 
 
 # --- The Coordinator's package written as ONE JSON object -----------------------------------
@@ -8570,10 +8703,53 @@ def _package_scalar(value) -> str:
     return "" if value is None else str(value)
 
 
+def _package_pairs(pairs: list) -> dict:
+    """object_pairs_hook: a JSON object as a dict that keeps exact duplicate keys apart, so a
+    duplicated SPECIALISTS_TO_CALL can be judged (_package_fields) rather than last-one-wins."""
+    out: dict = {}
+    for k, v in pairs:
+        if k in out:
+            out.setdefault(_DUPLICATE_KEYS, []).append((k, v))
+        else:
+            out[k] = v
+    return out
+
+
+_DUPLICATE_KEYS = "\x00duplicates"
+
+
+def _without_duplicates(value):
+    """A decoded value with the duplicate-key record dropped at every level (it is kept only on
+    the package object itself, for _package_fields) — a nested object keeps its first value."""
+    if isinstance(value, dict):
+        return {k: _without_duplicates(v) for k, v in value.items() if k != _DUPLICATE_KEYS}
+    if isinstance(value, list):
+        return [_without_duplicates(v) for v in value]
+    return value
+
+
+def _has_package_key(obj) -> bool:
+    return isinstance(obj, dict) and bool(
+        {_package_key(k) for k in obj if k != _DUPLICATE_KEYS} & set(_COORD_PACKAGE_KEYS))
+
+
+def _unwrap_package(obj):
+    """A single wrapper — `{"package": {...}}`, one key whose value is a package object — is
+    unwrapped; anything else is returned as it is."""
+    if isinstance(obj, dict):
+        keys = [k for k in obj if k != _DUPLICATE_KEYS]
+        if len(keys) == 1 and _has_package_key(obj[keys[0]]):
+            return obj[keys[0]]
+    return obj
+
+
 def _package_object(text: str) -> tuple[dict, int, int] | None:
-    """The first JSON object in `text` that carries at least one package key, with its span —
-    None when there is none (a line-form package, prose, or an object cut off mid-way)."""
-    decoder = json.JSONDecoder()
+    """The package written as a JSON object, with its span — None when there is none (a
+    line-form package, prose, or an object cut off mid-way). Every top-level object that
+    decodes is considered; one carrying SPECIALISTS_TO_CALL is preferred over one that only
+    carries other package keys (12-02 review A3), and a single wrapper is unwrapped."""
+    decoder = json.JSONDecoder(object_pairs_hook=_package_pairs)
+    found: list[tuple[dict, int, int]] = []
     i = text.find("{")
     while i != -1:
         try:
@@ -8581,10 +8757,58 @@ def _package_object(text: str) -> tuple[dict, int, int] | None:
         except json.JSONDecodeError:
             i = text.find("{", i + 1)
             continue
-        if isinstance(obj, dict) and {_package_key(k) for k in obj} & set(_COORD_PACKAGE_KEYS):
-            return obj, i, end
+        obj = _unwrap_package(obj)
+        if _has_package_key(obj):
+            found.append((obj, i, end))
         i = text.find("{", end)
-    return None
+    for obj, i, end in found:
+        if "SPECIALISTS_TO_CALL" in {_package_key(k) for k in obj if k != _DUPLICATE_KEYS}:
+            return obj, i, end
+    return found[0] if found else None
+
+
+def _package_fields(obj: dict) -> dict:
+    """The object's fields under their normalised keys, first one winning — except
+    SPECIALISTS_TO_CALL, where a non-empty list wins over an empty or missing one wherever it
+    sits among duplicates (an exact duplicate key, or two spellings of the same key)."""
+    pairs = [(k, v) for k, v in obj.items() if k != _DUPLICATE_KEYS] + list(
+        obj.get(_DUPLICATE_KEYS) or [])
+    fields: dict[str, object] = {}
+    for k, v in pairs:
+        key = _package_key(k)
+        v = _without_duplicates(v)
+        if not _PACKAGE_KEY_RE.match(key):
+            continue
+        if key not in fields:
+            fields[key] = v
+        elif key == "SPECIALISTS_TO_CALL" and not (isinstance(fields[key], list) and fields[key]) \
+                and isinstance(v, (list, dict)) and v:
+            fields[key] = v
+    return fields
+
+
+# A labelled line-form field of the package's own, at the start of a line (any of the markup
+# _SPECIALISTS_LABEL_RE takes). A reply carrying one is a line-form package: an object inside it
+# is a quoted value, never the routing (12-02 review A3).
+_PACKAGE_LABEL_RE = _re.compile(
+    r"^[ \t]*(?:(?:[-*+\u2022>]|\d+[.)]|#{1,6})[ \t]*)?(?:\*\*|__|`)?(?:"
+    + "|".join(_COORD_PACKAGE_KEYS) + r")(?:\*\*|__|`)?[ \t]*:", _re.M)
+
+
+def _fence_span(text: str, start: int, end: int) -> tuple[int, int]:
+    """(start, end) widened to the fence around text[start:end] when there is one — an opener
+    line (``` and any tag) just before it and a closing ``` just after; unchanged otherwise.
+    Plain string work: no regex runs over the reply here."""
+    head = text[:start].rstrip(" \t\n")
+    line_start = head.rfind("\n") + 1
+    opener = head[line_start:].strip()
+    tail = text[end:]
+    tail_stripped = tail.lstrip(" \t\n")
+    if opener.startswith("```") and _FENCE_OPENER_RE.fullmatch(opener) \
+            and tail_stripped.startswith("```"):
+        new_start = line_start + (len(head[line_start:]) - len(head[line_start:].lstrip()))
+        return new_start, end + (len(tail) - len(tail_stripped)) + 3
+    return start, end
 
 
 def _render_package_field(key: str, value) -> list[str]:
@@ -8598,7 +8822,9 @@ def _render_package_field(key: str, value) -> list[str]:
         if not isinstance(value, list):
             # Not a list: kept visible and unparseable, so _run_coordinator's net sees it.
             return [f"SPECIALISTS_TO_CALL: {_package_scalar(value)}"]
-        return [f"SPECIALISTS_TO_CALL:\n```json\n{json.dumps(value, indent=2, ensure_ascii=False)}\n```"]
+        # One line of JSON (12-02 review A3): a ``` inside a directive cannot close a fence it
+        # is not in, and _specialists_field decodes it from its "[" whatever follows.
+        return [f"SPECIALISTS_TO_CALL: {json.dumps(value, ensure_ascii=False)}"]
     if value is None or value == "":
         return []
     if key in _COORD_INLINE_JSON_KEYS:
@@ -8637,30 +8863,27 @@ def _render_package_field(key: str, value) -> list[str]:
 def _normalise_coord_package(text: str) -> tuple[str, bool]:
     """(package in the line form every reader expects, whether it was rewritten).
 
-    Rewrites only a package written as one JSON object (optionally fenced, optionally with
-    prose around it) whose keys include a known package field — a package whose routing
-    already parses is returned untouched, as is anything else. Fields come out in the
-    template's order, unknown keys after them; the prose around the object is kept."""
+    Rewrites only a package written as ONE JSON object — the whole reply apart from an
+    optional fence and whitespace, or an object in a reply that carries no labelled line-form
+    field of its own (prose around it is kept). A reply with a labelled field (RESOLVED_INTENT:
+    …) is a line-form package, and an object in it — one quoted inside a field value — is never
+    read as the routing (12-02 review A3). A package whose routing already parses is returned
+    untouched. Fields come out in the template's order, unknown keys after them, each followed
+    by a blank line; SPECIALISTS_TO_CALL as one line of JSON."""
     if not text or _specialists_parsed(text) is not None:
         return text, False
     found = _package_object(text)
     if found is None:
         return text, False
     obj, start, end = found
-    fields: dict[str, object] = {}
-    for k, v in obj.items():
-        key = _package_key(k)
-        if _PACKAGE_KEY_RE.match(key) and key not in fields:
-            fields[key] = v
+    start, end = _fence_span(text, start, end)
+    if _PACKAGE_LABEL_RE.search(text[:start]) or _PACKAGE_LABEL_RE.search(text[end:]):
+        return text, False
+    fields = _package_fields(obj)
     ordered = [k for k in _COORD_PACKAGE_KEYS if k in fields] + \
               [k for k in fields if k not in _COORD_PACKAGE_KEYS]
     blocks = [line for k in ordered for line in _render_package_field(k, fields[k])]
-    # Take the fence around the object with it, so no stray ``` is left for a reader.
-    before = _re.search(r"```[A-Za-z]*[ \t]*\n?[ \t]*$", text[:start])
-    after = _re.match(r"[ \t]*\n?[ \t]*```", text[end:])
-    if before and after:
-        start, end = before.start(), end + after.end()
-    out = (text[:start] + "\n\n".join(blocks) + text[end:]).strip()
+    out = (text[:start] + "\n\n".join(blocks) + "\n\n" + text[end:]).strip()
     return out, True
 
 
@@ -8823,20 +9046,15 @@ def _dispatch_from_coordinator(
     import re as _re
     import threading
 
-    match = _re.search(r'SPECIALISTS_TO_CALL:\s*```json\s*(.*?)```', coord_output, _re.DOTALL)
-    if not match:
-        match = _re.search(r'SPECIALISTS_TO_CALL:\s*(\[.*?\])\s*(?:\n\n|\Z)', coord_output, _re.DOTALL)
-    specialists: list = []
-    if not match:
+    # The one reader (_specialists_field), so what dispatches is what _run_coordinator judged:
+    # this used its own regex until 12-02, which missed `[...]` followed by a single newline —
+    # a list the retry logic had already read as routed, so nobody was dispatched (review A2).
+    _sp_state, _sp_value = _specialists_field(coord_output)
+    specialists: list = _sp_value if _sp_state == "list" else []
+    if _sp_state == "absent":
         _trace("[PIPELINE] SPECIALISTS_TO_CALL not found — no specialists dispatched")
-    else:
-        try:
-            specialists = json.loads(match.group(1).strip())
-        except json.JSONDecodeError as e:
-            logger.warning(f"[PIPELINE] SPECIALISTS_TO_CALL JSON parse error: {e}")
-            specialists = []
-    if not isinstance(specialists, list):
-        specialists = []
+    elif _sp_state == "lost":
+        logger.warning("[PIPELINE] SPECIALISTS_TO_CALL unreadable — no specialists dispatched")
     # The code-added marker is code's to set, never the Coordinator's.
     specialists = [{k: v for k, v in sp.items() if k != _CODE_ADDED_KEY}
                    if isinstance(sp, dict) else sp for sp in specialists]
@@ -9962,7 +10180,12 @@ def _run_coordinator(coord_input: str, persona: str | None, provider: str | None
     wrote = sorted({tc.name for turn in (first.turns if first else []) for tc in turn.tool_calls
                     if tc.name not in _COORD_RETRY_SAFE_TOOLS})
     note = {"first_finish": finish, "specialists": lost, "retried": False}
-    if wrote:
+    if first is None:
+        # No record of the first attempt: what it ran cannot be read, so the write guard above
+        # would be void — a retry could repeat a write (12-02 review A5).
+        outcome = ("not retried — the first attempt left no trace record, so whether it ran a "
+                   "write cannot be checked")
+    elif wrote:
         outcome = f"not retried — the first attempt ran {', '.join(wrote)}"
     else:
         note["retried"] = True
@@ -9971,7 +10194,8 @@ def _run_coordinator(coord_input: str, persona: str | None, provider: str | None
             retry = _coord_package(_run_single_agent(
                 "coordinator", coord_input, persona=persona, provider=provider,
                 attachments=attachments, history=_coord_history(history),
-                thinking_budget=_COORD_RETRY_THINKING_BUDGET), t)
+                thinking_budget=_COORD_RETRY_THINKING_BUDGET,
+                max_output_tokens=_COORD_RETRY_OUTPUT_TOKENS), t)
             note["retry_finish"] = _record_finish(_latest_record("coordinator", since))
             parsed = _specialists_parsed(retry)
             note["retry_parsed"] = parsed is not None
@@ -10024,26 +10248,12 @@ def _coord_package(raw: str, t=None) -> str:
     return out
 
 
-# The value on SPECIALISTS_TO_CALL's own line, if any ("none", "[]", a cut `[{…`); the optional
-# quote covers the object form's `"SPECIALISTS_TO_CALL": …` when that object did not parse.
-_SPECIALISTS_INLINE_RE = _re.compile(r'SPECIALISTS_TO_CALL"?[ \t]*:[ \t]*(\S[^\n]*)?')
-
-
 def _specialists_line_lost(out: str) -> bool:
-    """True when SPECIALISTS_TO_CALL is written but its list cannot be read — the routing was
-    lost, not decided. Absent, and a null-ish value on the line ("none", "N/A"), are decisions:
-    False (`[]` parses upstream). Called only when _specialists_parsed is None."""
-    m = _SPECIALISTS_INLINE_RE.search(out or "")
-    if not m:
-        return False
-    value = (m.group(1) or "").strip().strip("`*_\"', ").strip()
-    # A list or object opened and not closed is lost routing — and is_null_ish would read a
-    # bare "[" as empty brackets.
-    if value and value[0] not in "[{":
-        from tools.logger import is_null_ish
-        if is_null_ish(value):
-            return False
-    return True
+    """True when SPECIALISTS_TO_CALL is written as a label but its list cannot be read — the
+    routing was lost, not decided (_specialists_field). Absent, `[]` and a null-ish value
+    ("none", "- none" on the next line, "none needed — casual greeting") are decisions: False.
+    Only a label at the start of a line counts; a mention inside RESOLVED_INTENT does not."""
+    return _specialists_field(out)[0] == "lost"
 
 
 def run_pipeline_session(user_input: str,

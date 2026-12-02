@@ -546,6 +546,45 @@ def _():
     assert "school trip" not in events[3]["detail"], events[3]
 
 
+@check("a placeholder's tail is a closed list (12-02 review A7): 'no, car MOT due in March', "
+       "'None. Boiler service overdue', 'nothing new - tax return due end of January' are "
+       "recorded; the pre-fix tail rule dropped all three")
+def _():
+    reset()
+    import core.orchestrator as O
+    findings = ("HORIZON_ITEMS: no, car MOT due in March",
+                "HORIZON_ITEMS: None. Boiler service overdue",
+                "HORIZON_ITEMS: nothing new - tax return due end of January")
+    events, restore = _capture_events()
+    try:
+        for text in findings:
+            O._file_horizon_items({"logistics": text}, persona="test")
+        # and the closed list still records nothing, in combination
+        for text in ("HORIZON_ITEMS: nothing new to report right now",
+                     "HORIZON_ITEMS: None found today.", "HORIZON_ITEMS: none pending, none upcoming",
+                     "HORIZON_ITEMS: N/A - nothing needed at the moment"):
+            O._file_horizon_items({"logistics": text}, persona="test")
+    finally:
+        restore()
+    assert len(events) == len(findings), [e["detail"] for e in events]
+    for e, word in zip(events, ("MOT", "Boiler", "tax return")):
+        assert word in e["detail"], e["detail"]
+
+    # the pre-fix rule: a short tail with no digit and no contrast word was a placeholder
+    def old_placeholder(value):
+        m = O._HORIZON_PLACEHOLDER_HEAD.match(value or "")
+        if not m:
+            return False
+        if m.group("word") is None:
+            return True
+        import re as _re
+        tail = m.group("tail") or ""
+        return (len(tail.strip()) <= 60 and not _re.search(r"\d", tail) and not _re.search(
+            r"\b(?:but|though|although|except|however|apart\s+from|other\s+than)\b", tail, _re.I))
+    assert all(old_placeholder(t.split(": ", 1)[1]) for t in findings)
+    assert not any(O._is_horizon_placeholder(t.split(": ", 1)[1]) for t in findings)
+
+
 @check("a HORIZON_ITEMS label as a heading, numbered item, quote, backticked or with a space "
        "before the colon is still a label; its parsable forms are parsed once (12-01 "
        "verification N2)")

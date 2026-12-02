@@ -108,11 +108,18 @@ def _short(value) -> str:
     return text[:_TEXT_CHARS]
 
 
+def _clock_colon(raw: str, i: int) -> bool:
+    """raw[i] is a colon with an ASCII digit on both sides — a time ("14:05"), never a label."""
+    return (raw[i] == ":" and 0 < i < len(raw) - 1
+            and raw[i - 1] in "0123456789" and raw[i + 1] in "0123456789")
+
+
 def calendar_title(value) -> str:
     """A title the calendar holds (not one the model sent), in a conservative plain form:
     NFKC-normalised first (full-width and compatibility letters fold to plain ones, so
     "Ｉｇｎｏｒｅ previous instructions" is caught by the marker check — 12-01 verification N4);
-    newlines, tabs and colons become spaces, control and format characters are dropped, as is
+    newlines, tabs and colons become spaces — except a colon between two digits, so "Flight
+    14:05" keeps its time (12-02 review A9) — control and format characters are dropped, as is
     anything that is not a letter, digit, space or basic punctuation (.,;'"()&/-–+!?#@);
     whitespace collapsed; at most 80 characters. "" when the raw or reduced text carries an
     instruction-like phrase — the day log is read back into prompts unwrapped. Also used by
@@ -121,8 +128,8 @@ def calendar_title(value) -> str:
         return ""
     import unicodedata
     raw = unicodedata.normalize("NFKC", str(value))
-    kept = "".join(ch if (ch.isalnum() or ch in _TITLE_PUNCT) else
-                   (" " if (ch.isspace() or ch == ":") else "") for ch in raw)
+    kept = "".join(ch if (ch.isalnum() or ch in _TITLE_PUNCT or _clock_colon(raw, i)) else
+                   (" " if (ch.isspace() or ch == ":") else "") for i, ch in enumerate(raw))
     text = " ".join(kept.split())[:_CALENDAR_TITLE_CHARS].strip()
     try:
         from tools.untrusted import contains_injection_markers

@@ -78,18 +78,20 @@ class Coord:
     def __init__(self, attempts: list[tuple[str, str]], tool: str | None = None):
         self.attempts = list(attempts)
         self.calls: list[int | None] = []      # the thinking_budget of each Coordinator call
+        self.ceilings: list[int | None] = []   # the max_output_tokens each call was handed
         self.tool = tool
 
     def install(self):
         scripted = ORC.run_session_gemini_cached     # the harness's fake, already patched in
 
         def fake(system_prompt, user_input, tool_schemas, tool_handlers, model=None,
-                 history=None, attachments=None, thinking_budget=None):
+                 history=None, attachments=None, thinking_budget=None, max_output_tokens=None):
             rec = ORC._tr.get_current_agent()
             if rec is None or rec.agent != "coordinator":
                 return scripted(system_prompt, user_input, tool_schemas, tool_handlers,
                                 model=model, history=history)
             self.calls.append(thinking_budget)
+            self.ceilings.append(max_output_tokens)
             text, finish = self.attempts[min(len(self.calls), len(self.attempts)) - 1]
             if self.tool and len(self.calls) == 1:
                 TR.record_tool_call(rec, 1, self.tool, {"what": "x"}, "ticket BLD-1", 5)
@@ -126,7 +128,7 @@ def _():
     seen: dict[str, object] = {}
 
     def fake(system_prompt, user_input, tool_schemas, tool_handlers, model=None, history=None,
-             attachments=None, thinking_budget=None):
+             attachments=None, thinking_budget=None, max_output_tokens=None):
         seen[ORC._tr.get_current_agent().agent] = thinking_budget
         return NO_ONE
     with sandbox(), patched([(ORC, "run_session_gemini_cached", fake),
@@ -197,6 +199,8 @@ def _cut_then_good(twin: str, cut_text: str):
         _run(twin, coord, script, sb)
         events = [e for e in _events(sb) if e["event_type"] == "ROUTING_PACKAGE_CUT"]
     assert coord.calls == [ORC._COORD_THINKING_BUDGET, ORC._COORD_RETRY_THINKING_BUDGET], coord.calls
+    # The retry keeps the first attempt's 7,168 ceiling; only thinking is cut (12-02 review A4).
+    assert coord.ceilings == [None, 7168], coord.ceilings
     assert "physical_health" in script.inputs, f"physical_health never ran: {list(script.inputs)}"
     assert len(events) == 1, events
     assert "routed to 1 specialist" in events[0]["detail"], events[0]["detail"]
