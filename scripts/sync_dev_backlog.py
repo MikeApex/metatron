@@ -131,7 +131,11 @@ MACHINE_TYPES = {"TOOL_DENIED", "RULE_CONFLICT", "SELF_APPLIED", "UNGROUNDED_ANS
                  # stopped at the output ceiling with no parseable SPECIALISTS_TO_CALL, so the
                  # turn would have run with no specialist — no medication check, no clinical
                  # flag. Retried once; the detail says whether the retry routed.
-                 "ROUTING_PACKAGE_CUT"}
+                 "ROUTING_PACKAGE_CUT",
+                 # 2026-12-02, same place: a package that finished NORMALLY with
+                 # SPECIALISTS_TO_CALL written but unreadable — the same loss, a different
+                 # finish. Retried once the same way.
+                 "ROUTING_PACKAGE_MALFORMED"}
 
 WANTED = USER_TYPES | MACHINE_TYPES
 
@@ -214,6 +218,7 @@ LABELS = {
     "FILLER_PHRASE": "a reply used a filler phrase the rules forbid",
     "GOAL_TURN_MULTI_QUESTION": "a goal turn asked several questions at once",
     "ROUTING_PACKAGE_CUT": "the routing was cut off — specialists may not have run",
+    "ROUTING_PACKAGE_MALFORMED": "the routing could not be read — specialists may not have run",
 }
 
 ROOT = Path(__file__).resolve().parent.parent
