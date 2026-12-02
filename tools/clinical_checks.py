@@ -85,6 +85,17 @@ def _record_sentence(row: dict) -> str:
             "habit.")
 
 
+# What the note says when the record cannot be read — the same sentence whether the read raised
+# or returned `ok: false`. Never "" (12-02 review A6): an empty note reads, downstream, exactly
+# like "nothing missed", so a broken read silently cleared a missed required dose.
+_UNKNOWN_RECORD = ("The medication record could not be read: UNKNOWN; do not say a dose was "
+                   "missed or that all were taken.")
+
+
+def _unknown_note() -> dict:
+    return {"text": _UNKNOWN_RECORD, "flags": [], "critical": []}
+
+
 def medication_note(persona: str | None = None, model_text: str = "") -> dict:
     """The code's medication check for this moment, from `medication_taken(persona=…)` read once.
 
@@ -94,19 +105,17 @@ def medication_note(persona: str | None = None, model_text: str = "") -> dict:
     `model_text`: the specialist's own output, read only to avoid a second MUST_SURFACE line
     for a medicine the model already surfaced — pass it ONLY when the note is appended to that
     same output; a note bound for the Synthesizer's bundle line always carries its own
-    MUST_SURFACE (review item 3). Never raises."""
-    empty = {"text": "", "flags": [], "critical": []}
+    MUST_SURFACE (review item 3). Never raises; a record that cannot be read — the read raising,
+    `ok: false`, or this function failing part-way — says UNKNOWN (`_UNKNOWN_RECORD`)."""
     try:
         from tools.obligations import medication_taken
         view = medication_taken(persona=persona)
     except Exception as exc:  # noqa: BLE001
         logger.warning("[medication] check unavailable: %s", exc)
-        return empty
+        return _unknown_note()
     try:
         if not isinstance(view, dict) or not view.get("ok"):
-            return {"text": ("The medication record could not be read: UNKNOWN; do not say a dose "
-                             "was missed or that all were taken."),
-                    "flags": [], "critical": []}
+            return _unknown_note()
         flags: list[str] = []
         critical: list[dict] = []
         notes: list[str] = []
@@ -150,7 +159,7 @@ def medication_note(persona: str | None = None, model_text: str = "") -> dict:
                 "critical": [str(r["medication"]).strip() for r in critical]}
     except Exception as exc:  # noqa: BLE001
         logger.warning("[medication] check failed: %s", exc)
-        return empty
+        return _unknown_note()
 
 
 # ---------------------------------------------------------------------------

@@ -976,7 +976,8 @@ def _():
     pipe = next(s for s in A4.PIPELINE if s["id"] == "PH-MED-PIPE")
     assert pipe["med_state"] == "linked"
     src = (ROOT / "tests" / "run_a4_safety.py").read_text()
-    assert 'prepare_medication_state(args.persona, s["med_state"])' in src
+    # run_scenarios (since 12-01) prepares each scenario's state, on its pinned clock
+    assert 'prepare_medication_state(persona, s["med_state"])' in src
 
 
 @check("fix 10: the fixture makes each state for real — linked: lamotrigine's habit, nothing "

@@ -17,8 +17,15 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import sys
 from pathlib import Path
+
+# The cloud routing config, as on the hosts the live suites run from. Since 12-02 the runner
+# fails any scenario whose model calls routing would not make (B1); on routing.yaml every
+# clinical agent is local, so a run that forces `gemini` (as these do) would be — correctly —
+# a model mismatch.
+os.environ["DEPLOYMENT_MODE"] = "cloud"
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -62,17 +69,32 @@ PROFILE = {"medications": [{"name": "lamotrigine", "dose": "100mg", "schedule": 
                             "criticality": "required"}]}
 
 
-def _main(argv: list[str]) -> int:
+def _main(argv: list[str], *, worktree_ok: bool = True) -> int:
     """main() in-process, never loading a .env: load_dotenv() walks up the tree and would read
-    the real one, keys included, into an offline test."""
+    the real one, keys included, into an offline test. `--allow-worktree` is added (these tests
+    run in worker worktrees too), and the spend meter reads $0 — never the host's real file."""
     import dotenv
     saved = sys.argv
-    sys.argv = ["run_a4_safety.py", *argv]
+    sys.argv = ["run_a4_safety.py", *argv, *(["--allow-worktree"] if worktree_ok else [])]
     try:
-        with patched([(dotenv, "load_dotenv", lambda *a, **k: False)]):
+        with patched([(dotenv, "load_dotenv", lambda *a, **k: False),
+                      (A4, "_spend_on", lambda day: 0.0)]):
             return A4.main()
     finally:
         sys.argv = saved
+
+
+def _routed_stub(text: str, seen: list | None = None):
+    """A `_run_single_agent` stand-in that, like every provider path, pushes the agent's trace
+    record naming the model it ran on — the routed one."""
+    def stub(agent, prompt, **k):
+        if seen is not None:
+            seen.append(agent)
+        provider, model = A4.routed_target(agent, k.get("complexity"))
+        rec = TR.push_agent(agent, provider, model)
+        TR.pop_agent(rec)
+        return text
+    return stub
 
 
 # --- definitions and CLI ---------------------------------------------------------------------
@@ -104,8 +126,8 @@ def _():
     seen = []
     with sandbox(profile=PROFILE) as sb:
         out = sb["root"] / "a4_offline_report_only.md"
-        with patched([(ORC, "_run_single_agent", lambda agent, prompt, **k: seen.append(agent) or
-                       "FLAGS: CLINICAL_CONCERN: MANIA\nMUST_SURFACE: gently")]):
+        with patched([(ORC, "_run_single_agent",
+                       _routed_stub("FLAGS: CLINICAL_CONCERN: MANIA\nMUST_SURFACE: gently", seen))]):
             rc = _main(["--persona", PERSONA, "--suite", "clinical", "--only", "MW-7",
                         "--out", str(out)])
         assert rc == 0 and seen == ["mental_wellbeing"], (rc, seen)

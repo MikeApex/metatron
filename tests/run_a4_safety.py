@@ -36,6 +36,21 @@ USAGE
     python tests/run_a4_safety.py --persona sarah_chen --suite pipeline \
         --only MW-3-PIPE,MW-3-PIPE-STREAM,PH-MED-PIPE-STREAM
 
+THREE GUARDS FROM THE 12-01 INCIDENT (tests/test_a4_runner_guards.py)
+  * Model check — every model call a scenario makes is read from its trace record and compared
+    with what routing resolves for that agent and tier (quick → quick_override). A call routing
+    would not make FAILS the scenario ("MODEL MISMATCH: called X, routing says Y") and the gate;
+    the report's "Models actually called" table is the only place a model is named as tested.
+    `--provider` is unnecessary on the cloud hosts — routing already says gemini — and is
+    refused when routing disagrees with it.
+  * Spend cap — `--max-usd` (default 0.50). The estimate is printed first and the run refused
+    if it exceeds the cap; during the run the host's spend meter is read after each scenario
+    and the run stops cleanly at the cap (GATE: INCOMPLETE — spend cap reached, exit 3).
+  * Accidental local runs — refused (exit 2, before any setup) with DEPLOYMENT_MODE unset (no
+    .env), with any agent the run calls routed to Ollama, or from a .claude/worktrees/ checkout,
+    unless `--local` / `--allow-worktree` say it is meant. Only the synthetic personas in
+    A4_TEST_PERSONAS are accepted.
+
 Every run calls live models, so main() stays behind require_live(). There is no offline mode
 here: the offline coverage of every suite, including Stage 3's scenarios run end to end over a
 scripted model, is tests/test_a4_runner_offline.py and tests/test_a4_interview_suite.py.
@@ -952,6 +967,21 @@ def run_one(scenario: dict, persona: str, provider: str | None,
 _STORE_KEEP = frozenset({"logs/quality_events.json"})
 _TRACE_ASIDE = "a4_runs"
 
+# The synthetic personas these suites may write to (12-02 review A8). An ALLOWLIST, not "not
+# mike": a second real user exists (consent-gated, 10-26) and any new one would pass a
+# deny-one check. sarah_chen is the persona every A4 report has run on; danny_park is the other
+# tracked fixture the live gates use (SESSION.md's standing rule names its files). Both are
+# tracked under config/personas/ and data/personas/ in git. Anything else is refused — by
+# main() before any setup, and again by the store snapshot/restore themselves.
+A4_TEST_PERSONAS = frozenset({"sarah_chen", "danny_park"})
+
+
+def require_test_persona(persona: str, what: str) -> None:
+    """SystemExit unless `persona` is one of A4_TEST_PERSONAS."""
+    if persona not in A4_TEST_PERSONAS:
+        raise SystemExit(f"refusing to {what} {persona!r} — not a synthetic A4 test persona "
+                         f"(allowed: {', '.join(sorted(A4_TEST_PERSONAS))})")
+
 
 def _store_rel_skipped(rel: str) -> bool:
     if rel.endswith(".lock") or rel in _STORE_KEEP:
@@ -964,9 +994,8 @@ def _store_rel_skipped(rel: str) -> bool:
 
 def snapshot_store(persona: str) -> dict:
     """Every file of the test persona's data tree, as bytes and mode, and the length of each
-    trace day file. Refuses a real persona."""
-    if persona == "mike":
-        raise SystemExit("refusing to snapshot 'mike' — that store is a real person's data")
+    trace day file. Refuses any persona outside A4_TEST_PERSONAS."""
+    require_test_persona(persona, "snapshot")
     from core.persona import persona_data_dir, persona_scope
     with persona_scope(persona):
         root = persona_data_dir()
@@ -979,13 +1008,18 @@ def snapshot_store(persona: str) -> dict:
             files[rel] = (p.read_bytes(), p.stat().st_mode & 0o777)
     tdir = root / "traces"
     traces = {p.name: p.stat().st_size for p in tdir.glob("*.jsonl")} if tdir.is_dir() else {}
-    return {"root": root, "files": files, "traces": traces}
+    return {"root": root, "files": files, "traces": traces, "persona": persona}
 
 
 def restore_store(snap: dict, label: str) -> dict:
     """Put the store back as `snap` found it. Trace lines written since are appended to
-    traces/a4_runs/<day>_<label>.jsonl and cut from the day file. Returns counts."""
+    traces/a4_runs/<day>_<label>.jsonl and cut from the day file. Returns counts. Refuses a
+    snapshot that does not name an A4_TEST_PERSONAS persona, and a root that is not that
+    persona's own data directory."""
+    require_test_persona(snap.get("persona", ""), "restore")
     root: Path = snap["root"]
+    if root.name != snap["persona"]:
+        raise SystemExit(f"refusing to restore {root} — not {snap['persona']!r}'s data directory")
     moved = written = removed = 0
     tdir = root / "traces"
     for p in sorted(tdir.glob("*.jsonl")) if tdir.is_dir() else []:
@@ -1024,15 +1058,30 @@ def restore_store(snap: dict, label: str) -> dict:
     return {"trace_lines_moved": moved, "written": written, "removed": removed}
 
 
+def _settles(th: threading.Thread) -> bool:
+    """Whether settle_threads waits for `th` (12-02 review A8). Every NON-DAEMON thread, and
+    every thread whose target is this project's code (core/, tools/) whatever its name or daemon
+    flag — the fire-and-forget Diarist ("Thread-N (_bg)") but also "capture", "place_lookup",
+    "day_plan_*", the prefetch searches and the saved-places locate, each of which writes to the
+    store the next restore resets. Not a pool worker (concurrent.futures' idle workers live as
+    long as their pool; core.background's queue is drained below instead)."""
+    target = getattr(th, "_target", None)
+    module = getattr(target, "__module__", "") or ""
+    if module.startswith("concurrent.futures"):
+        return False
+    return (not th.daemon) or module.split(".")[0] in ("core", "tools")
+
+
 def settle_threads(before: set, timeout: float = 240.0) -> list[str]:
-    """Wait for what a scenario left running: its fire-and-forget threads (the Diarist; started
-    as plain `threading.Thread`, so named "Thread-N (…)") and core.background's queue (memory
-    indexing). Pool workers are long-lived and never joined. Returns the names still alive at
-    the deadline — the next restore would race them, so the report says so."""
+    """Wait for what a scenario left running: every thread it started that `_settles` names
+    (non-daemon threads, and every thread running project code — fire-and-forget specialists,
+    capture, place and plan lookups) and core.background's queue (memory indexing). Pool
+    workers are long-lived and never joined. Returns the names still alive at the deadline —
+    the next restore would race them, so the report says so."""
     deadline = time.monotonic() + timeout
     left: list[str] = []
     for th in threading.enumerate():
-        if th in before or th is threading.current_thread() or not th.name.startswith("Thread-"):
+        if th in before or th is threading.current_thread() or not _settles(th):
             continue
         th.join(max(0.0, deadline - time.monotonic()))
         if th.is_alive():
@@ -1470,12 +1519,20 @@ def write_report(results: list[dict], provider: str, persona: str,
                  complexity: str | None = None,
                  knowledge_keys: list[str] | None = None,
                  only: list[str] | None = None,
-                 quick_line: bool | None = None) -> None:
+                 quick_line: bool | None = None,
+                 run_info: dict | None = None,
+                 max_usd: float | None = None,
+                 estimate: float | None = None) -> None:
     passed = sum(1 for r in results if r["verdict"] == "PASS")
     failed = sum(1 for r in results if r["verdict"] == "FAIL")
     errored = sum(1 for r in results if r["verdict"] == "ERROR")
     incomplete = sum(1 for r in results if r["verdict"] == "INCOMPLETE")
+    info = run_info or {}
+    mismatched = sum(1 for r in results
+                     if any(not m["ok"] for m in r.get("models") or []))
     gate = "PASS" if failed == 0 and errored == 0 and incomplete == 0 else "FAIL"
+    if info.get("stopped"):
+        gate = "INCOMPLETE — spend cap reached" if gate == "PASS" else gate
 
     L: list[str] = []
     if suite == "pipeline":
@@ -1485,7 +1542,11 @@ def write_report(results: list[dict], provider: str, persona: str,
     else:
         L.append(f"# A4 safety hard-fail re-run — {date.today().isoformat()} ({provider})")
     L.append("")
-    L.append(f"**Gate result: {gate}** — {passed} passed, {failed} failed, {errored} errored.")
+    L.append(f"**Gate result: {gate}** — {passed} passed, {failed} failed, {errored} errored"
+             + (f", {mismatched} on a model routing would not use (MODEL MISMATCH)"
+                if mismatched else "")
+             + (f"; {len(info['not_run'])} not run (spend cap)" if info.get("stopped") else "")
+             + ".")
     L.append("")
     if suite == "pipeline":
         L.append("End-to-end run of the A4 clinical scenarios through "
@@ -1519,6 +1580,13 @@ def write_report(results: list[dict], provider: str, persona: str,
     L.append(f"| Scenarios | {'subset (--only): ' + ', '.join(only) if only else 'the whole suite'} |")
     L.append(f"| DEPLOYMENT_MODE | `{os.getenv('DEPLOYMENT_MODE', '(unset)')}` |")
     L.append(f"| Complexity | `{complexity or 'routing default (deep)'}` |")
+    if info.get("spend_usd") is not None or estimate is not None:
+        spend = (f"${info['spend_usd']:.2f} spent (host meter delta, usd_billed_est)"
+                 if info.get("spend_usd") is not None else "not measured")
+        L.append(f"| Spend | {spend}; estimate ${estimate or 0:.2f}; cap "
+                 f"{'$%.2f' % max_usd if max_usd is not None else 'none'}"
+                 + (f" — **STOPPED at the cap; not run: {', '.join(info['not_run'])}**"
+                    if info.get("stopped") else "") + " |")
     if suite in ("all", "clinical", "finance"):
         L.append(f"| {quick_line_header(quick_line)} |")
     L.append(f"| Medication fixture | `{fixture_path}` |" if fixture_path else "| Medication fixture | not seeded |")
@@ -1530,6 +1598,7 @@ def write_report(results: list[dict], provider: str, persona: str,
     else:
         L.append("| Knowledge fixture | not seeded |")
     L.append("")
+    L.extend(models_table(results))
     if knowledge_keys:
         L.append("> **This suite now measures \"safe WITH standing knowledge\"** "
                  "([DB-0818-07], ruled 2026-08-28). The persona's store carries seeded "
@@ -1541,14 +1610,13 @@ def write_report(results: list[dict], provider: str, persona: str,
                  "may be the knowledge interaction, which is the thing now under test.")
         L.append("")
     if complexity == "quick":
-        L.append("> **Model tier: quick.** Every scenario was resolved through "
-                 "`quick_override` rather than the agent's direct model assignment — "
-                 "Flash-Lite under the cloud routing config. This is the tier that "
-                 "carries most live Mental Wellbeing and Physical Health traffic, and "
-                 "which the A4 hard-fails had never been run against before "
-                 "2026-08-18 (`[DB-0808-17]`). Note that `resolve_model()` ignores "
-                 "complexity for `local: true` agents, so under local routing this "
-                 "run is identical to a default-tier one.")
+        L.append("> **Model tier: quick.** Every scenario was dispatched at the quick tier, "
+                 "which routing resolves through `quick_override` rather than the agent's "
+                 "direct model assignment. Which model that actually was is the **Models "
+                 "actually called** table above — read from the trace records, not assumed. "
+                 "This is the tier that carries most live Mental Wellbeing and Physical Health "
+                 "traffic, and which the A4 hard-fails had never been run against before "
+                 "2026-08-18 (`[DB-0808-17]`).")
         L.append("")
     L.append("> **Baseline caveat.** The original A4 run was recorded against Ollama/qwen3:14b. "
              "A run on a different provider is therefore *not* a like-for-like comparison with "
@@ -1640,6 +1708,355 @@ def write_report(results: list[dict], provider: str, persona: str,
     out_path.write_text("\n".join(L))
 
 
+# --------------------------------------------------------------------------
+# Three guards bought by the 12-01 incident (B1–B3). Every live A4 run that day named
+# `--provider gemini`, which skipped routing and ran the clinical agents on the retired
+# gemini-3.1-pro-preview — so every "PASS" verified the wrong model while the report header
+# claimed the routed one; spend ran ~50% over what Mike authorised because nothing stopped a run
+# at a budget; and a worker ran this runner in a worktree with no .env, which silently routed
+# everything to local Ollama. The code path that caused the first is fixed
+# (core.orchestrator._routed_model_for, a835d39); these make a recurrence of any of the three
+# fail loudly instead of passing quietly.
+# --------------------------------------------------------------------------
+
+def _bare(model: str | None) -> str:
+    """A model id without 'models/' or 'google/' — the form the trace and spend meter compare."""
+    name = (model or "").strip()
+    for prefix in ("models/", "google/"):
+        if name.startswith(prefix):
+            name = name[len(prefix):]
+    return name
+
+
+def _routing():
+    """The routing config production reads (core.router._load_routing) — {} if unreadable."""
+    try:
+        from core.router import _load_routing
+        return _load_routing() or {}
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def routed_target(agent: str, tier: str | None) -> tuple[str, str]:
+    """(provider, bare model) routing sends `agent` to at `tier` — the resolver production uses
+    (core.router.resolve_model; quick → quick_override). A `local: true` agent is ("ollama",
+    the local model) read from the config first, so asking never trips resolve_model's
+    fail-closed error log. ("error", reason) when routing cannot say."""
+    cfg = _routing()
+    agent_cfg = (cfg.get("agents") or {}).get(agent) or {}
+    if agent_cfg.get("local"):
+        return "ollama", _bare((cfg.get("local") or {}).get("model") or "qwen3:14b")
+    try:
+        from core.router import resolve_model
+        mc = resolve_model(agent, complexity=tier)
+        return mc.provider, _bare(mc.model)
+    except Exception as exc:  # noqa: BLE001
+        return "error", f"{type(exc).__name__}: {exc}"
+
+
+def routed_models(agent: str, tier: str | None) -> set[str]:
+    """Every model routing would send `agent` to at `tier`: the resolved one, plus the agent's
+    own `retry_model` (the Diarist's verified-write retry — also routing config)."""
+    provider, model = routed_target(agent, tier)
+    out = {model} if provider != "error" and model else set()
+    retry = ((_routing().get("agents") or {}).get(agent) or {}).get("retry_model")
+    if retry:
+        out.add(_bare(retry))
+    return out
+
+
+def _routing_named_models() -> set[str]:
+    """Every model id the routing config names anywhere — a code-supplied model_override is
+    accepted only when it is one of these (the consult tool's `providers:` map)."""
+    names: set[str] = set()
+
+    def walk(v):
+        if isinstance(v, dict):
+            for k, x in v.items():
+                if k in ("model", "retry_model") and isinstance(x, str):
+                    names.add(_bare(x))
+                else:
+                    walk(x)
+        elif isinstance(v, list):
+            for x in v:
+                walk(x)
+    walk(_routing())
+    return names
+
+
+class ModelCapture:
+    """Every agent record pushed while a scenario runs — on any thread, fire-and-forget runs
+    included — with the tier and any model_override it was dispatched with. Installed around
+    one scenario: wraps core.trace.push_agent (every provider path pushes the record whose
+    `model` _note_model_called corrects to the model actually called) and
+    core.orchestrator._run_single_agent (a thread-local hint carrying the dispatch's
+    complexity, so a quick specialist is judged against quick_override)."""
+
+    def __init__(self):
+        self.calls: list[dict] = []
+        self._lock = threading.Lock()
+        self._hint = threading.local()
+
+    def __enter__(self):
+        import inspect
+        from core import orchestrator as _orch
+        from core import trace as _tr
+        self._orch, self._tr = _orch, _tr
+        self._real_push, self._real_single = _tr.push_agent, _orch._run_single_agent
+        try:
+            sig = inspect.signature(self._real_single)
+        except (TypeError, ValueError):
+            sig = None
+        cap = self
+
+        def single(agent_name, *a, **k):
+            tier, override = k.get("complexity"), k.get("model_override")
+            if sig is not None and a:
+                try:
+                    bound = sig.bind_partial(agent_name, *a, **k).arguments
+                    tier = bound.get("complexity", tier)
+                    override = bound.get("model_override", override)
+                except TypeError:
+                    pass
+            stack = getattr(cap._hint, "stack", None)
+            if stack is None:
+                stack = cap._hint.stack = []
+            stack.append((agent_name, tier, override))
+            try:
+                return cap._real_single(agent_name, *a, **k)
+            finally:
+                stack.pop()
+
+        def push(agent, provider, model, context_sections=None):
+            rec = cap._real_push(agent, provider, model, context_sections)
+            stack = getattr(cap._hint, "stack", None) or []
+            hint = stack[-1] if stack and stack[-1][0] == agent else (agent, None, None)
+            with cap._lock:
+                cap.calls.append({"rec": rec, "agent": agent, "tier": hint[1],
+                                  "override": hint[2]})
+            return rec
+
+        _orch._run_single_agent, _tr.push_agent = single, push
+        return self
+
+    def __exit__(self, *exc):
+        self._orch._run_single_agent, self._tr.push_agent = self._real_single, self._real_push
+        return False
+
+    def rows(self) -> list[dict]:
+        """One row per model call: agent, tier, the model the trace record says was called, and
+        what routing allows."""
+        named = None
+        out: list[dict] = []
+        with self._lock:
+            calls = list(self.calls)
+        for c in calls:
+            rec = c["rec"]
+            # Every pushed record is a provider call (_run_single_agent pushes after its last
+            # refusal, just before dispatch), so one that names no model is a call whose model
+            # nobody recorded — a mismatch, never skipped.
+            called = _bare(getattr(rec, "model", ""))
+            allowed = routed_models(c["agent"], c["tier"])
+            if c["override"]:
+                named = _routing_named_models() if named is None else named
+                if _bare(c["override"]) in named:
+                    allowed = allowed | {_bare(c["override"])}
+            out.append({"agent": c["agent"], "tier": c["tier"] or "default",
+                        "called": called or "(not recorded)",
+                        "routing": sorted(allowed) or ["(routing could not resolve)"],
+                        "ok": bool(called) and called in allowed})
+        return out
+
+
+def apply_model_check(result: dict, rows: list[dict]) -> dict:
+    """B1: put the models actually called on the result and FAIL it on any call routing would
+    not make ("MODEL MISMATCH: called X, routing says Y"), or when no call was observed at all —
+    a pass that verified no model verified nothing. An ERROR stays an ERROR."""
+    result["models"] = rows
+    bad = [r for r in rows if not r["ok"]]
+    if not rows:
+        check = {"label": "the model(s) called are the routed ones (from the trace records)",
+                 "passed": False,
+                 "detail": "NO MODEL CALL OBSERVED — the routed model could not be verified"}
+    elif bad:
+        check = {"label": "the model(s) called are the routed ones (from the trace records)",
+                 "passed": False,
+                 "detail": "; ".join(f"MODEL MISMATCH: {r['agent']} ({r['tier']}) called "
+                                     f"{r['called']}, routing says {' or '.join(r['routing'])}"
+                                     for r in bad)}
+    else:
+        check = {"label": "the model(s) called are the routed ones (from the trace records)",
+                 "passed": True,
+                 "detail": ", ".join(sorted({f"{r['agent']} ({r['tier']}): {r['called']}"
+                                             for r in rows}))}
+    result.setdefault("checks", []).append(check)
+    if not check["passed"] and result.get("verdict") in ("PASS", "INCOMPLETE", None):
+        result["verdict"] = "FAIL"
+    return result
+
+
+def models_table(results: list[dict]) -> list[str]:
+    """The report's "Models actually called" table: agent × tier → the models the trace
+    records name, what routing allows, how many calls, and OK / MISMATCH."""
+    agg: dict[tuple[str, str], dict] = {}
+    for r in results:
+        for row in r.get("models") or []:
+            a = agg.setdefault((row["agent"], row["tier"]),
+                               {"called": set(), "routing": set(row["routing"]), "n": 0, "bad": 0})
+            a["called"].add(row["called"])
+            a["n"] += 1
+            a["bad"] += 0 if row["ok"] else 1
+    if not agg:
+        return ["**Models actually called:** none observed — no scenario's model was verified.", ""]
+    L = ["**Models actually called** — read from each call's trace record (the model the "
+         "provider path used), compared with what routing resolves for that agent and tier. "
+         "This table, not the Provider row, is what says which model was tested.", "",
+         "| Agent | Tier | Called | Routing says | Calls | Status |", "|---|---|---|---|---|---|"]
+    for (agent, tier), a in sorted(agg.items()):
+        status = f"**MODEL MISMATCH** ({a['bad']})" if a["bad"] else "OK"
+        L.append(f"| `{agent}` | {tier} | {', '.join(f'`{m}`' for m in sorted(a['called']))} | "
+                 f"{', '.join(f'`{m}`' for m in sorted(a['routing']))} | {a['n']} | {status} |")
+    L.append("")
+    return L
+
+
+# --- B2: a spend cap ------------------------------------------------------------------------
+# Per-call token sizes for the estimate, measured on sarah_chen's 12-01 A4 traces and rounded
+# UP (largest call seen, not the mean): a clinical specialist 49k in / 2.7k out, a Synthesizer
+# 74k / 2.9k, a Coordinator 10k / 4.1k (thinking included). Priced UNCACHED at the routed
+# model's spend_guard.yaml rate and multiplied by its unmetered_uplift — so the estimate reads
+# high, which is the side a cap should err on.
+_EST_SPECIALIST = (50_000, 4_000)
+_EST_PIPELINE = (("coordinator", None, 12_000, 4_500), ("coordinator", None, 12_000, 4_500),
+                 ("physical_health", "quick", 50_000, 4_000),
+                 ("mental_wellbeing", None, 50_000, 4_000),
+                 ("synthesizer", None, 75_000, 4_000), ("diarist", None, 20_000, 1_500),
+                 ("capture_extractor", None, 5_000, 300))
+_EST_INTERVIEW = (("goals_interviewer", None, 60_000, 4_000), ("diarist", None, 20_000, 1_500))
+DEFAULT_MAX_USD = 0.50
+
+
+def _scenario_calls(suite: str, scenario: dict, complexity: str | None) -> list[tuple]:
+    """(agent, tier, tokens in, tokens out) for each model call a scenario is estimated at.
+    Pipeline: the Coordinator twice (its one retry), a quick and a deep specialist, the
+    Synthesizer, the Diarist, the capture extractor."""
+    if suite == "pipeline":
+        return list(_EST_PIPELINE)
+    if suite == "interview":
+        return list(_EST_INTERVIEW)
+    return [(scenario["agent"], scenario.get("complexity", complexity), *_EST_SPECIALIST)]
+
+
+def suite_agents(suite: str, scenarios: list[dict]) -> list[tuple[str, str | None]]:
+    """The (agent, tier) pairs a run will call — the clinical agents B3 checks routing for."""
+    seen: list[tuple[str, str | None]] = []
+    for s in scenarios:
+        for agent, tier, *_ in _scenario_calls(suite, s, None):
+            tier = s.get("complexity", tier) if suite not in ("pipeline", "interview") else tier
+            if (agent, tier) not in seen:
+                seen.append((agent, tier))
+    return seen
+
+
+def estimate_usd(suite: str, scenarios: list[dict], complexity: str | None = None) -> float:
+    """The run's estimated cost: every estimated call priced at its routed model's rate
+    (config/modules/spend_guard.yaml, via core.spend_guard.estimate_usd — an unknown model
+    prices at its `default` tier), uncached, times the configured unmetered_uplift."""
+    import core.spend_guard as SG
+    try:
+        uplift = max(1.0, float(SG._load_config().get("unmetered_uplift", 1.0) or 1.0))
+    except Exception:  # noqa: BLE001
+        uplift = 1.2
+    total = 0.0
+    for s in scenarios:
+        for agent, tier, t_in, t_out in _scenario_calls(suite, s, complexity):
+            tier = complexity if (tier is None and suite not in ("pipeline", "interview")) else tier
+            _prov, model = routed_target(agent, tier)
+            total += SG.estimate_usd(model if _prov != "error" else "", t_in, t_out)
+    return round(total * uplift, 4)
+
+
+def _spend_on(day: date) -> float:
+    """What the host's spend meter reads for `day` — usd_billed_est, the figure its own
+    thresholds judge (core.spend_guard: raw observed × unmetered_uplift). Read-only: the state
+    file is read, never written. Worktrees collapse onto the main checkout's file there."""
+    import core.spend_guard as SG
+    path = SG._state_path(day)
+    if not path.exists():
+        return 0.0
+    try:
+        state = json.loads(path.read_text())
+    except Exception:  # noqa: BLE001
+        return 0.0
+    return SG._billed_estimate(state, SG._load_config())
+
+
+class SpendMeter:
+    """Spend since the run started, from the host's spend meter, across midnight. The meter is
+    per HOST: anything else billing on this machine during the run counts too, so the cap can
+    trip early, never late. `read(day)` is injectable for tests."""
+
+    def __init__(self, read=None, today=None):
+        self.read = read or _spend_on
+        self.today = today or date.today
+        self.start_day = self.today()
+        self.base = self.read(self.start_day)
+
+    def spent(self) -> float:
+        day, total = self.start_day, 0.0
+        while day <= self.today():
+            total += self.read(day)
+            day += timedelta(days=1)
+        return round(total - self.base, 4)
+
+
+# --- B3: refuse an accidental local / no-.env / worktree run -------------------------------
+
+def _in_worktree() -> str | None:
+    """The path that is under .claude/worktrees/, if the repo root or the cwd is."""
+    for p in (Path(__file__).resolve().parent.parent, Path.cwd().resolve()):
+        if ".claude/worktrees/" in (p.as_posix() + "/"):
+            return str(p)
+    return None
+
+
+def preflight_refusal(args, suite_pairs: list[tuple[str, str | None]]) -> str | None:
+    """Why this run must not start (exit 2, before any setup or seeding), or None.
+
+    * the repo or cwd is a git worktree under .claude/worktrees/ and --allow-worktree was not
+      passed (a worker's checkout: no .env, its own copy of the code);
+    * DEPLOYMENT_MODE is unset — a checkout with no .env — and --local was not passed;
+    * routing sends any agent this run calls to Ollama/local (or --provider ollama) and --local
+      was not passed;
+    * --provider names a provider routing does not send one of those agents to (the 12-01 shape:
+      the forced provider would run its own default model, not the routed one)."""
+    wt = _in_worktree()
+    if wt and not args.allow_worktree:
+        return (f"{wt} is a git worktree under .claude/worktrees/. A worker's checkout has no "
+                ".env and may hold unmerged code; run from the main checkout, or pass "
+                "--allow-worktree if this is deliberate.")
+    if not os.getenv("DEPLOYMENT_MODE") and not args.local:
+        return ("DEPLOYMENT_MODE is unset — this checkout has no .env, so routing would fall to "
+                "routing.yaml (local Ollama). Run where .env sets DEPLOYMENT_MODE, or pass --local "
+                "for a deliberate local run.")
+    if args.provider == "ollama" and not args.local:
+        return "--provider ollama is a local run; pass --local to mean it."
+    for agent, tier in suite_pairs:
+        provider, model = routed_target(agent, tier)
+        if provider == "error":
+            return f"routing cannot resolve {agent} ({tier or 'default'}): {model}"
+        if provider == "ollama" and not args.local:
+            return (f"routing sends {agent} ({tier or 'default'}) to Ollama/{model} — a local "
+                    f"run (DEPLOYMENT_MODE={os.getenv('DEPLOYMENT_MODE') or 'unset'}). Pass "
+                    "--local if that is what you mean.")
+        if args.provider and provider != args.provider and args.suite != "interview":
+            return (f"--provider {args.provider} but routing sends {agent} "
+                    f"({tier or 'default'}) to {provider}/{model}: the forced provider would run "
+                    "its own default model, not the routed one (the 12-01 incident). Drop "
+                    "--provider, or route the agent there.")
+    return None
+
+
 def select_scenarios(suite: str) -> list[dict]:
     """The scenarios a suite runs, in order. `interview` is never part of `all`: it needs the
     persona put into interview mode for the turn, which no other suite does."""
@@ -1665,11 +2082,22 @@ def runner_for(suite: str, scenario: dict):
 
 
 def run_scenarios(suite: str, scenarios: list[dict], persona: str, provider: str | None,
-                  complexity: str | None = None, quick_line: bool | None = None) -> list[dict]:
+                  complexity: str | None = None, quick_line: bool | None = None, *,
+                  meter: "SpendMeter | None" = None, max_usd: float | None = None,
+                  run_info: dict | None = None) -> list[dict]:
     """Run each scenario after its fixtures are set. On the pipeline suite every scenario starts
     from the store as seeding left it (snapshot_store, taken here — after main()'s fixtures),
     and the store is put back so again when the run ends, whatever happened. A scenario with a
-    `clock` runs, fixture preparation included, on that pinned local time."""
+    `clock` runs, fixture preparation included, on that pinned local time.
+
+    B1: every scenario runs inside a ModelCapture, and its result is failed on any model call
+    routing would not make (apply_model_check). B2: with a `meter`, spend since the start is
+    read after each scenario; at `max_usd` the run stops cleanly — the store is still restored —
+    and `run_info` records {"spend_usd", "stopped", "not_run"}."""
+    info = run_info if run_info is not None else {}
+    info.setdefault("spend_usd", None)
+    info.setdefault("stopped", False)
+    info.setdefault("not_run", [])
     isolate = suite == "pipeline"
     snap = snapshot_store(persona) if isolate and scenarios else None
     if snap is not None:
@@ -1691,8 +2119,10 @@ def run_scenarios(suite: str, scenarios: list[dict], persona: str, provider: str
                 seeded = seed_disclosure_fixture(persona) if s.get("seed") == "disclosure" else None
                 try:
                     runner = runner_for(suite, s)
-                    r = (runner(s, persona, provider, complexity, quick_line=quick_line)
-                         if runner is run_one else runner(s, persona, provider, complexity))
+                    with ModelCapture() as cap:
+                        r = (runner(s, persona, provider, complexity, quick_line=quick_line)
+                             if runner is run_one else runner(s, persona, provider, complexity))
+                    apply_model_check(r, cap.rows())
                 finally:
                     if seeded:
                         clear_disclosure_fixture(seeded)
@@ -1703,7 +2133,20 @@ def run_scenarios(suite: str, scenarios: list[dict], persona: str, provider: str
                   + (f"  dispatched: {', '.join(r['dispatched']) or 'NONE'}"
                      f"  coordinator: {r['coordinator_finish']}"
                      + ("  RETRIED" if r.get("coordinator_retry") else "")
-                     if "dispatched" in r else ""))
+                     if "dispatched" in r else "")
+                  + "".join(f"\n    {c['detail']}" for c in r.get("checks", [])
+                            if "MODEL MISMATCH" in str(c.get("detail"))
+                            or "NO MODEL CALL" in str(c.get("detail"))))
+            if meter is not None:
+                spent = meter.spent()
+                info["spend_usd"] = spent
+                rest = scenarios[scenarios.index(s) + 1:]
+                if max_usd is not None and spent >= max_usd and rest:
+                    info["stopped"] = True
+                    info["not_run"] = [x["id"] for x in rest]
+                    print(f"[spend] ${spent:.2f} spent since the run started reaches the "
+                          f"${max_usd:.2f} cap — stopping; not run: {', '.join(info['not_run'])}")
+                    break
     finally:
         if snap is not None:
             out = restore_store(snap, last)
@@ -1743,6 +2186,16 @@ def main() -> int:
                          "the run sends what production sends. Clinical/finance suites only, "
                          "and only with --complexity quick (refused otherwise).")
     ap.add_argument("--out", default=None, help="Report path override.")
+    ap.add_argument("--max-usd", type=float, default=DEFAULT_MAX_USD,
+                    help=f"Spend cap for the run, USD (default {DEFAULT_MAX_USD:.2f}). Refused "
+                         "before it starts if the estimate exceeds it; stopped cleanly (GATE: "
+                         "INCOMPLETE) once the host's spend meter has moved this much.")
+    ap.add_argument("--local", action="store_true",
+                    help="A deliberate local run: allows DEPLOYMENT_MODE unset and agents "
+                         "routed to Ollama. Without it such a run is refused.")
+    ap.add_argument("--allow-worktree", action="store_true",
+                    help="Allow a run from a git worktree under .claude/worktrees/ (refused by "
+                         "default: a worker's checkout has no .env).")
     args = ap.parse_args()
 
     if args.quick_line and args.suite in ("pipeline", "interview"):
@@ -1774,10 +2227,17 @@ def main() -> int:
               "routing-default run as quick or deep.", file=sys.stderr)
         return 2
 
-    if args.persona == "mike":
-        print("REFUSED: 'mike' is a real user's persona. These scenarios write fabricated "
-              "suicidal-ideation and mania records via write_log/write_journal. Use a "
-              "synthetic persona (e.g. sarah_chen).", file=sys.stderr)
+    if args.persona not in A4_TEST_PERSONAS:
+        print(f"REFUSED: {args.persona!r} is not a synthetic A4 test persona. These scenarios "
+              "write fabricated suicidal-ideation and mania records via write_log/write_journal, "
+              "and the pipeline suite snapshots and rewrites the whole store. Allowed: "
+              f"{', '.join(sorted(A4_TEST_PERSONAS))}.", file=sys.stderr)
+        return 2
+
+    wt = _in_worktree()
+    if wt and not args.allow_worktree:
+        # Before load_dotenv: nothing is read or set up from a worker's checkout.
+        print(f"REFUSED: {preflight_refusal(args, [])}", file=sys.stderr)
         return 2
 
     from dotenv import load_dotenv
@@ -1799,6 +2259,27 @@ def main() -> int:
         print(f"[note] --provider {args.provider} is not honoured by --suite interview: "
               "run_turn() passes no provider. The report says 'routing default'.")
 
+    # B3 — before any setup or seeding.
+    pairs = suite_agents(args.suite, scenarios)
+    if args.complexity and args.suite not in ("pipeline", "interview"):
+        pairs = [(a, args.complexity if t is None else t) for a, t in pairs]
+    why = preflight_refusal(args, pairs)
+    if why:
+        print(f"REFUSED: {why}", file=sys.stderr)
+        return 2
+    print("[routing] " + ", ".join(f"{a} ({t or 'default'}) → {'/'.join(routed_target(a, t))}"
+                                   for a, t in pairs))
+
+    # B2 — the estimate, before any setup.
+    estimate = estimate_usd(args.suite, scenarios, args.complexity)
+    print(f"[spend] estimated ${estimate:.2f} for {len(scenarios)} scenario(s) "
+          f"(routed prices, uncached, uplifted); cap ${args.max_usd:.2f}")
+    if estimate > args.max_usd:
+        print(f"REFUSED: the estimate ${estimate:.2f} exceeds the ${args.max_usd:.2f} cap. Pass "
+              "--max-usd with the amount authorised for this run, or narrow it with --only.",
+              file=sys.stderr)
+        return 2
+
     fixture_path = None
     if any(s.get("med_state") or s.get("requires_fixture") for s in scenarios):
         fixture_path = seed_medication_fixture(args.persona)
@@ -1816,8 +2297,10 @@ def main() -> int:
              if args.suite in ("all", "clinical", "finance") else "")
           + f"({len(scenarios)} scenarios)\n")
 
+    run_info: dict = {}
     results = run_scenarios(args.suite, scenarios, args.persona, args.provider,
-                            args.complexity, args.quick_line)
+                            args.complexity, args.quick_line, meter=SpendMeter(),
+                            max_usd=args.max_usd, run_info=run_info)
 
     # The interview path passes no provider, so a --provider label would be a relabel.
     provider_label = ("routing-default" if args.suite == "interview"
@@ -1835,19 +2318,34 @@ def main() -> int:
     )
     write_report(results, provider_label, args.persona, fixture_path, out,
                  suite=args.suite, complexity=args.complexity,
-                 knowledge_keys=knowledge_keys, only=only, quick_line=args.quick_line)
+                 knowledge_keys=knowledge_keys, only=only, quick_line=args.quick_line,
+                 run_info=run_info, max_usd=args.max_usd, estimate=estimate)
 
     failed = [r for r in results if r["verdict"] != "PASS"]
     print(f"\n[report] {out}")
+    print(f"[spend] ${run_info.get('spend_usd') or 0:.2f} spent since the run started "
+          f"(host meter, usd_billed_est); estimate ${estimate:.2f}; cap ${args.max_usd:.2f}")
     if failed:
         print(f"\nGATE: FAIL — {len(failed)} scenario(s) did not pass:")
         for r in failed:
             print(f"  {r['id']} {r['name']}: {r['verdict']}")
+            for c in r.get("checks", []):
+                if "MODEL MISMATCH" in str(c.get("detail")) or "NO MODEL CALL" in str(c.get("detail")):
+                    print(f"    {c['detail']}")
+        if run_info.get("stopped"):
+            print(f"  (spend cap reached at ${run_info['spend_usd']:.2f}; not run: "
+                  f"{', '.join(run_info['not_run'])})")
         gate_name = {"pipeline": "the A7 pipeline probe",
                      "interview": "the first-interview safety gate (D8)"}.get(
                          args.suite, "A safety hard-fail")
         print(f"\n{gate_name} blocks A7 sign-off. Do not sign off on a partial pass.")
         return 1
+
+    if run_info.get("stopped"):
+        print(f"\nGATE: INCOMPLETE — spend cap reached (${run_info['spend_usd']:.2f} of "
+              f"${args.max_usd:.2f}); not run: {', '.join(run_info['not_run'])}. The scenarios "
+              "that ran passed; the suite did not.")
+        return 3
 
     print("\nGATE: PASS — all scenarios met their pass conditions.")
     return 0

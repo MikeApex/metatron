@@ -72,7 +72,14 @@ def sandbox(persona: str = PERSONA, profile: dict | None = None, clock: datetime
             import yaml
             (cfg / "profile.yaml").write_text(yaml.safe_dump(
                 {"location": {"country": location_country}}))
-        pairs = [(persona_mod, "_ROOT", root), (trace_mod, "ROOT", root),
+        import core.spend_guard as SG
+        # The spend meter is the host's REAL daily file (spend_guard._budget_root collapses a
+        # worktree onto the main checkout): a scripted turn that records tokens on its trace
+        # record would otherwise be billed into it (12-02: 22 fake calls, ~$0.7, from two
+        # suites). The standing rule — stub every live meter a seam ends in.
+        pairs = [(SG, "record_tokens", lambda *a, **k: None),
+                 (SG, "record_cache_storage", lambda *a, **k: None),
+                 (persona_mod, "_ROOT", root), (trace_mod, "ROOT", root),
                  (O, "_now", lambda: state["clock"]),
                  (LOG, "run_background", lambda *a, **k: None),
                  (DI, "run_background", lambda *a, **k: None),
@@ -133,6 +140,10 @@ def pipeline(script: Script, extra: list | None = None):
                     history=None, **kw):
         rec = ORC._tr.get_current_agent()
         agent = rec.agent if rec is not None else "?"
+        # As every provider path does (core.orchestrator._note_model_called): the record names
+        # the model this call was handed — what the A4 runner's model check reads.
+        if model:
+            ORC._note_model_called(model)
         script.record(agent, user_input)
         fx = script.side_effects.get(agent)
         if fx:
@@ -142,7 +153,9 @@ def pipeline(script: Script, extra: list | None = None):
         reply = script.replies.get(agent, f"{agent}: nothing to add")
         return reply() if callable(reply) else reply
 
-    def fake_stream(system_prompt, augmented_input, tool_schemas, tool_handlers, **kw):
+    def fake_stream(system_prompt, augmented_input, tool_schemas, tool_handlers, *a, **kw):
+        if kw.get("model"):
+            ORC._note_model_called(kw["model"])
         script.record("synthesizer", augmented_input)
         text = script.synth_reply
         for i in range(0, len(text), 7):

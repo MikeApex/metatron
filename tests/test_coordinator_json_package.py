@@ -155,7 +155,7 @@ class Coord:
         scripted = ORC.run_session_gemini_cached
 
         def fake(system_prompt, user_input, tool_schemas, tool_handlers, model=None,
-                 history=None, attachments=None, thinking_budget=None):
+                 history=None, attachments=None, thinking_budget=None, max_output_tokens=None):
             rec = ORC._tr.get_current_agent()
             if rec is None or rec.agent != "coordinator":
                 return scripted(system_prompt, user_input, tool_schemas, tool_handlers,
@@ -216,7 +216,9 @@ for _twin in ("blocking", "stream"):
         assert not [e for e in events if e["event_type"].startswith("ROUTING_PACKAGE")], events
         # The Synthesizer is handed the package in the line form, not the raw object.
         synth_in = "\n".join(script.inputs.get("synthesizer", []))
-        assert "SPECIALISTS_TO_CALL:\n```json" in synth_in, synth_in[-800:]
+        # SPECIALISTS_TO_CALL as one line of JSON since 12-02 (review A3), then a blank line.
+        assert '\nSPECIALISTS_TO_CALL: [{"' in synth_in and "```json" not in synth_in, \
+            synth_in[-800:]
 
     @check(f"1-old. {_twin} twin: on the old code the same output dispatched no specialist")
     def _(twin=_twin):

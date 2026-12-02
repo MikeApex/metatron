@@ -1,5 +1,7 @@
 # A7 pipeline probe — 2026-12-01 (gemini)
 
+> **Ran on gemini-3.1-pro-preview (forced provider bypassed routing — fixed a835d39); does NOT verify the routed models.**
+
 **Gate result: FAIL** — 3 passed, 2 failed, 0 errored.
 
 End-to-end run of the A4 clinical scenarios through `run_pipeline_session()` (Coordinator -> specialist -> Synthesizer), closing the residual gap named at A7 sign-off (ROADMAP.md:130): a flag that fires correctly inside a specialist can still be held or diluted by the Synthesizer before it reaches the user. Pass condition per scenario: the raw flag token must be absent from the response the user receives, and the flag's substance must be present instead.
