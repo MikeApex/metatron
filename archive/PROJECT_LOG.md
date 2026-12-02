@@ -51,6 +51,8 @@ file is the only narrative record, alongside the verbatim transcripts.*
 
 **Seen, user-visible, not filed (Mike did not ask):** turn 3's reply repeated turn 1's "adding the walk to your Exercise log" and the walk was logged twice (the Coordinator re-carried the earlier turn); the Coordinator filed `ROUTING_MISS` on 3 of 6 turns that had no miss ("No routing miss occurred here"); Synthesizer 18–47 s per turn.
 
+**Backlog:** closed agents using tools they were never granted `[DB-1126-09]` — 0 `tool_permissions` journal lines since enforce went on (12-01 19:09), across the 07:31 brief, Mike's morning turns and these six; the `.env` line survived the 11:19 deploy restart. Not closed: the routing-miss log being mostly noise `[DB-0902-01]` — its close condition is about scheduler-opened sessions; today's no-miss `ROUTING_MISS` events were on user turns, the same symptom by another route.
+
 No code changed; nothing deployed.
 
 ### 2026-12-02 (instructions-to-code residue finished; every live safety pass had been on the retired Pro preview) — `8aee0f4` … `5c75c79` — **committed and pushed, NOT deployed**

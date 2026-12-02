@@ -117,3 +117,44 @@ the wall that reversed the Contacts integration on 08-08. Not worth app verifica
 if guest status becomes something Mike needs to see.
 
 ### ✅ Inbox, 11-30: birthday greetings (×2) → `[DB-1201-03]`; festivities (Mike, 12-01) → `[DB-1201-04]`
+
+## 2026-12-02 — closed at the post-deploy live test's close-out (Opus 5.5)
+
+- **[DB-1126-09] Agents can still use tools they were never granted: permissions run in warn mode,
+  so a denial is recorded and the call goes ahead anyway.** `TOOL_PERMISSION_MODE` defaults to
+  `warn` (`core/orchestrator.py:3032`); the block is at `:3152`, after `_record_tool_denial`
+  (`:3040-3060`), which emits a `TOOL_DENIED` quality event deduped per (agent, tool) — those reach
+  this file's machine log and are phase 1's input. **Why it was left open (Mike):** warn mode was
+  chosen so enforcement would not hold up other work, and so the denials would show which
+  disallowed tools agents actually need. **Phases (Mike, 11-18):** (1) survey the denials since
+  2026-08-03 — per agent/tool pair, grant it (a tool named in an agent file is a specification) or
+  drop the reference; (2) correct both routing files at parity (Amber, not delegated), clean
+  `python3 scripts/check_agent_tools.py`, deploy; (3) a warn-mode window Mike sets (suggest 7 days)
+  with zero new denials, plus a test that `enforce` refuses a denied call and runs a granted one;
+  (4) set `METATRON_TOOL_PERMISSIONS=enforce` on the VM and watch; rollback is unsetting it.
+  Model: Opus 5.5.
+  **12-01: phases 1–3 are met; only phase 4, Mike's switch, is left.**
+  - **Phase 1:** the VM's 15 `TOOL_DENIED` pairs all date 08-03 → 08-28. 13 are granted now by
+    the 08-28 rulings (`bfbdbb5`). The two `read_archive` pairs are no longer named by
+    Finance/Logistics.
+  - **Phase 2:** `check_agent_tools.py` is clean (0 not-granted, 0 unbuilt).
+  - **Phase 3:** the dedup is per process and every deploy restarts it, so three months of
+    restarts with **zero new denials** is the window, met. `tests/test_tool_permissions_enforce.py`
+    4/4 proves enforce refuses an ungranted call and runs a granted one, and that warn is
+    unchanged.
+  - **Phase 4 (Mike):** set `METATRON_TOOL_PERMISSIONS=enforce` for the server on the VM, then
+    watch a day of `[tool_permissions]` journal lines. Rollback is unsetting it.
+  **Mike, 12-01: as recommended — enforce.** His VM step is in the 12-01 sweep reply.
+  **Enforce ON since 2026-12-01 19:09 (Mike).** Verified on the VM: the `.env` line is present,
+  the server and both schedulers restarted at 19:09:43, the scheduler processes carry it, and the
+  server resolves `enforce`. Zero `[tool_permissions]` refusals in the turns since, including the
+  QA turns that used the new forget tool. **Closes on:** a day of ordinary use with no refusal
+  (`journalctl … | grep tool_permissions`). Rollback: remove the line and restart.
+  `due: 2026-12-03`
+  @kind: feature
+  *raised by Mike 2026-11-18 (prompt-audit session) · triaged to Later 2026-11-26*
+  **CLOSED 2026-12-02 — met.** VM journal (`metatron-server` + `metatron-scheduler@*`) since
+  2026-12-01 19:09: **0** `tool_permissions` lines, across the 12-02 07:31 brief, the scheduled
+  planner/judge runs, Mike's own turns 09:46–10:46 and six QA turns 11:26–11:35 (log § 12-02
+  second). `METATRON_TOOL_PERMISSIONS=enforce` still in the VM `.env` after the 11:19 deploy
+  restart. Rollback unchanged: remove the line and restart.
