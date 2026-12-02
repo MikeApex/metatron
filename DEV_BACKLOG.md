@@ -74,6 +74,26 @@ back-tagging the rest is `[DB-0815-10]`.
 > fixed it**. They were removed on 2026-08-18. Confirm the count *and* compare the evidence date
 > against `git log` before promoting anything from here.
 *(empty — last triaged 2026-12-01; evidence in `archive/backlog_closed_2026-12.md`)*
+- **[instruction change]** Critical fixes required: 1. Outbound email dispatch mechanism failed to trigger an actual tool call to generate/surface an approval card, while falsely claiming a card was waiting in the app. 2. Mail triage silently absorbs inbound replies to email threads that the user initiated or responded to, treating active correspondence loops as handled instead of surfacing them.  
+  `2026-12-02T10:47:53.744791Z`
+
+- **[needs building]** From the user's App development backlog list: Email triage missing inbound thread replies Email triage missing inbound thread replies  
+  `2026-12-02T10:46:58.409801Z`
+
+- **[instruction change]** Email triage pipeline absorbs inbound replies to emails Mike sent rather than treating active thread replies as actionable items requiring attention. Separately, Synthesizer told user an approval card was waiting in the app for Dr. Scott's draft when no dispatch tool had run to generate one.  
+  `2026-12-02T10:34:34.057419Z`
+
+- **[instruction change]** App approval card bug: confirmation prompts (such as CRM contact creation cards) currently overwrite and suppress the conversational text response rather than displaying alongside it.  
+  `2026-12-02T09:46:48.488943Z`
+
+- **[needs building]** From the user's App development backlog list: Fix approval card response dropping text When an approval card is triggered for the app, the confirmation prompt replaces the text response rather than attaching to it.  
+  `2026-12-02T09:46:05.091358Z`
+
+- **[needs building]** When an action returns PENDING_CONFIRMATION to display an app approval card (e.g. write_contact), the confirmation string replaces the entire assistant text response instead of attaching alongside it. This causes any conversational answers generated in the same turn (e.g. task lookups, schedule updates) to be dropped. Prompted by Mike asking about Lonnie Moss and Canary Wharf lunch while simultaneously providing contact details for Nikolette Eke.  
+  `2026-12-02T09:43:16.413527Z`
+
+- **[needs building]** Create an informational primer for agents containing user biographical data so tools and agents do not resolve places or context outside the user's home location in Greenwich, London.  ×2  
+  `2026-12-01T21:44:04.407136Z`
 ## Now
 
 **Ranked — position is priority.** Capped at ~10, so something enters by displacing something.
@@ -1470,6 +1490,45 @@ not a blackhole. Swept during `/backlog deep`.*
 > is not a routine operation. If it is ever needed again, expect to re-prune afterwards.
 
 *(swept 2026-12-01 by the backlog sweep — **all 23 ⚠ signatures deleted.**
+- **[user corrected a prior turn]** User corrected that the approval card did not surface, and noted that inbound thread replies are missed by the email triage system.  
+  `2026-12-02T10:46:41.074579Z`
+
+- **[user corrected a prior turn]** User noted that replies sent to their replies on emails had not been raised or addressed.  
+  `2026-12-02T10:33:32.428017Z`
+
+- **[user corrected a prior turn]** User corrected email send status; coordinator had claimed it was pending approval when it was not sent, and user asked whether it was sent.  
+  `2026-12-02T10:31:06.728431Z`
+
+- **[user corrected a prior turn]** User corrected failure to display approval card text response and asked to re-examine unaddressed emails and time zone enforcement  
+  `2026-12-02T10:08:48.443830Z`
+
+- **[user corrected a prior turn]** User noted previous assistant response truncation due to approval cards and asked for Lonnie Moss reply / drafting for Dr. Scott / inbox catch-up.  
+  `2026-12-02T09:45:19.632465Z`
+
+- **[user corrected a prior turn]** User noted CRM card / assistant reply was missing or cut off in the previous turn when mentioning Lonnie Moss.  
+  `2026-12-02T09:42:03.770578Z`
+
+- **[FALSE_COMPLETION_CLAIM]** Synthesizer reported write_contact as done while it was still awaiting user approval; response replaced.  
+  `2026-12-02T09:41:08.967378Z`
+
+- **[user corrected a prior turn]** User corrected name reference from Ben to Benny in context handling  
+  `2026-12-02T09:39:58.313791Z`
+
+- **[user corrected a prior turn]** User stated task is distributed individually through channels and pushed deadline to Monday, but system prompt contained stale task text.  
+  `2026-12-02T09:36:39.355633Z`
+
+- **[user corrected a prior turn]** User corrected the address of Duncan's Pharmacy from Greenfield, TN to Greenwich High Rd, Greenwich, London  ×2  
+  `2026-12-02T09:22:47.269692Z`
+
+- **[a specialist missed a signal it should have caught]** User requested to go to Duncan's Pharmacy for a covid vaccine and asked for a proximity flag during school drop-offs/pickups, which requires logistics and health tracking.  
+  `2026-12-01T21:39:25.691546Z`
+
+- **[user corrected a prior turn]** User provided 7-8 rating for mood and energy in response to evening check-in, closing out the day.  
+  `2026-12-01T20:43:54.733031Z`
+
+- **[a specialist missed a signal it should have caught]** User stated mood and energy as 'Solid 7-8' in response to the evening check-in, but the message was routed with a missed mental wellbeing check-in signal since the prompt asked for numeric evaluation.  
+  `2026-12-01T20:43:52.350628Z`
+
 - **[user corrected a prior turn]** User corrected stretching habit frequency in the previous turn, and this turn adds progress note on IRA withdrawal requirement.  
   `2026-12-01T20:10:22.695287Z`
 
@@ -1485,11 +1544,11 @@ not a blackhole. Swept during `/backlog deep`.*
 - **[user corrected a prior turn]** user corrected the previous turn where the test pottery class removal was requested, but no action was taken by the system; coordinator correctly routes to Logistics to handle the insurance call update while ensuring no lingering trace of the pottery class exists.  
   `2026-12-01T17:23:55.516064Z`
 
-- **[a reply ran out of tool rounds before it finished]** reply reached the 4-round tool limit; last round called: run_subagent(learning_growth)  
-  `2026-12-01T17:14:59.130743Z`
+- ⚠ **[a reply ran out of tool rounds before it finished]** reply reached the 4-round tool limit; last round called: update_task  ×3  
+  `2026-12-02T10:09:59.211325Z`
 
-- **[user corrected a prior turn]** User corrected a misheard name in a previous turn: Vessy instead of Bessie  
-  `2026-12-01T17:11:17.117656Z`
+- **[user corrected a prior turn]** User corrected a misheard name 'Bessie' to 'Tessa' in a previous turn  ×2  
+  `2026-12-01T20:24:42.080240Z`
 
 - **[user corrected a prior turn]** user requested deletion of a calendar event just created as a test entry  
   `2026-12-01T16:20:16.229025Z`

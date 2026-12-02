@@ -82,6 +82,14 @@ This reaffirms and hardens the 2026-05-14 decision (Ollama as primary orchestrat
    > medication occurrence should feed `MEDICATION_MISSED_CRITICAL`, and run the suite with
    > ledger medication tasks present — the flag must fire identically. The clinical path itself
    > is unchanged. Origin: `archive/plans/task_ledger_plan_2026-10-23.md` § 9.
+   >
+   > **Partly run 2026-12-02 (log § 12-02 first).** On the ROUTED models (the runner now fails on
+   > any other): clinical **quick** tier 6/6 on Flash-Lite with quick mode's line; a missed
+   > critical medication surfaces end to end on both pipeline twins; the ledger question above is
+   > answered — code computes the miss from the dose record. **Still owed before Alpha:** clinical
+   > deep and the MW crisis pipeline scenarios on 3.8 Flash, and Finance quick (FIN-2 failed on
+   > Flash-Lite). Every A4 "pass" dated 11-23 → 12-02 morning ran on the retired 3.1 Pro preview
+   > (forced provider) and verifies nothing about the serving models.
 
 **Named risk:** local model quality is now the dominant Alpha UX factor. The Synthesizer — the user-facing voice — runs on a 14B local model until D1 evaluates an upgrade on dedicated hardware. Accept this consciously: privacy is the constraint; quality improves with hardware, not by routing around the constraint.
 
@@ -319,7 +327,7 @@ Full item in the static plan.*
 | 6. Real context | Synthesizer references actual goals, values, patterns from populated config files — not generic advice |
 | 7. Model assignments deliberate | Every `routing.yaml` entry carries a comment: local agents cite rationale + A4 safety hard-fail results; cloud-path agents (research_agent, quick_override) cite documented assumption with full ceiling validation deferred to Phase 6 / D2. No sensitive agent has a cloud fallback. |
 | 8. Complexity routing | `run_subagent` with `complexity: quick` routes to the fast model **for non-sensitive agents only**; sensitive agents stay local regardless; no arg uses default |
-| 9. Model conference | `run_model_conference` returns both responses; Synthesizer synthesizes; user sees one response; conference is used only for generic, decontextualized questions |
+| 9. Model conference | `run_model_conference` returns both responses; Synthesizer synthesizes; user sees one response; conference is used only for generic, decontextualized questions. **2026-12-02: grant removed — every call failed (no `providers:` block); marked planned in `synthesizer.md`. Rebuild on routed models or retire this check: Mike's call.** |
 | 10. Agent behavioral audit | All **12** specialists cleared via `tests/agent_audit_template.md` — no Fails; Conditionals have documented resolution plans. Batch by routing tier (local sensitive agents in one pass, cloud-path agents in another) — halves model setup churn and doubles as a partial check-4 verification. Estimated 8–12 hours; schedule dedicated sessions. Coordinator and Synthesizer are audited separately with pipeline-level probes (the conversational audit template does not map onto a head-layer agent that never speaks to the user directly). |
 | 11. Token budget logging | Token counts in session log across all three session paths; no turn exceeds 15K; 8K–15K turns show warning (from A6) |
 | 12. Constitution alignment | Process defined: a single Claude Code review session producing `archive/constitution_alignment_review_YYYY-MM-DD.md` — a matrix of 12 specialists × Tier 0 principles, plus a documented precedence order for the overlap domains (sleep, addiction, emotional state) used by Synthesizer synthesis. Pass: no specialist contradicts Tier 0; precedence table exists. |
