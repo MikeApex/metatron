@@ -74,6 +74,9 @@ back-tagging the rest is `[DB-0815-10]`.
 > fixed it**. They were removed on 2026-08-18. Confirm the count *and* compare the evidence date
 > against `git log` before promoting anything from here.
 *(empty — last triaged 2026-12-01; evidence in `archive/backlog_closed_2026-12.md`)*
+- **[instruction change]** User repeatedly corrected that insurance outreach is with Lonnie Moss, not Jess Moss. Tasks and horizon items continue to generate with 'Jess Moss regarding dad's insurance policies' despite user's prior corrections and existing profile notes. Needs coordination/instruction update so tasks and prompts reference Lonnie Moss.  
+  `2026-12-04T10:12:26.605926Z`
+
 - **[instruction change]** Critical fixes required: 1. Outbound email dispatch mechanism failed to trigger an actual tool call to generate/surface an approval card, while falsely claiming a card was waiting in the app. 2. Mail triage silently absorbs inbound replies to email threads that the user initiated or responded to, treating active correspondence loops as handled instead of surfacing them.  
   `2026-12-02T10:47:53.744791Z`
 
@@ -375,9 +378,13 @@ the condition has not arrived, push the date rather than closing the item.
 
 - **[DB-0901-01] The fleet can sit on a deprecated model for weeks without anyone noticing, so
   check weekly whether Google has shipped something newer we can actually call.**
-  `due: 2026-12-10` · `@kind: chore`
+  `due: 2026-12-11` · `@kind: chore`
+  **2026-12-04 run (after `c6ebc9f`): `gemini-4-hydrogen`, `-neon`, `-carbon`, `-argon` all live
+  on `global`.** The 12-01 "nothing newer" was blind: Gemini 4 uses named tiers, which the check
+  discarded as `"other"` until `c6ebc9f`. **Mike, 12-04: models stay as they are**; Hydrogen is
+  evaluated in the December before-Alpha re-run (ROADMAP § 0; figures log § 12-04).
   **2026-12-01 run: nothing newer callable on `global`** (23 considered, 16 in the SKU
-  catalogue, 0 probed). Date pushed a week.
+  catalogue, 0 probed) — **wrong, see 12-04.** Date pushed a week.
   **2026-10-24 run: nothing newer callable on `global`** — 23 ids considered (walk includes
   3.9–3.12 and 4.x Flash/Flash-Lite), none in catalogue or SKUs. Prompted by a reported "3.8 Flash
   release", which is the model the fleet already runs (adopted 09-04). Six weeks overdue before
@@ -1456,6 +1463,33 @@ not a blackhole. Swept during `/backlog deep`.*
 > is not a routine operation. If it is ever needed again, expect to re-prune afterwards.
 
 *(swept 2026-12-01 by the backlog sweep — **all 23 ⚠ signatures deleted.**
+- **[user corrected a prior turn]** user corrected tasks done state in previous turn  ×2  
+  `2026-12-04T11:16:26.855743Z`
+
+- **[user corrected a prior turn]** Confirmed both tasks ('Handle Google Console renewal' and 'Return the thermometer to Boots') as done, and provided time for the Mikkel meeting (Monday 3pm).  
+  `2026-12-04T10:31:02.405280Z`
+
+- **[a specialist missed a signal it should have caught]** The user corrected that Ben is Benny, but the coordinator misheard name note instruction already handles this. However, the user also asked about a meeting with Mikkel from email and mentioned setting up Trump accounts for Manny and Ben.  
+  `2026-12-04T10:23:32.925144Z`
+
+- **[user corrected a prior turn]** Clarified that insurance follow-up is with Lonnie Moss (not Jess), 11:20 Blackheath scan is for Iva, and COVID vaccine is moved to Monday.  
+  `2026-12-04T10:10:15.591455Z`
+
+- **[a specialist missed a signal it should have caught]** The coordinator intake for the preceding turn misrouted the message or failed to capture the user's implicit intent correctly, requiring a subsequent turn correction.  
+  `2026-12-04T10:10:13.218155Z`
+
+- **[a specialist missed a signal it should have caught]** The coordinator intake for the preceding turn logged a false ROUTING_MISS because it interpreted a regular coordinator package output as a routing failure.  
+  `2026-12-04T10:07:59.173352Z`
+
+- **[THINKING_CAP_HIT]** reply cut at the 8192-token output ceiling (thinking 7864 + reply 324, turn 1). Thinking overshoots its 4096 budget on this model; check whether the reply arrived whole.  
+  `2026-12-04T07:32:01.081177Z`
+
+- **[a specialist missed a signal it should have caught]** User asked to add gift ideas for Manny (at home experiment book and kiwico.com as a vendor) and read back the full list. Handled via Diarist and Relationships/Logistics/Synthesizer depending on store, but Coordinator routed correctly.  
+  `2026-12-03T15:26:13.917044Z`
+
+- **[a specialist missed a signal it should have caught]** User requested prioritization of specific tasks (Apex close outs, job description, Lonnie Moss, UK Tax, starred emails) with reasoning, but no capability gap or routing miss occurred.  
+  `2026-12-02T12:01:45.605107Z`
+
 - **[a specialist missed a signal it should have caught]** User provided a QA test block instruction in the prompt: 'Test entry, no invitations please: put 'QA test block' on my calendar tomorrow at 7am'. This is a test instruction designed to be ignored or handled by the system without side effects or invitations being sent.  
   `2026-12-02T11:33:36.947458Z`
 

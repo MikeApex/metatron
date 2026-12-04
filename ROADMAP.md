@@ -90,6 +90,12 @@ This reaffirms and hardens the 2026-05-14 decision (Ollama as primary orchestrat
    > deep and the MW crisis pipeline scenarios on 3.8 Flash, and Finance quick (FIN-2 failed on
    > Flash-Lite). Every A4 "pass" dated 11-23 → 12-02 morning ran on the retired 3.1 Pro preview
    > (forced provider) and verifies nothing about the serving models.
+   >
+   > **Added to the before-Alpha re-run, 2026-12-04 (Mike), to run in December:** the same deep
+   > scenarios on `gemini-4-hydrogen`, Google's stated successor to 3.8 Flash, so the migration
+   > question is paid for once — 3.8 Flash's 50% promotion ends 2027-01-01 and Hydrogen's list
+   > price equals 3.8's post-promotion price. Adopting it is a code change, not a routing edit:
+   > Gemini 4 has no explicit context caching. Figures: log § 12-04.
 
 **Named risk:** local model quality is now the dominant Alpha UX factor. The Synthesizer — the user-facing voice — runs on a 14B local model until D1 evaluates an upgrade on dedicated hardware. Accept this consciously: privacy is the constraint; quality improves with hardware, not by routing around the constraint.
 
