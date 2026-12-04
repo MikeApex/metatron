@@ -79,7 +79,24 @@ _BILLING_API = "https://cloudbilling.googleapis.com/v1"
 _AIPLATFORM_API = "https://aiplatform.googleapis.com/v1"
 
 # "Gemini 3.7 Flash Global Text Input - Predictions" -> ("3.7", "Flash")
-_SKU_RE = re.compile(r"\bGemini\s+(\d+(?:\.\d+)?)\s+(Pro|Flash(?:\s+Lite)?)\b", re.IGNORECASE)
+# "Gemini 4 Hydrogen Global Text Input - Predictions" -> ("4", "Hydrogen")
+_SKU_RE = re.compile(r"\bGemini\s+(\d+(?:\.\d+)?)\s+(Pro|Flash(?:\s+Lite)?|[A-Za-z]+)\b",
+                     re.IGNORECASE)
+
+# GEMINI 4 DROPPED THE FLASH / PRO NAMING (2026-12-04). The family is named tiers —
+# gemini-4-hydrogen (Google's stated successor to 3.8 Flash), -neon, -carbon, -argon — and
+# until this date `_tier_of` filed every one of them as "other", which `run()` discards. The
+# check reported "nothing newer" while a whole generation shipped. A named tier is accepted
+# from major 4 up, from the SKU catalogue AND from the guesses below (a model gets a SKU when
+# it gets a price, which lags the release — see header). The free metadata lookup still
+# filters every guess before anything billable runs.
+_NAMED_TIERS_SEEN = ("hydrogen", "neon", "carbon", "argon")   # as of 2026-12-04
+_NAMED_TIER_MIN_MAJOR = 4
+# Words that follow "Gemini <ver>" in a SKU or id but are not a text model we would route to.
+_NOT_A_TIER = {
+    "global", "text", "image", "audio", "video", "live", "tts", "transcribe", "translate",
+    "decision", "embedding", "native", "computer", "robotics", "lite", "ultra", "nano",
+}
 
 # SKUs that are not a general text model we would ever route to.
 _SKU_EXCLUDE = (
@@ -138,6 +155,9 @@ def _tier_of(model_id: str) -> str:
         return "pro"
     if model_id.endswith("-flash"):
         return "flash"
+    m = re.fullmatch(r"gemini-(\d+)(?:\.\d+)?-([a-z]+)", model_id)
+    if m and int(m.group(1)) >= _NAMED_TIER_MIN_MAJOR and m.group(2) not in _NOT_A_TIER:
+        return m.group(2)
     return "other"
 
 
@@ -184,6 +204,10 @@ def generate_candidates(fleet: set[str]) -> set[str]:
             for minor in range(0, 5):
                 out.add(f"gemini-{major + 1}.{minor}-{tier}")
             out.add(f"gemini-{major + 1}-{tier}")
+    top = max(majors | {_NAMED_TIER_MIN_MAJOR - 1})
+    for name in _NAMED_TIERS_SEEN:
+        for major in range(_NAMED_TIER_MIN_MAJOR, top + 2):
+            out.add(f"gemini-{major}-{name}")
     return out
 
 
