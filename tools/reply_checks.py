@@ -72,3 +72,71 @@ def check_filler(reply: str) -> str | None:
     except Exception as exc:  # noqa: BLE001
         logger.warning(f"[reply_checks] filler check failed: {type(exc).__name__}")
         return None
+
+
+# --- A reply that sends the user outside the chat must leave a backlog item (Mike, 2026-12-10) ---
+#
+# When a request needs a code or config change, the reply says so in fixed words — "that's noted,
+# it needs a change on my side, outside our conversation" — and files a change request in the same
+# turn. Both halves are instructions to the model, in the user's persona file. A scan of 45 days
+# (2026-10-26 → 12-10) found 16 such replies: 15 filed in the same turn, one (10-26 12:34) filed
+# nothing, and the request reached the backlog only because a later turn happened to file it. The
+# sentence is an exact-matchable promise, so whether it was kept is code's to check (D3).
+#
+# The wording comes from the persona file, not from here: if that sentence is reworded so it no
+# longer says "outside our/this/the conversation/chat", this check goes quiet. That is why the
+# pattern is deliberately the shared core of every variant seen live, not the full sentence.
+_HANDOFF_RE = re.compile(r"\boutside (?:of )?(?:our|this|the) (?:conversation|chat)\b", re.I)
+
+# The event types that count as "filed". SELF_APPLIED does not: it records a change that WAS made,
+# and a reply that says the change happens elsewhere has, by its own account, not made it.
+HANDOFF_FILED_TYPES = frozenset({"INSTRUCTION_CHANGE_REQUEST", "FEATURE_REQUEST", "BUILD_PROPOSED"})
+
+
+def find_offchat_handoff(reply: str) -> str | None:
+    """The sentence in `reply` that tells the user the change happens outside the chat, or None."""
+    if not reply:
+        return None
+    m = _HANDOFF_RE.search(reply)
+    if not m:
+        return None
+    starts = [reply.rfind(c, 0, m.start()) for c in ".!?\n"]
+    start = max(starts) + 1
+    end = re.search(r"[.!?\n]", reply[m.end():])
+    s = reply[start:m.end() + end.end()] if end else reply[start:]
+    return re.sub(r"\s+", " ", s).strip(" \"'“”‘’*•-")[:300]
+
+
+def ensure_handoff_filed(reply: str, user_text: str | None, already_filed: bool) -> str | None:
+    """
+    File a change request for a reply that sent the user outside the chat when the turn filed none.
+
+    `already_filed` is the caller's knowledge of this turn: a `dev_request` in the [CONTEXT] block,
+    a `write_quality_event` call of a HANDOFF_FILED_TYPES type, or a `request_build` ticket.
+    `user_text` is the user's own message — None on a scheduled turn, where there is no request of
+    the user's to file (and the logger refuses a change request with no user words anyway).
+
+    Writes at most one INSTRUCTION_CHANGE_REQUEST, which reaches DEV_BACKLOG.md's Inbox through the
+    existing sync. Returns the detail written, or None. Never raises; never changes `reply`.
+    """
+    try:
+        if already_filed or not (user_text or "").strip():
+            return None
+        sentence = find_offchat_handoff(reply)
+        if not sentence:
+            return None
+        said = re.sub(r"\s+", " ", user_text).strip()[:600]
+        detail = (f"The reply told the user this needs a change outside the conversation, but the "
+                  f"turn filed no request — filed by code. User said: \"{said}\" "
+                  f"Reply said: \"{sentence}\"")
+        try:
+            from tools.logger import write_quality_event
+            write_quality_event(event_type="INSTRUCTION_CHANGE_REQUEST",
+                                source_agent="handoff_guard", detail=detail)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning(f"[reply_checks] handoff request not written: {type(exc).__name__}")
+            return None
+        return detail
+    except Exception as exc:  # noqa: BLE001
+        logger.warning(f"[reply_checks] handoff check failed: {type(exc).__name__}")
+        return None

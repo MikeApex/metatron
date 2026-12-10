@@ -2895,7 +2895,7 @@ def split_context_block(complete: str) -> tuple[str, dict | None]:
     return visible, None
 
 
-def persist_context_block(ctx: dict | None, user_text: str | None = None) -> None:
+def persist_context_block(ctx: dict | None, user_text: str | None = None) -> bool:
     """
     Write a parsed [CONTEXT] block to the tracker. Best-effort; never blocks a response.
 
@@ -2906,9 +2906,12 @@ def persist_context_block(ctx: dict | None, user_text: str | None = None) -> Non
     therefore keys on the *user* engaging a thread, the same correction `82d394b`
     made to the repeated-instruction protocol: the system's own output is not
     evidence of the user's intent.
+
+    Returns True when the block carried a change request that was recorded — the off-chat
+    handoff check (`_check_offchat_handoff`) needs to know whether this turn filed one.
     """
     if not ctx:
-        return
+        return False
     try:
         from tools.context_tracker import write_context_tracker as _write_ct
         _write_ct(
@@ -2926,8 +2929,9 @@ def persist_context_block(ctx: dict | None, user_text: str | None = None) -> Non
     except Exception as exc:
         logger.warning(f"[context_block] write failed: {exc}")
 
-    _persist_dev_request(ctx.get("dev_request"))
+    filed = _persist_dev_request(ctx.get("dev_request"))
     _persist_routing_miss(ctx.get("routing_miss"))
+    return filed
 
 
 def _persist_routing_miss(value) -> None:
@@ -2989,7 +2993,7 @@ _dev_request_log = logging.getLogger("metatron.dev_request")
 _dev_request_log.setLevel(logging.INFO)
 
 
-def _persist_dev_request(req: dict | None) -> None:
+def _persist_dev_request(req: dict | None) -> bool:
     """
     Record a user-reported change request from the inline [CONTEXT] block.
 
@@ -3001,15 +3005,17 @@ def _persist_dev_request(req: dict | None) -> None:
 
     Separate try block from the context-tracker write above: neither failure
     should cost the other, and neither should ever affect the user's response.
+
+    Returns True only when an event was written.
     """
     if not isinstance(req, dict):
-        return
+        return False
     try:
         req_type = str(req.get("type", "")).strip().upper()
         detail = str(req.get("detail", "")).strip()
         if req_type not in _DEV_REQUEST_TYPES or not detail:
             logger.warning(f"[dev_request] discarded — type={req_type!r} detail={detail[:80]!r}")
-            return
+            return False
         from tools.logger import write_quality_event as _wqe
         _wqe(
             event_type=req_type,
@@ -3018,10 +3024,12 @@ def _persist_dev_request(req: dict | None) -> None:
             session_id=datetime.now().strftime("%Y-%m-%dT%H:%M:%S"),
         )
         _dev_request_log.info(f"[dev_request] recorded {req_type}: {detail[:200]}")
+        return True
     except PersonaError:
         raise
     except Exception as exc:
         logger.warning(f"[dev_request] write failed: {exc}")
+        return False
 
 
 def _signature_hint(fn) -> str:
@@ -9837,6 +9845,49 @@ def _check_filler(visible: str) -> None:
         logger.warning(f"[filler] check failed: {type(exc).__name__}")
 
 
+def _trace_filed_change_request(trace: object | None = None) -> bool:
+    """True when this turn's trace shows a change request filed by tool call — a
+    `write_quality_event` of a type the off-chat handoff check accepts, or a `request_build`
+    ticket. Walks subagents too, like `_trace_tool_names`. A call that failed does not count."""
+    from tools.reply_checks import HANDOFF_FILED_TYPES
+    tr = trace if trace is not None else _tr.get_trace()
+    if tr is None:
+        return False
+
+    def _walk(rec) -> bool:
+        for turn in getattr(rec, "turns", []):
+            for call in getattr(turn, "tool_calls", []):
+                if getattr(call, "ok", True) is False:
+                    continue
+                name = getattr(call, "name", "")
+                if name == "request_build":
+                    return True
+                if name == "write_quality_event":
+                    args = getattr(call, "args", None) or {}
+                    if str(args.get("event_type", "")).strip().upper() in HANDOFF_FILED_TYPES:
+                        return True
+        return any(_walk(sub) for sub in getattr(rec, "subagents", []))
+
+    return any(_walk(rec) for rec in getattr(tr, "pipeline", []))
+
+
+def _check_offchat_handoff(visible: str, user_text: str | None, filed_inline: bool) -> None:
+    """A reply telling the user a change happens "outside our conversation" files a change request
+    if the turn filed none (Mike, 2026-12-10; tools/reply_checks.py § handoff). Called on both
+    pipeline twins after the [CONTEXT] block is persisted. Never changes the reply; never raises
+    except PersonaError."""
+    try:
+        from tools.reply_checks import ensure_handoff_filed
+        filed = filed_inline or _trace_filed_change_request()
+        if ensure_handoff_filed(visible, user_text, filed):
+            logger.warning("[handoff] reply sent the user outside the chat with nothing filed — "
+                           "change request filed by code")
+    except PersonaError:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        logger.warning(f"[handoff] check failed: {type(exc).__name__}")
+
+
 def check_false_action_claims(response: str,
                               tool_names: set[str] | None = None) -> list[str]:
     """
@@ -10522,7 +10573,10 @@ def run_pipeline_session(user_input: str,
         # `user_input` is the scheduler's own prompt, and passing that would
         # let the system grant its own threads a reprieve — the same mistake
         # `82d394b` fixed in the repeated-instruction protocol.
-        persist_context_block(_ctx, user_text=None if is_proactive else user_input)
+        _filed = persist_context_block(_ctx, user_text=None if is_proactive else user_input)
+        # Off-chat handoff: a reply that says the change happens outside the conversation must
+        # leave a backlog item. Mirrors the streaming twin.
+        _check_offchat_handoff(visible, None if is_proactive else user_input, _filed)
         # [DB-0809-02] Record what this scheduled run asked, or clear what this user turn
         # answered. Mirrors the streaming twin exactly.
         _close_turn_bookkeeping(visible, user_input, is_proactive, kind)
@@ -11046,7 +11100,9 @@ def _run_pipeline_session_stream_inner(
     _capture.after_synthesizer(capture_turn, _capture_trace)
     # See the note at the non-streaming call site: a scheduler prompt is not
     # the user speaking, so it must not grace an open thread.
-    persist_context_block(_ctx, user_text=None if is_proactive else user_input)
+    _filed = persist_context_block(_ctx, user_text=None if is_proactive else user_input)
+    # Same off-chat handoff check as the non-streaming twin. The trace is still open here.
+    _check_offchat_handoff(visible, None if is_proactive else user_input, _filed)
     # [DB-0809-02] Same asked-state bookkeeping as the non-streaming twin — a feature wired
     # into only one of the two is live in tests and dead in production.
     _close_turn_bookkeeping(visible, user_input, is_proactive, kind)
