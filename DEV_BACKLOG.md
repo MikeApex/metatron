@@ -74,6 +74,9 @@ back-tagging the rest is `[DB-0815-10]`.
 > fixed it**. They were removed on 2026-08-18. Confirm the count *and* compare the evidence date
 > against `git log` before promoting anything from here.
 *(empty — last triaged 2026-12-01; evidence in `archive/backlog_closed_2026-12.md`)*
+- **[instruction change]** update_task persistently fails with disambiguation error ('error: not recorded — they could mean more than one task') when attempting to dismiss or complete ob_261210_79de66 ('Arrange evening childcare/logistics') even when passing the exact task_id and exact user quotation as evidence.  
+  `2026-12-10T12:08:28.748335Z`
+
 - **[needs building]** User requested creating a separate Christmas gift list distinct from Manny's and general gift ideas. System does not currently have the capability to create arbitrary custom lists or split data objects.  
   `2026-12-10T11:20:55.282789Z`
 
@@ -1505,6 +1508,12 @@ not a blackhole. Swept during `/backlog deep`.*
 > is not a routine operation. If it is ever needed again, expect to re-prune afterwards.
 
 *(swept 2026-12-01 by the backlog sweep — **all 23 ⚠ signatures deleted.**
+- **[user corrected a prior turn]** User clarified that the evening childcare task is the one to clear.  
+  `2026-12-10T12:07:38.041300Z`
+
+- **[the routing could not be read — specialists may not have run]** the Coordinator's package finished normally (STOP) but with SPECIALISTS_TO_CALL cut off or malformed; the retry routed to 2 specialist(s) (finish STOP).  
+  `2026-12-10T12:07:38.026873Z`
+
 - **[user corrected a prior turn]** User stated that evening childcare can be cleared and holiday period should be done tonight in conjunction with Iva.  
   `2026-12-10T12:04:21.181391Z`
 
