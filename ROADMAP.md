@@ -96,6 +96,10 @@ This reaffirms and hardens the 2026-05-14 decision (Ollama as primary orchestrat
    > question is paid for once — 3.8 Flash's 50% promotion ends 2027-01-01 and Hydrogen's list
    > price equals 3.8's post-promotion price. Adopting it is a code change, not a routing edit:
    > Gemini 4 has no explicit context caching. Figures: log § 12-04.
+   >
+   > **Moved to January (Mike, 2026-12-10):** the re-run will not happen in December. It now runs
+   > together with the Hydrogen vs 3.8 Flash comparison at equal price, once the promotion has
+   > ended (`[DB-1210-01]`, `due: 2027-01-01`).
 
 **Named risk:** local model quality is now the dominant Alpha UX factor. The Synthesizer — the user-facing voice — runs on a 14B local model until D1 evaluates an upgrade on dedicated hardware. Accept this consciously: privacy is the constraint; quality improves with hardware, not by routing around the constraint.
 

@@ -74,6 +74,21 @@ back-tagging the rest is `[DB-0815-10]`.
 > fixed it**. They were removed on 2026-08-18. Confirm the count *and* compare the evidence date
 > against `git log` before promoting anything from here.
 *(empty — last triaged 2026-12-01; evidence in `archive/backlog_closed_2026-12.md`)*
+- **[needs building]** User requested creating a separate Christmas gift list distinct from Manny's and general gift ideas. System does not currently have the capability to create arbitrary custom lists or split data objects.  
+  `2026-12-10T11:20:55.282789Z`
+
+- **[instruction change]** User pushed back strongly against opaque system-initiated tasks ('arrange care options', 'evening childcare/logistics') without explicit context or source details. Automated task generation needs strict specificity requirements or must present clear provenance before creating ledger tasks.  
+  `2026-12-10T11:13:49.576506Z`
+
+- **[facts nothing can keep — new capture kind?]** 15 facts with no capture kind in 30 days (mike) — read capture/uncategorised.jsonl on the VM. Categories: wine liked ×5, garden bird seen ×3, podcast ×2, birthday ×1, relocation ×1  
+  `2026-12-07T05:50:16.329492Z`
+
+- **[instruction change]** User noted that email triage should have extracted the actual 4:00 PM event start time for the Chanukah party from email traffic rather than conflating it with the 3:00 PM transit/commute departure time.  
+  `2026-12-06T14:50:52.710454Z`
+
+- **[needs building]** Approval cards for pending confirmations fail to render or surface in web and mobile UI after Tailscale disconnects and reconnects, blocking confirmation of gated actions like write_contact.  ×2  
+  `2026-12-05T15:58:33.149285Z`
+
 - **[instruction change]** User repeatedly corrected that insurance outreach is with Lonnie Moss, not Jess Moss. Tasks and horizon items continue to generate with 'Jess Moss regarding dad's insurance policies' despite user's prior corrections and existing profile notes. Needs coordination/instruction update so tasks and prompts reference Lonnie Moss.  
   `2026-12-04T10:12:26.605926Z`
 
@@ -382,7 +397,7 @@ the condition has not arrived, push the date rather than closing the item.
   **2026-12-04 run (after `c6ebc9f`): `gemini-4-hydrogen`, `-neon`, `-carbon`, `-argon` all live
   on `global`.** The 12-01 "nothing newer" was blind: Gemini 4 uses named tiers, which the check
   discarded as `"other"` until `c6ebc9f`. **Mike, 12-04: models stay as they are**; Hydrogen is
-  evaluated in the December before-Alpha re-run (ROADMAP § 0; figures log § 12-04).
+  evaluated in the before-Alpha re-run, now January with `[DB-1210-01]` (ROADMAP § 0; figures log § 12-04).
   **2026-12-01 run: nothing newer callable on `global`** (23 considered, 16 in the SKU
   catalogue, 0 probed) — **wrong, see 12-04.** Date pushed a week.
   **2026-10-24 run: nothing newer callable on `global`** — 23 ids considered (walk includes
@@ -462,6 +477,33 @@ the condition has not arrived, push the date rather than closing the item.
   **Cost context:** at the last measured week's volume this moves Metatron from ~$63/mo to
   ~$106/mo. Still ~23% below the 3.1 Pro fleet it replaced, so nothing needs re-deciding — but the
   forecast does need re-baselining, and any unit economics built on $0.75/$3.75 breaks that day.
+
+- **[DB-1210-01] From New Year's Day, 3.8 Flash costs what its successor Gemini 4 Hydrogen
+  costs — test whether Hydrogen gives the reasoning tier better answers for the same money.**
+  `due: 2027-01-01` · `@kind: chore`
+  *filed at Mike's request 2026-12-10*
+  - **Why this date:** 3.8 Flash's 50% promotion ends 2027-01-01 (the end date is still
+    unconfirmed; see `[DB-0901-02]` above). Hydrogen lists at $1.50/$7.50 with no introductory
+    rate, which equals 3.8's post-promotion rate. Before then, switching would double the cost.
+  - **First, confirm the promotion has actually ended.** The BigQuery billing export should show
+    no "Gemini 3.8 Flash Price Promotion" credit from 01-01. If the credit is still there, push
+    the date.
+  - **The same list price does not mean the same bill** (log § 12-04). Hydrogen used ~1.7× the
+    thinking tokens, which bill as output, and it has no explicit caching. At the measured volume
+    that is $62–77/mo against 3.8's $67, or $118 if implicit caching misses. Measure it; don't
+    assume it.
+  - **Compare on:**
+    - the deep safety scenarios: clinical deep and the MW crisis pipeline;
+    - answer quality on representative turns;
+    - latency (12-04: Hydrogen 7.6 s vs 3.8 9.2 s median, from only 5 calls);
+    - spend read from the meter, plus a check of which model actually answered.
+  - **Adopting Hydrogen is a code change, not a routing edit.** `run_session_gemini_cached`
+    is built on explicit caches. Adoption also needs a `routing_cloud.yaml` edit (Red), a
+    `spend_guard.yaml` pricing entry, and a check against the implicit-cache floor of
+    4,096 tokens.
+  - **Run together with the before-Alpha safety re-run (ROADMAP § 0).** That re-run was planned
+    for December, but per Mike (12-10) it won't happen before January. So this comparison and
+    Hydrogen's deep safety scenarios are a single January run, paid for once.
 
 ### Decisions — each needs one answer from Mike, not effort
 
@@ -1463,6 +1505,138 @@ not a blackhole. Swept during `/backlog deep`.*
 > is not a routine operation. If it is ever needed again, expect to re-prune afterwards.
 
 *(swept 2026-12-01 by the backlog sweep — **all 23 ⚠ signatures deleted.**
+- **[user corrected a prior turn]** User stated that evening childcare can be cleared and holiday period should be done tonight in conjunction with Iva.  
+  `2026-12-10T12:04:21.181391Z`
+
+- **[already applied by the tool]** User instructed that when log entries (gift ideas, meals, exercise) fail to save, Metatron should automatically retry and record them without prompting the user with an offer to try again. Added standing interaction preference to persona config.  
+  `2026-12-10T11:49:56.218868Z`
+
+- **[user corrected a prior turn]** User corrected misheard name 'Lurie' to Lori Goldman  
+  `2026-12-10T11:47:56.243794Z`
+
+- **[user corrected a prior turn]** User corrected standing calendar item error: lunch with Iva still showing on today's calendar despite being removed as a standing item.  
+  `2026-12-10T11:11:51.213239Z`
+
+- **[user corrected a prior turn]** User corrected a prior task status: 'Confirm appointment and contact number with Dr Scott's office' was marked not necessary and removed, rather than treated as a routine query.  
+  `2026-12-10T11:08:44.646187Z`
+
+- **[a capability gap was filed]** [from iva] BLD-1209-01 (construct): Handling system-injected scheduled session prompts alongside active user conversational flow  
+  `2026-12-09T07:30:16.202200Z`
+
+- **[user corrected a prior turn]** [from iva] Coordinator emitted a ROUTING_MISS quality event during the previous turn in response to a simple 'Thanks!' message, mistaking a social acknowledgment for a missing routing signal.  
+  `2026-12-08T11:28:03.769708Z`
+
+- **[a specialist missed a signal it should have caught]** [from iva] User expressed thanks after a scheduled travel heads-up pass; handled by coordinator with no specialist action needed.  
+  `2026-12-08T11:27:21.130275Z`
+
+- **[possible duplicate calendar entries]** [from iva] Possible duplicate calendar entries: 'Morning reminder: Work Christmas party prep' (2026-12-08T00:00:00, uid=75ca34b2-c70d-44be-ab33-9fd7e897da38@ai-life-manager) and 'Iva work Christmas party (meeting at 3:00 pm\, Iva out for dinner\, Mike having a friend over for dinner with the kids)' (2026-12-08T15:00:00, uid=d7076adb-8f11-44d3-b58b-26e79fcde682@ai-life-manager). title_similarity=0.32, shared_attendees=[], shared_words=['christmas', 'party', 'work']. Resolve with update_calendar_event (keep one, correct it) or delete_calendar_event (remove the extra) once confirmed — this is evidence, not a verdict; check both events before acting.  
+  `2026-12-08T05:35:17.591127Z`
+
+- ⚠ **[a specialist missed a signal it should have caught]** [from iva] Coordinator output format required JSON  ×3  
+  `2026-12-07T18:23:01.709150Z`
+
+- **[a specialist missed a signal it should have caught]** [from iva] Coordinator output format requires a structured context package; emitting raw text violates this.  
+  `2026-12-07T18:08:54.600593Z`
+
+- **[possible duplicate calendar entries]** Possible duplicate calendar entries: 'Travel to Cheder' (2027-02-07T09:00:00, uid=2a3d7b4c-72be-4675-be78-1bf2528f7e3a@ai-life-manager) and 'Cheder' (2027-02-07T10:00:00, uid=2a22025e-c0a2-4028-95f2-20d39a0d7bbf@ai-life-manager). title_similarity=0.55, shared_attendees=[], shared_words=['cheder']. Resolve with update_calendar_event (keep one, correct it) or delete_calendar_event (remove the extra) once confirmed — this is evidence, not a verdict; check both events before acting.  
+  `2026-12-09T05:35:05.337589Z`
+
+- **[possible duplicate calendar entries]** Possible duplicate calendar entries: 'Cheder' (2027-02-07T00:00:00, uid=6642fea9-266b-48f4-8932-162172e66de1@ai-life-manager) and 'Travel from Cheder' (2027-02-07T12:30:00, uid=5f14a0f3-7c75-44c2-b0c3-2a47fbcb7381@ai-life-manager). title_similarity=0.5, shared_attendees=[], shared_words=['cheder']. Resolve with update_calendar_event (keep one, correct it) or delete_calendar_event (remove the extra) once confirmed — this is evidence, not a verdict; check both events before acting.  
+  `2026-12-09T05:35:05.337482Z`
+
+- **[possible duplicate calendar entries]** Possible duplicate calendar entries: 'Cheder' (2027-02-07T00:00:00, uid=6642fea9-266b-48f4-8932-162172e66de1@ai-life-manager) and 'Cheder' (2027-02-07T10:00:00, uid=2a22025e-c0a2-4028-95f2-20d39a0d7bbf@ai-life-manager). title_similarity=1.0, shared_attendees=[], shared_words=['cheder']. Resolve with update_calendar_event (keep one, correct it) or delete_calendar_event (remove the extra) once confirmed — this is evidence, not a verdict; check both events before acting.  
+  `2026-12-09T05:35:05.337335Z`
+
+- **[possible duplicate calendar entries]** Possible duplicate calendar entries: 'Cheder' (2027-02-07T00:00:00, uid=6642fea9-266b-48f4-8932-162172e66de1@ai-life-manager) and 'Travel to Cheder' (2027-02-07T09:00:00, uid=2a3d7b4c-72be-4675-be78-1bf2528f7e3a@ai-life-manager). title_similarity=0.55, shared_attendees=[], shared_words=['cheder']. Resolve with update_calendar_event (keep one, correct it) or delete_calendar_event (remove the extra) once confirmed — this is evidence, not a verdict; check both events before acting.  
+  `2026-12-09T05:35:05.336837Z`
+
+- **[DATA_OBJECT_WRITE_FAILED]** An entry the user asked to keep in 'Exercise' did not land: the Diarist did not record it, and one retry did not either.  
+  `2026-12-08T11:28:13.921560Z`
+
+- **[DATA_OBJECT_WRITE_FAILED]** An entry the user asked to keep in 'Meals' did not land: the Diarist did not record it, and one retry did not either.  
+  `2026-12-08T11:28:13.866006Z`
+
+- **[DATA_OBJECT_WRITE_FAILED]** An entry the user asked to keep in 'Gift ideas' did not land: the Diarist did not record it, and one retry did not either.  
+  `2026-12-08T11:28:13.791266Z`
+
+- **[a specialist's upcoming-items block was lost, unparsed]** HORIZON_ITEMS block from logistics carried no JSON array (prose, a list or an unclosed fence); its findings were not filed. Raw block (first 300 chars): HORIZON_ITEMS:  
+  `2026-12-08T11:26:24.222210Z`
+
+- **[user corrected a prior turn]** User stated cooking plans for chicken soup and latkes, resting at home with Benny, reaching out to Pacho Gutierrez and Mike Igrinoff, confirming dinner at home with Shana (not Hither Green/Iva's party), rescheduling meetings with Michael Schiffman and Tom Harari, and querying the Christmas gift list separation for Manny.  
+  `2026-12-08T11:26:05.738409Z`
+
+- **[agent wanted a tool it lacks]** `relationships` attempted `write_data_object` (content, object) but it is not in its allowed_tools. Its instruction file asks for this capability. Decide: grant it, build it, or drop the instruction.  
+  `2026-12-08T10:25:08.245537Z`
+
+- **[a specialist missed a signal it should have caught]** User stated cooking plans for chicken soup and latkes for dinner with Shane, supermarket trip completed, stretches done, and requested a new Christmas gift list with specific recipients (Joe from high-end mashup, Envar from fish and chip shop, South Street Medical doctor's office, Alpha Nursery) and ideas (lint chocolates, big packages).  
+  `2026-12-08T10:24:59.825951Z`
+
+- **[THINKING_CAP_HIT]** reply cut at the 8192-token output ceiling (thinking 7860 + reply 328, turn 1). Thinking overshoots its 4096 budget on this model; check whether the reply arrived whole.  
+  `2026-12-08T08:11:39.573564Z`
+
+- **[THINKING_CAP_HIT]** reply cut at the 8192-token output ceiling (thinking 7860 + reply 286, turn 1). Thinking overshoots its 4096 budget on this model; check whether the reply arrived whole.  
+  `2026-12-07T10:02:42.408251Z`
+
+- **[THINKING_CAP_HIT]** reply cut at the 8192-token output ceiling (thinking 7863 + reply 325, turn 1). Thinking overshoots its 4096 budget on this model; check whether the reply arrived whole.  
+  `2026-12-07T07:33:03.712121Z`
+
+- **[THINKING_CAP_HIT]** reply cut at the 8192-token output ceiling (thinking 7862 + reply 326, turn 1). Thinking overshoots its 4096 budget on this model; check whether the reply arrived whole.  
+  `2026-12-06T20:41:20.660938Z`
+
+- **[user corrected a prior turn]** User corrected birthday thank-you notes state: birthday thank-yous are done, but needs to send thank-yous for gifts from Manny's party this week.  
+  `2026-12-06T20:39:48.135389Z`
+
+- **[a specialist missed a signal it should have caught]** User requested phone appointment with Dr. Scott on Thursday at 1.45pm and asked to look into Blackheath Conservatoire for Manny's classes.  
+  `2026-12-06T17:39:07.780427Z`
+
+- **[a specialist missed a signal it should have caught]** Coordinator supplied stale routing package from prior turn; missed current turn tax exchange rate query and Beit Warszawa reference  
+  `2026-12-06T16:15:49.522205Z`
+
+- **[FALSE_COMPLETION_CLAIM]** Synthesizer reported write_contact as done while it was still awaiting user approval; response replaced.  
+  `2026-12-06T14:50:53.668055Z`
+
+- **[user corrected a prior turn]** User corrected party start time from 3pm to 4pm.  ×2  
+  `2026-12-06T16:14:11.512648Z`
+
+- ⚠ **[user corrected a prior turn]** User corrected task name: Notes are ready for Lonnie Moss  ×3  
+  `2026-12-06T12:07:31.752283Z`
+
+- **[user corrected a prior turn]** User stated 'Add the contact, but the nickname was misrecorded. It should be Beca, one "c".' in the first turn, but the specialist routing didn't catch the correction in time for the automatic contact write, though the nickname update was logged. This is a user correction.  
+  `2026-12-05T16:32:12.782469Z`
+
+- **[user corrected a prior turn]** User corrected a misheard name 'Salin'/'Sallen' / nickname 'Beca' with one 'c', but Coordinator package failed to add MISHEARD directive or handle contact re-route properly  
+  `2026-12-05T15:57:37.287719Z`
+
+- **[user corrected a prior turn]** User reported contact card for Becca is not appearing in the web app or mobile app after reload (TailScale was disconnected)  
+  `2026-12-05T13:32:37.192014Z`
+
+- **[FALSE_COMPLETION_CLAIM]** Synthesizer reported write_contact as done while it was still awaiting user approval; response replaced.  
+  `2026-12-05T12:59:37.671779Z`
+
+- **[user corrected a prior turn]** User corrected Becca's spelling to one 'c' and asked for contact info verification, rates check, and tax status update.  
+  `2026-12-05T12:56:24.432141Z`
+
+- **[user corrected a prior turn]** User corrected Becca's contact nickname spelling to Beca (one c) in a follow-up turn.  ×2  
+  `2026-12-05T12:58:40.263971Z`
+
+- **[user corrected a prior turn]** Mike corrected that reminders for sending family photos to his father should stop because it's waiting on Iva.  
+  `2026-12-05T12:42:20.939704Z`
+
+- **[user corrected a prior turn]** corrected package dimensions for mailing to Becca in the US  
+  `2026-12-05T10:44:28.727842Z`
+
+- **[a specialist missed a signal it should have caught]** routed grocery question about Aldi to Logistics and Diarist, capturing shopping intent and the user's current location context  
+  `2026-12-04T17:59:45.335347Z`
+
+- **[user corrected a prior turn]** User corrected status of Apex items: Capsule CRM is the only outstanding one, waiting on tech support to login.  
+  `2026-12-04T12:50:46.148368Z`
+
+- **[a specialist missed a signal it should have caught]** The user asked a clarifying question about the task 'Confirm pharmacy location update to Greenwich' and whether Capsule CRM has been downgraded.  
+  `2026-12-04T12:24:26.313721Z`
+
+- **[a specialist missed a signal it should have caught]** The user added breakfast and midday context ('1.5 cups of tea and 70grams shredded wheat with milk', B12 vitamin, swim/dinner schedule update) and asked about the Apex migration plan.  
+  `2026-12-04T12:19:47.238440Z`
+
 - **[user corrected a prior turn]** user corrected tasks done state in previous turn  ×2  
   `2026-12-04T11:16:26.855743Z`
 
@@ -1523,8 +1697,8 @@ not a blackhole. Swept during `/backlog deep`.*
 - **[FALSE_COMPLETION_CLAIM]** Synthesizer reported write_contact as done while it was still awaiting user approval; response replaced.  
   `2026-12-02T09:41:08.967378Z`
 
-- **[user corrected a prior turn]** User corrected name reference from Ben to Benny in context handling  
-  `2026-12-02T09:39:58.313791Z`
+- **[user corrected a prior turn]** User corrected name Benny from misheard 'Ben' in conversation context  ×2  
+  `2026-12-10T11:18:37.310802Z`
 
 - **[user corrected a prior turn]** User stated task is distributed individually through channels and pushed deadline to Monday, but system prompt contained stale task text.  
   `2026-12-02T09:36:39.355633Z`
@@ -1556,8 +1730,8 @@ not a blackhole. Swept during `/backlog deep`.*
 - **[user corrected a prior turn]** user corrected the previous turn where the test pottery class removal was requested, but no action was taken by the system; coordinator correctly routes to Logistics to handle the insurance call update while ensuring no lingering trace of the pottery class exists.  
   `2026-12-01T17:23:55.516064Z`
 
-- ⚠ **[a reply ran out of tool rounds before it finished]** reply reached the 4-round tool limit; last round called: update_task  ×3  
-  `2026-12-02T10:09:59.211325Z`
+- ⚠ **[a reply ran out of tool rounds before it finished]** reply reached the 4-round tool limit; last round called: request_replan  ×6  
+  `2026-12-10T11:13:43.284770Z`
 
 - **[user corrected a prior turn]** User corrected a misheard name 'Bessie' to 'Tessa' in a previous turn  ×2  
   `2026-12-01T20:24:42.080240Z`
