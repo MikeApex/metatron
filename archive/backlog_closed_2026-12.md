@@ -186,3 +186,52 @@ if guest status becomes something Mike needs to see.
   planner/judge runs, Mike's own turns 09:46–10:46 and six QA turns 11:26–11:35 (log § 12-02
   second). `METATRON_TOOL_PERMISSIONS=enforce` still in the VM `.env` after the 11:19 deploy
   restart. Rollback unchanged: remove the line and restart.
+
+
+---
+
+## 2026-12-11 close-out walkthrough (Opus 5.5; Mike: run it on a test persona yourself)
+
+VM at `522d195`. Run on a throwaway test persona, `closeout_1211` (made on the VM with
+`scripts/new_persona.sh`, quiet hours set to 15:00–18:00 to cover the test window, no persona
+jobs), driven through the server's own `/session` and `/confirm` endpoints, exactly as the app
+does. Its scheduler ran 15:08–15:24 only, and was stopped before the 15:30 Build tick.
+
+### ✅ `[DB-1029-18]` A reminder asked for inside quiet hours now offers the card to be interrupted
+
+Both halves now proven. **The card half (12-11):** at 15:02, "remind me at 3:20pm to call the
+dentist…" wrote `dentist_call_reminder` as a one-off with `created_by: agent`, which is the
+11-28 failure's shape. `pending_confirmations.json` held `allow_quiet_hours`: *"Wake you at
+15:20? That's inside your quiet hours (15:00–18:00). Approve and the reminder comes at 15:20;
+otherwise it waits until 18:00."* So the 12-01 fix (`0fc305f`, `_turn_has_user_words`) raises
+it. Approved via `/confirm` → `respect_quiet_hours: false`, `quiet_hours_approved_at
+15:08:21`. Scheduler journal: `15:20:23 one-off dentist_call_reminder due — firing and removing`,
+delivered 15:21:03, with `nudges: quiet hours` logged in the same minute (so the window was in
+force). **The hold half** passed live on 11-28 (held to 07:00:23). Seen once in passing, not
+filed: the persona's first turn took over 5 minutes end to end (the later ones took 20–60 s).
+
+<details><summary>The entry as it stood</summary>
+
+- **[DB-1029-18] Built 2026-10-29: a follow-up due in quiet hours is kept and fires when they end; a reminder the user asks for inside them raises an approval card** (Mike's ruling 2026-10-29: fires in quiet hours only if the user approves; the reply notes they are interrupting their own quiet hours). `97f9f09` + `02b1e5b` (Fable review: the card no longer makes the reply say nothing was set; no one-tick loss at the quiet-hours boundary). `core/scheduler.py`, `tools/schedule.py`, `tools/confirm.py`, `core/orchestrator.py`; `tests/test_scheduler_quiet_hours.py`. **Closes on:** either one agent follow-up held overnight and firing after quiet hours end (scheduler journal: no `skipping … quiet hours` for a one-off), or one quiet-hours card approved and the reminder firing at its time. `due: 2026-12-14`.
+  **Live 2026-11-28: no approval card.** At 06:15, inside 22:00–07:00 quiet hours, "remind me at
+  6:45 to …" was written straight to `schedules.yaml` as a one-off (`check_manny_swim_calendar`,
+  push, user-facing); `pending_confirmations.json` stayed `{}`, and the reply said only "I have set a
+  reminder". It was held, not dropped: it fired at 07:00:23 as quiet hours ended ("one-off … due — firing
+  and removing"). **So the hold half passes, and the card half fails.** A user who asks inside quiet hours is never
+  offered the choice to be interrupted. They are silently held to 07:00, and the reply gives the asked
+  time as if it will be kept. Open on the card alone.
+  **Cause and fix, 2026-12-01.** The card was raised only when the model passed
+  `created_by="user"`. The 11-28 trace's `write_schedule` args omit it, so it defaulted to
+  `"agent"`. Now a one-off, user-facing reminder written on a turn carrying the user's own words
+  is treated as theirs for this question. It is safe for an agent's idea too, because the card
+  is the consent (`0fc305f`, `tools/schedule.py` `_turn_has_user_words`;
+  `tests/test_scheduler_quiet_hours.py` +2; not deployed). **Closes on:** after deploy, a
+  reminder asked for inside quiet hours shows the card.
+  **Read 2026-11-26:** neither path seen since deploy (the journal holds only routine quiet-hours
+  skips). Step in `[DB-1126-04]`.
+  **Read 2026-12-11 (VM at `522d195`; the fix shipped in the 12-02 deploy):** still no case. The
+  journal since 12-02 holds only routine quiet-hours holds, and no pending confirmation mentions
+  quiet hours. It needs one reminder asked for inside 22:00–07:00, which is step 2 of
+  `archive/handoffs/2026-12-11-closeout-walkthrough-prompt.md`.
+
+</details>

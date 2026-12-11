@@ -357,7 +357,7 @@ the condition has not arrived, push the date rather than closing the item.
 
 ### Chores — upkeep on a clock
 
-- **[DB-1126-06] The ranking work's seven checks before its flips — one walkthrough around 12-01.**
+- **[DB-1126-06] The ranking work's remaining checks: what is left is held under the agent-layer freeze (the weekly look back, and three live-check misses: a fact not looked up, a real deadline lost, a passion not tied), plus the monthly signals review on 12-31.**
   All read from the VM (14 days kept, so every reading must happen by ~2026-12-07; the first
   mornings fall off from then). Each was filed at Mike's request 11-23; walkthrough prompts exist:
   1. Phase 1, regret-of-delay order vs today's on three mornings; flip `ranking_v2` if preferred on
@@ -400,8 +400,24 @@ the condition has not arrived, push the date rather than closing the item.
   ahead only, with no look back and no regret question. `weekly_offered` holds one stamp,
   `{at: 2026-12-07T07:32, items: []}`, and `ranking_signals.jsonl` has 0 `regret` rows. The fix
   sits in the weekly review's conduct, which is agent layer and FROZEN (architecture discussion
-  12-11). Mirror owns the weekly review in the redesign, so this is held, not fixed. **Checks 4–5
-  go to the close-out walkthrough:** `archive/handoffs/2026-12-11-closeout-walkthrough-prompt.md`.
+  12-11). Mirror owns the weekly review in the redesign, so this is held, not fixed.
+  **12-11 close-out walkthrough (test persona `closeout_1211`, six new tasks + one passion, via
+  `/session`; Mike: "as rec"):**
+  - **Check 5 CLOSED.** 0 open `costs_source: inferred` tasks serve a stated passion. On `mike`'s
+    store a double count needs a stated passion, and there is none.
+  - **Check 4: three of six pass.** Each new task was asked about at most once (the tax return
+    and the present were asked once each). The passion was stored as said (`playing the piano`,
+    `source: stated`). The behind shadow was kept for the day (protected empty: no intrusion).
+  - **Check 4 FAILS on three, all agent layer and HELD under the freeze.** They are requirements
+    for Mirror, not fixes:
+    1. **The tool quoted a public fact from memory instead of looking it up.** The passport turn
+       gave "three weeks, £102" with no `lookup_public_fact` call (no `lookups` in state). The
+       lookup works when called: `mike` had one on 12-07.
+    2. **The real deadline behind a stated one was lost.** "By Friday; the real HMRC deadline is
+       31 January" stored `due: 2026-12-18`, no `real_due`.
+    3. **A task that serves the passion was not tied to it.** "Get a piano tuner" has no
+       `passion` field and no goal link, so it gets no lift.
+
   The monthly signals review stays due 12-31.
   `due: 2026-12-31` · @kind: chore
   *eight Inbox entries filed at Mike's request 2026-11-23, merged 2026-11-26 (Mike: "as rec")*
@@ -701,28 +717,6 @@ with a date.** Nothing new joins this group open-ended.*
   *moved out of Now 2026-10-29 (Mike): built, owes only its live confirmation*
   **Read 2026-11-26:** deployed; no day plan since has said "Calendar could not be read", so no
   live calendar failure has happened to confirm it on. Waits on one; nothing for Mike to do.
-
-- **[DB-1029-18] Built 2026-10-29: a follow-up due in quiet hours is kept and fires when they end; a reminder the user asks for inside them raises an approval card** (Mike's ruling 2026-10-29: fires in quiet hours only if the user approves; the reply notes they are interrupting their own quiet hours). `97f9f09` + `02b1e5b` (Fable review: the card no longer makes the reply say nothing was set; no one-tick loss at the quiet-hours boundary). `core/scheduler.py`, `tools/schedule.py`, `tools/confirm.py`, `core/orchestrator.py`; `tests/test_scheduler_quiet_hours.py`. **Closes on:** either one agent follow-up held overnight and firing after quiet hours end (scheduler journal: no `skipping … quiet hours` for a one-off), or one quiet-hours card approved and the reminder firing at its time. `due: 2026-12-14`.
-  **Live 2026-11-28: no approval card.** At 06:15, inside 22:00–07:00 quiet hours, "remind me at
-  6:45 to …" was written straight to `schedules.yaml` as a one-off (`check_manny_swim_calendar`,
-  push, user-facing); `pending_confirmations.json` stayed `{}`, and the reply said only "I have set a
-  reminder". It was held, not dropped: it fired at 07:00:23 as quiet hours ended ("one-off … due — firing
-  and removing"). **So the hold half passes, and the card half fails.** A user who asks inside quiet hours is never
-  offered the choice to be interrupted. They are silently held to 07:00, and the reply gives the asked
-  time as if it will be kept. Open on the card alone.
-  **Cause and fix, 2026-12-01.** The card was raised only when the model passed
-  `created_by="user"`. The 11-28 trace's `write_schedule` args omit it, so it defaulted to
-  `"agent"`. Now a one-off, user-facing reminder written on a turn carrying the user's own words
-  is treated as theirs for this question. It is safe for an agent's idea too, because the card
-  is the consent (`0fc305f`, `tools/schedule.py` `_turn_has_user_words`;
-  `tests/test_scheduler_quiet_hours.py` +2; not deployed). **Closes on:** after deploy, a
-  reminder asked for inside quiet hours shows the card.
-  **Read 2026-11-26:** neither path seen since deploy (the journal holds only routine quiet-hours
-  skips). Step in `[DB-1126-04]`.
-  **Read 2026-12-11 (VM at `522d195`; the fix shipped in the 12-02 deploy):** still no case. The
-  journal since 12-02 holds only routine quiet-hours holds, and no pending confirmation mentions
-  quiet hours. It needs one reminder asked for inside 22:00–07:00, which is step 2 of
-  `archive/handoffs/2026-12-11-closeout-walkthrough-prompt.md`.
 
 ---
 
