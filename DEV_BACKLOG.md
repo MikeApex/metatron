@@ -118,6 +118,8 @@ back-tagging the rest is `[DB-0815-10]`.
 
 - **[needs building]** Create an informational primer for agents containing user biographical data so tools and agents do not resolve places or context outside the user's home location in Greenwich, London.  ×2  
   `2026-12-01T21:44:04.407136Z`
+- **[bug]** First interview: the interviewer sent blank replies on 3 of 6 turns, then a raw JSON confirmation instead of a reply — so a new user sees an empty message and their answers go unsaved until a later turn catches up. Raised by Mike, 2026-12-11 (filed from the live check of the progress tracker, `522d195`; log § 12-11 second). Seen on the Mac only, cloud routing, a throwaway persona: replies 3–5 (`models/gemini-3.8-flash`) each spent 28–77 s and 120–379 output tokens, yet the trace holds no text, no tool call and an empty finish reason — the stream ended without either, so the answer was lost in reading it back (streaming loop around `core/orchestrator.py:5340`), not refused. Reply 6 then ran 372 s and ~117k input tokens over several rounds, did every missed save, and returned the `write_contact` PENDING_CONFIRMATION JSON as the reply text. Possibly kin to the machine log's "reply reached the 4-round tool limit". **Open question first: does it happen on the VM?** Close test: after deploy, five turns of a first interview on a test account in the app — no blank reply, no JSON, and turn 5 opens with the progress line. Code fix, outside the 12-11 agent-layer freeze. Test script: scratchpad `live_progress_test.py` (temp persona, real model, ≈ $0.25 a run).
+
 ## Now
 
 **Ranked — position is priority.** Capped at ~10, so something enters by displacing something.

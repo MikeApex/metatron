@@ -117,7 +117,10 @@ there unless Mike says otherwise. Record:
 
 **Deployed 12-11 (VM at `522d195`):** the off-chat handoff check and `satisfaction_gap`. Signs:
 a `source_agent: handoff_guard` request in the Inbox; looked-forward-to vs turned-out rows in
-`ranking_signals.jsonl`.
+`ranking_signals.jsonl`. **The interview progress line is owed one in-app check, which also answers
+the blank-reply question** (Inbox, filed 12-11): a Mac live run got blank replies on 3 of 6
+interviewer turns and a raw JSON reply — five turns on a test account in the app; pass = no blank
+or JSON reply, turn 5 opens with the progress line (log § 12-11 third).
 
 **A7 — Phase 5 sign-off — BLOCKED on B1; held for the reset** (checks 10/12 and A8 never re-homed
 after Mark 2 ended — do not start A8). A9 (`@waiting`, its 10-01 review passed) is held with it.
