@@ -100,6 +100,12 @@ This reaffirms and hardens the 2026-05-14 decision (Ollama as primary orchestrat
    > **Moved to January (Mike, 2026-12-10):** the re-run will not happen in December. It now runs
    > together with the Hydrogen vs 3.8 Flash comparison at equal price, once the promotion has
    > ended (`[DB-1210-01]`, `due: 2027-01-01`).
+   >
+   > **DROPPED (Mike, 2026-12-11):** the before-Alpha safety re-run is not run. It tests the
+   > specialists the architecture redesign replaces, against the old Alpha gate; safety comes
+   > after function and is rebuilt for the new design before public use
+   > (`archive/plans/metatron_intent_architecture_discussion_2026-12-11.md` §§ 4.1, 5).
+   > `[DB-1210-01]` keeps only its cost half.
 
 **Named risk:** local model quality is now the dominant Alpha UX factor. The Synthesizer — the user-facing voice — runs on a 14B local model until D1 evaluates an upgrade on dedicated hardware. Accept this consciously: privacy is the constraint; quality improves with hardware, not by routing around the constraint.
 

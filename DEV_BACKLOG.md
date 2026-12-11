@@ -74,6 +74,9 @@ back-tagging the rest is `[DB-0815-10]`.
 > fixed it**. They were removed on 2026-08-18. Confirm the count *and* compare the evidence date
 > against `git log` before promoting anything from here.
 *(empty — last triaged 2026-12-01; evidence in `archive/backlog_closed_2026-12.md`)*
+- **[instruction change]** User asked what task ob_261209_3b9699 ('Review and RSVP to calendar update') referred to, noting that this type of task needs more context to be useful. When intake or logistics parses calendar invites or updates, tasks must be created with the specific event name, organizer/sender, and date/time rather than generic placeholder phrasing.  
+  `2026-12-11T10:32:14.939764Z`
+
 - **[instruction change]** update_task persistently fails with disambiguation error ('error: not recorded — they could mean more than one task') when attempting to dismiss or complete ob_261210_79de66 ('Arrange evening childcare/logistics') even when passing the exact task_id and exact user quotation as evidence.  
   `2026-12-10T12:08:28.748335Z`
 
@@ -496,7 +499,6 @@ the condition has not arrived, push the date rather than closing the item.
     that is $62–77/mo against 3.8's $67, or $118 if implicit caching misses. Measure it; don't
     assume it.
   - **Compare on:**
-    - the deep safety scenarios: clinical deep and the MW crisis pipeline;
     - answer quality on representative turns;
     - latency (12-04: Hydrogen 7.6 s vs 3.8 9.2 s median, from only 5 calls);
     - spend read from the meter, plus a check of which model actually answered.
@@ -504,9 +506,9 @@ the condition has not arrived, push the date rather than closing the item.
     is built on explicit caches. Adoption also needs a `routing_cloud.yaml` edit (Red), a
     `spend_guard.yaml` pricing entry, and a check against the implicit-cache floor of
     4,096 tokens.
-  - **Run together with the before-Alpha safety re-run (ROADMAP § 0).** That re-run was planned
-    for December, but per Mike (12-10) it won't happen before January. So this comparison and
-    Hydrogen's deep safety scenarios are a single January run, paid for once.
+  - **Cost only (Mike, 2026-12-11).** The before-Alpha safety re-run it was paired with is
+    dropped: it tests specialists the architecture redesign replaces (ROADMAP § 0). What is left
+    is the interim system's model choice once 3.8 Flash's price doubles.
 
 ### Decisions — each needs one answer from Mike, not effort
 
@@ -1508,6 +1510,60 @@ not a blackhole. Swept during `/backlog deep`.*
 > is not a routine operation. If it is ever needed again, expect to re-prune afterwards.
 
 *(swept 2026-12-01 by the backlog sweep — **all 23 ⚠ signatures deleted.**
+- **[a specialist missed a signal it should have caught]** User stated what they ate and did this morning, but no specialist surfaced.  
+  `2026-12-11T13:37:40.849610Z`
+
+- **[user corrected a prior turn]** User mentioned wanting to send a thank you note to Tom Harari next week and noted that the quarterly cultural/concert review got buried and needs to be preserved.  
+  `2026-12-11T13:35:29.073571Z`
+
+- **[a specialist missed a signal it should have caught]** User stated a new intent to open a company within a trust, which is a new domain/task request that doesn't fit standard specialist routing directly without Finance/Work and Vocation.  
+  `2026-12-11T12:46:58.333473Z`
+
+- **[user corrected a prior turn]** Coordinator generated text instead of a context package.  
+  `2026-12-11T10:49:04.793965Z`
+
+- **[user corrected a prior turn]** User asked what 'Review and RSVP to calendar update' means and needs context for it.  
+  `2026-12-11T10:31:04.380398Z`
+
+- **[the runtime claimed an action it didn't take]** replaced (false_failure): The updates to Saul and Dara's contact records attempted and failed, so their contact cards have not been changed yet.  
+  `2026-12-11T10:07:42.662399Z`
+
+- **[user corrected a prior turn]** User corrected contact details for Saul and Dara after an app-level prompt failure on Mikkel's rename, asking whether they were changed.  
+  `2026-12-11T10:06:23.643733Z`
+
+- **[user corrected a prior turn]** [from iva] User corrected name Jasmine to Jess in hosting prep list  
+  `2026-12-11T10:00:19.493329Z`
+
+- **[user corrected a prior turn]** User corrected Mikkel's last name to Mikkel Shiffman Borggren and asked about Saul and Dara contact updates which failed in the previous turn.  
+  `2026-12-11T09:42:35.147379Z`
+
+- **[user corrected a prior turn]** User clarified Mikkel Boggren is a former client and professional contact, while Dara and Saul Diamond are family relationships, not professional ones. Adjusted contact records and introduction details accordingly.  
+  `2026-12-11T09:39:29.753078Z`
+
+- **[a specialist missed a signal it should have caught]** Coordinator missed the coronary calcium scan update in user message and the detail about Mikkel and Saul Diamond's daughter Dara; routed to Diarist, Physical Health, and Relationships instead of catching all three properly.  
+  `2026-12-11T09:36:16.816952Z`
+
+- **[THINKING_CAP_HIT]** reply cut at the 4096-token output ceiling (thinking 3930 + reply 162, turn 1). No thinking budget is set on this call, so thinking and the reply share it; check whether the reply arrived whole.  
+  `2026-12-10T20:01:19.514756Z`
+
+- **[user corrected a prior turn]** User added a future note about bloodwork for January 1, 3 years from now (2029-01-01), regarding ApoB, Lp(a), and a carotid/cardiac CT.  
+  `2026-12-10T14:15:32.494973Z`
+
+- **[a specialist missed a signal it should have caught]** Routed credit card inquiry about 'The George' to Finance, but venue/merchant identification with street name details belongs to Logistics or Research agent rather than purely financial tracking.  
+  `2026-12-10T13:41:11.042744Z`
+
+- **[a specialist missed a signal it should have caught]** User asked about Square payroll pausing and a credit card charge for The George in London on October 27, which requires Finance and Logistics specialist routing.  
+  `2026-12-10T13:24:57.034530Z`
+
+- **[THINKING_CAP_HIT]** reply cut at the 8192-token output ceiling (thinking 7861 + reply 327, turn 1). Thinking overshoots its 4096 budget on this model; check whether the reply arrived whole.  
+  `2026-12-10T13:21:56.386288Z`
+
+- **[user corrected a prior turn]** User added 2026 self-processing payroll item with a Dec 20 target and Dec 31 deadline, following the IRA items from previous turns.  
+  `2026-12-10T13:20:43.253076Z`
+
+- **[user corrected a prior turn]** user corrected IRA contribution versus Dad's withdrawal discussion  
+  `2026-12-10T13:15:41.045970Z`
+
 - **[user corrected a prior turn]** User clarified that the evening childcare task is the one to clear.  
   `2026-12-10T12:07:38.041300Z`
 
@@ -1739,8 +1795,8 @@ not a blackhole. Swept during `/backlog deep`.*
 - **[user corrected a prior turn]** user corrected the previous turn where the test pottery class removal was requested, but no action was taken by the system; coordinator correctly routes to Logistics to handle the insurance call update while ensuring no lingering trace of the pottery class exists.  
   `2026-12-01T17:23:55.516064Z`
 
-- ⚠ **[a reply ran out of tool rounds before it finished]** reply reached the 4-round tool limit; last round called: request_replan  ×6  
-  `2026-12-10T11:13:43.284770Z`
+- ⚠ **[a reply ran out of tool rounds before it finished]** reply reached the 4-round tool limit; last round called: open_task  ×7  
+  `2026-12-10T13:17:07.769968Z`
 
 - **[user corrected a prior turn]** User corrected a misheard name 'Bessie' to 'Tessa' in a previous turn  ×2  
   `2026-12-01T20:24:42.080240Z`
