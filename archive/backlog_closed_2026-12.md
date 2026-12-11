@@ -8,6 +8,34 @@ previous file is [`backlog_closed_2026-11.md`](backlog_closed_2026-11.md).
 
 ---
 
+## 2026-12-11 close-out reads (Opus 5.5; Mike: "clear out what you can without my involvement")
+
+VM at `522d195` (Mike's deploy, 12-11); every read was read-only over IAP SSH using the existing
+`--report` readers and direct reads of persona files.
+
+### ✅ `[DB-1126-05]` First interviews were meant to show the interviewer what was said and not kept
+
+Closed on its own condition. `tools.capture --report --persona iva`: **`goals_interviewer:
+extractor ran on 21 of 21 eligible turns`**, with the window open since 12-03 (21 measured turns,
+holdouts drawn until 12-17). The bare-`on` fix (`2dab715`) works in production.
+
+### ✅ `[DB-1125-01]` "Want me to start a list?" offers and the self-filed entries
+
+- **Self-filed entries are right:** 11 rows since 12-01 (`capture/derived.jsonl`, each read
+  beside its quote). 10 are things Mike said, in the right log, with no invented value — a
+  dinner, two backlog notes, a vitamin, two sleep entries, a party, a stretch, and Lindt
+  chocolates to both the shopping and gift-ideas lists. One is doubtful: "there's just the one
+  left" (12-01) was filed as a Pepsi Max *meal*, which reads like an inventory remark rather than
+  a drink. No bare number was invented; the 12-01 code fix is deployed.
+- **The offer cannot be measured yet, and the detector is not dead.** Only 2 offers ever, both
+  tests. The categories that crossed the bar ("wine liked" ×5, "garden bird seen" ×3) were all
+  written within three minutes on 11-22, which was the build's own test seeding. Since then no
+  real uncategorised category has recurred 3 times in 30 days (the most is "podcast" ×2). The
+  detector is on (`noticed_logs: ask`), and it raised both test offers correctly.
+- **Why closed rather than pushed:** the event is rare by design, because most facts find a kind.
+  How often users would accept an offered list is now a question for the redesign's intake work
+  (`archive/plans/metatron_intent_architecture_discussion_2026-12-11.md` § 7 item 7).
+
 ## 2026-12-01 backlog sweep (Opus 5.5; Mike: "leave items that are old ideas but haven't phased out. Everything else can go.")
 
 Plan and per-item evidence: [`plans/backlog_sweep_2026-12-01_opus.md`](plans/backlog_sweep_2026-12-01_opus.md).

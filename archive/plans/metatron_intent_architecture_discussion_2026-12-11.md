@@ -252,7 +252,9 @@ Not edited — Tier 0, Mike's edit. Review folds into planning; the architecture
 4. The ranked agenda — what ranks it; how the current ranking carries over.
 5. The push toolbox and the per-area dial — how they live in the record.
 6. The unit of capability, and how Build and playbooks produce it.
-7. Intake — import paths, passive streams, the onboarding conversation.
+7. Intake — import paths, passive streams, the onboarding conversation. Evidence, 12-11: in three
+   weeks of real use, no uncategorised fact recurred 3 times in 30 days, so the "start a list?" offer
+   has never fired outside tests (`archive/backlog_closed_2026-12.md`, `[DB-1125-01]`).
 8. Migration order — which kind of input Mirror takes over first.
 9. Measures — which wellbeing measures, from the literature.
 10. Reset scope — what carries forward; the index pointer.

@@ -11,9 +11,8 @@ checks the plan cold). A tabula rasa reset of old plans and the dev environment 
 before-Alpha safety re-run DROPPED (`[DB-1210-01]` keeps its cost half); the uncommitted Build
 Inquiry rewrite STOPPED — archived at the reset, not continued. § 12-11 second: **the first
 interview shows a % per area every fourth question (`522d195`)** — its one-paragraph
-`goals_interviewer.md` edit is Mike's exception to the freeze.) **VM at `e0597ed` (12-02).
-Undeployed: `6b29a36` (off-chat handoff check) + `satisfaction_gap` + `522d195` — one `./deploy.sh`
-(Mike, deploying 12-11).***
+`goals_interviewer.md` edit is Mike's exception to the freeze.) **VM at `522d195` (Mike,
+12-11) — carries the off-chat handoff check, `satisfaction_gap` and the interview progress line.***
 
 **Owed — close-outs only (Mike, 12-11):**
 1. **WhatsApp Phase 2 walkthrough** — 4b (morning dry run after 03:00), then step 5/M4:
@@ -21,17 +20,15 @@ Undeployed: `6b29a36` (off-chat handoff check) + `satisfaction_gap` + `522d195` 
 2. **Goal walkthrough misses** — `archive/handoffs/2026-11-26-goal-walkthrough-fixes-live-tests-prompt.md`
    (hold re-said, Bulgarian `starts_on` 2027-01-15, the step 4 read, Stage 1's reads; Stage 2 from
    01-15). Synth losing its place after Bulgarian is agent layer — frozen.
-3. **Cost before 01-01:** `[DB-0901-02]` (due 12-15), `[DB-1210-01]`; re-check `lookup_public_fact`'s
-   price at Gemini's 01-01 change.
-4. **Overdue read-only checks:** `[DB-1125-01]`, `[DB-1126-05]`, `[DB-1126-06]`, `[DB-1029-18]`,
-   `[DB-0901-01]`; the 12-03 07:31 brief trace (quick-mode line); a week's Coordinator
-   `MAX_TOKENS`/`ROUTING_PACKAGE_*` count. Agent-layer checks — `[DB-1126-07]`, `[DB-0902-01]` — sit
-   under the freeze.
-5. **Second user's walkthrough leftovers:** the meal habit's close on a real day; the read of the
-   11-29 Pattern Miner report.
-6. **Mike, in the app:** "Clipstone is the restaurant in Fitzrovia" (resolved to the Mansfield
-   village); confirm Pizza Express on Greenwich Church Street; the boys' school hours/bedtimes →
-   `children_home`. Optional: delete `~/multi-model-mcp/.env.bak-2026-11-11` on the VM.
+3. **Close-out walkthrough (Mike live, Sonnet):** the ranking live check `[DB-1126-06]` 4–5, the
+   quiet-hours card `[DB-1029-18]` (at night), and three in-app fixes (Clipstone, Pizza Express, the
+   boys' school hours) — `archive/handoffs/2026-12-11-closeout-walkthrough-prompt.md`.
+4. **On 01-01:** confirm the 3.8 Flash price flip `[DB-0901-02]` (Chorus done 12-11) with the
+   Hydrogen cost comparison `[DB-1210-01]`; re-check `lookup_public_fact`'s price. **By 12-31:** the
+   first monthly ranking signals review (`[DB-1126-06]`, Opus).
+5. **Held under the freeze:** the weekly look back failed its live check (12-07: week ahead only,
+   no look back, no regret question — `[DB-1126-06]` check 7); the Coordinator-side checks
+   (`[DB-1126-07]`, `[DB-0902-01]`, the 12-03 brief trace, the routing-package count).
 
 *Non-Metatron, paused 11-18: the Founder's Associate hiring brief (`archive/plans/founders_associate_*_2026-11-18.md`).*
 
@@ -118,12 +115,9 @@ is held for the tabula rasa reset to decide — the Finance quick-tier and A7 ch
 there unless Mike says otherwise. Record:
 [metatron_intent_architecture_discussion_2026-12-11.md](archive/plans/metatron_intent_architecture_discussion_2026-12-11.md).
 
-**Undeployed: the off-chat handoff check (`6b29a36`, log § 12-10 second), `satisfaction_gap` ON
-(log § 12-11) and the interview progress tracker (`522d195`, log § 12-11 second).** All go out with
-the next `./deploy.sh` (Mike's). After deploy: the next "outside our conversation" reply should show
-a request in the Inbox (`source_agent: handoff_guard` = code caught a skipped filing);
-`ranking_signals.jsonl` should start carrying looked-forward-to vs turned-out rows; the progress
-tracker's five-turn check is in log § 12-11 second.
+**Deployed 12-11 (VM at `522d195`):** the off-chat handoff check and `satisfaction_gap`. Signs:
+a `source_agent: handoff_guard` request in the Inbox; looked-forward-to vs turned-out rows in
+`ranking_signals.jsonl`.
 
 **A7 — Phase 5 sign-off — BLOCKED on B1; held for the reset** (checks 10/12 and A8 never re-homed
 after Mark 2 ended — do not start A8). A9 (`@waiting`, its 10-01 review passed) is held with it.

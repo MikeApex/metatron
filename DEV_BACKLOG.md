@@ -394,12 +394,21 @@ the condition has not arrived, push the date rather than closing the item.
   - The model backup sits last, at #10.
   - Left: 4–5 (Mike, by ~12-07), and 7 (read `day_plan/ranking_state.json` `weekly_offered` by
     12-08).
-  `due: 2026-12-07` · @kind: chore
+  **12-11 read (VM at `522d195`): check 7 FAILS.** The Monday 12-07 brief (07:33) gave the week
+  ahead only, with no look back and no regret question. `weekly_offered` holds one stamp,
+  `{at: 2026-12-07T07:32, items: []}`, and `ranking_signals.jsonl` has 0 `regret` rows. The fix
+  sits in the weekly review's conduct, which is agent layer and FROZEN (architecture discussion
+  12-11). Mirror owns the weekly review in the redesign, so this is held, not fixed. **Checks 4–5
+  go to the close-out walkthrough:** `archive/handoffs/2026-12-11-closeout-walkthrough-prompt.md`.
+  The monthly signals review stays due 12-31.
+  `due: 2026-12-31` · @kind: chore
   *eight Inbox entries filed at Mike's request 2026-11-23, merged 2026-11-26 (Mike: "as rec")*
 
 - **[DB-0901-01] The fleet can sit on a deprecated model for weeks without anyone noticing, so
   check weekly whether Google has shipped something newer we can actually call.**
-  `due: 2026-12-11` · `@kind: chore`
+  `due: 2026-12-18` · `@kind: chore`
+  **2026-12-11 run:** 27 considered, 4 probed live. Nothing new since 12-04: the same four Gemini 4
+  tiers are callable, and Mike's 12-04 ruling stands (models stay). Date pushed a week.
   **2026-12-04 run (after `c6ebc9f`): `gemini-4-hydrogen`, `-neon`, `-carbon`, `-argon` all live
   on `global`.** The 12-01 "nothing newer" was blind: Gemini 4 uses named tiers, which the check
   discarded as `"other"` until `c6ebc9f`. **Mike, 12-04: models stay as they are**; Hydrogen is
@@ -457,7 +466,13 @@ the condition has not arrived, push the date rather than closing the item.
   script then fails before checking anything.
 
 - **[DB-0901-02] Gemini 3.7 Flash doubles in price on New Year's Day, and only one of the two
-  places we price it will notice.** `due: 2026-12-15` · `@kind: chore`
+  places we price it will notice.** `due: 2027-01-01` · `@kind: chore`
+  **Chorus DONE 2026-12-11:** `"gemini-pro"` and `"gemini-3.8"` set to `(1.50, 7.50)` in both
+  `~/Desktop/chat/server.py` and `insult_sim.py`, with a dated comment. They over-report until
+  01-01, the safe direction. Takes effect on Chorus's next restart. **What is left, on 01-01:**
+  confirm Metatron's `spend_guard` dated block flipped (one call, then the `spend_<date>.json`
+  prices), and confirm the promotion actually ended (no promotion credit in the billing export).
+  Runs with `[DB-1210-01]`.
   **⚠ RE-SCOPED 2026-09-04: this is now about 3.8 Flash, which is what the fleet actually runs.**
   3.7 Flash was replaced across all six reasoning slots on 09-04. 3.8 ships at the same rates and
   its `from: "2027-01-01"` block was copied from 3.7 — **but 3.8's introductory end date is
@@ -639,20 +654,6 @@ with a date.** Nothing new joins this group open-ended.*
   real misses from the same window refused (`tests/test_routing_miss_success.py` 8/8; committed,
   not deployed). Close at the 12-10 read if nothing else describes success.
 
-- **[DB-1126-05] First interviews were meant to show the interviewer what was said and not kept —
-  it never ran, for anyone.** Capture fidelity went on 11-21 (`f878ead`); its live check 1 passed
-  on 11-26 (VM: `synthesizer: extractor ran on 110 of 110 eligible turns`, shadow outcomes only).
-  Check 2 failed: Iva's six typed interview turns (11-24, 11-25) left no capture row. **Cause:**
-  YAML reads the bare `goals_interviewer: on` in `config/modules/capture.yaml` as boolean `True`,
-  so `capture.mode()` returned `"off"` — on the VM, `modes` read `{'goals_interviewer': True}`.
-  **✅ Fixed 2026-11-26 (`2dab715`, merged; not yet deployed):** the value quoted, and `mode()`
-  maps a boolean to on/off; `tests/test_capture_interview_rows.py` loads the real file (4/4).
-  The repo has no other bare on/off value in `config/modules/` or `config/templates/`. Iva's six
-  turns are not recoverable. Fable-reviewed 2026-11-26. **Closes on:** after deploy, the next
-  interview turn for any user — VM `.venv/bin/python -m tools.capture --report --persona <p>`
-  shows `goals_interviewer: extractor ran on N of N`. `due: 2026-12-10` · @kind: bug
-  *capture checks filed at Mike's request 2026-11-21 · cause found and fixed 2026-11-26*
-
 - **[DB-0910-02] When the calendar fails on the Logistics path, a remembered event can still be
   stated as today's confirmed commitment — the day-plan half is fixed (`f10ba3d`), Logistics still
   sees a 401 as success.** *Original title:* it named a lecture as today's confirmed commitment
@@ -699,7 +700,7 @@ with a date.** Nothing new joins this group open-ended.*
   **Read 2026-11-26:** deployed; no day plan since has said "Calendar could not be read", so no
   live calendar failure has happened to confirm it on. Waits on one; nothing for Mike to do.
 
-- **[DB-1029-18] Built 2026-10-29: a follow-up due in quiet hours is kept and fires when they end; a reminder the user asks for inside them raises an approval card** (Mike's ruling 2026-10-29: fires in quiet hours only if the user approves; the reply notes they are interrupting their own quiet hours). `97f9f09` + `02b1e5b` (Fable review: the card no longer makes the reply say nothing was set; no one-tick loss at the quiet-hours boundary). `core/scheduler.py`, `tools/schedule.py`, `tools/confirm.py`, `core/orchestrator.py`; `tests/test_scheduler_quiet_hours.py`. **Closes on:** either one agent follow-up held overnight and firing after quiet hours end (scheduler journal: no `skipping … quiet hours` for a one-off), or one quiet-hours card approved and the reminder firing at its time. `due: 2026-12-03`.
+- **[DB-1029-18] Built 2026-10-29: a follow-up due in quiet hours is kept and fires when they end; a reminder the user asks for inside them raises an approval card** (Mike's ruling 2026-10-29: fires in quiet hours only if the user approves; the reply notes they are interrupting their own quiet hours). `97f9f09` + `02b1e5b` (Fable review: the card no longer makes the reply say nothing was set; no one-tick loss at the quiet-hours boundary). `core/scheduler.py`, `tools/schedule.py`, `tools/confirm.py`, `core/orchestrator.py`; `tests/test_scheduler_quiet_hours.py`. **Closes on:** either one agent follow-up held overnight and firing after quiet hours end (scheduler journal: no `skipping … quiet hours` for a one-off), or one quiet-hours card approved and the reminder firing at its time. `due: 2026-12-14`.
   **Live 2026-11-28: no approval card.** At 06:15, inside 22:00–07:00 quiet hours, "remind me at
   6:45 to …" was written straight to `schedules.yaml` as a one-off (`check_manny_swim_calendar`,
   push, user-facing); `pending_confirmations.json` stayed `{}`, and the reply said only "I have set a
@@ -716,6 +717,10 @@ with a date.** Nothing new joins this group open-ended.*
   reminder asked for inside quiet hours shows the card.
   **Read 2026-11-26:** neither path seen since deploy (the journal holds only routine quiet-hours
   skips). Step in `[DB-1126-04]`.
+  **Read 2026-12-11 (VM at `522d195`; the fix shipped in the 12-02 deploy):** still no case. The
+  journal since 12-02 holds only routine quiet-hours holds, and no pending confirmation mentions
+  quiet hours. It needs one reminder asked for inside 22:00–07:00, which is step 2 of
+  `archive/handoffs/2026-12-11-closeout-walkthrough-prompt.md`.
 
 ---
 
@@ -747,37 +752,6 @@ with a date.** Nothing new joins this group open-ended.*
   `due: 2026-12-15`
   **Read 2026-11-26:** deployed; no contact yet shows `own_inbox_copies`. Still blocked on
   correspondence, not effort.
-
-- **[DB-1125-01] Nobody has checked yet whether users accept the "want me to start a list?"
-  offers, or whether the entries that file themselves are right.** The user's own logs phase 2
-  (`76161b0` → `95c3ce7`, deployed by Mike 11-23; log § 11-23 eleventh) shipped the noticed-list
-  card and switched the derived writer ON after M4 scored 28/28 as built. The live check owed
-  after a week of real use had no home except the `SESSION.md` "Owed" line until now.
-  **Run on the VM:** `cd ~/multi-model-mcp && .venv/bin/python -m tools.noticed_logs --report
-  --persona mike`. **Pass:** the report prints the noticed-list yes rate from card outcomes and
-  the derived entries. Each derived entry sampled is something Mike said, in the right log, with
-  no invented value (the extractor's known worst error). **Fail:** a wrong or invented derived
-  entry means putting the writer back in shadow (`capture.yaml`) and reopening the derived writer
-  with the examples. Zero cards raised over the week means the detector may be dead (plan § 7
-  Unseen 1), so check the capture report's threshold-crossing count before treating it as quiet.
-  A low yes rate is input for phase 3's "keeps coming up" places offer, which asks the same
-  way. It does not gate phase 3 (Mike, 2026-11-25: phase 3 proceeds without this check).
-  @kind: chore
-  *filed 2026-11-25 by Mike*
-  `due: 2026-12-09`
-  **Read 2026-11-26 (early):** 2 categories crossed the threshold, 2 cards raised, both tests;
-  31 derived proposals recorded.
-  **Week check, 2026-12-01 (VM, every row of `capture/derived.jsonl` read beside its quote).**
-  - The 31 shadow rows (11-22) were scored at build.
-  - **Of the 5 filed live since, 4 are right:** a gift idea, a dinner, a backlog note, a drink.
-    **One carried an invented value:** "You Can See Everything… a remarkable film" was filed
-    with `rating: "5"`.
-  - The item's fail rule would put the writer back in shadow. **Code now decides the narrower
-    thing instead:** a bare number the user never said is dropped from a self-filed entry. A
-    duration worked out from two times they gave is kept (`tools/noticed_logs.py`;
-    `tests/test_noticed_logs.py` 39/39, the new check failing on old code; not deployed).
-  - **The yes-rate half is still unmeasured:** only 2 cards so far, both tests. Re-read at the
-    date.
 
 ### Unbuilt — real capability that does not exist
 
@@ -1510,6 +1484,9 @@ not a blackhole. Swept during `/backlog deep`.*
 > is not a routine operation. If it is ever needed again, expect to re-prune afterwards.
 
 *(swept 2026-12-01 by the backlog sweep — **all 23 ⚠ signatures deleted.**
+- **[user corrected a prior turn]** User corrected Naru restaurant location from Winnipeg to a local spot in Greenwich around the corner from their house.  
+  `2026-12-11T13:42:42.318215Z`
+
 - **[a specialist missed a signal it should have caught]** User stated what they ate and did this morning, but no specialist surfaced.  
   `2026-12-11T13:37:40.849610Z`
 

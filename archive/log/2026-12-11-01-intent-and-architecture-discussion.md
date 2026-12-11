@@ -66,3 +66,13 @@
 
 **Not deployed.** The `satisfaction_gap` flag and `6b29a36` go out with Mike's next `./deploy.sh`.
 
+**Later 12-11, close-out reads (Mike deployed `522d195`, which includes the other window's interview-progress change; Mike: "clear out what you can without my involvement").** Everything below was read-only on the VM.
+- **Closed:**
+  - Interview capture `[DB-1126-05]`: the second user's interview shows 21 of 21.
+  - List offers and self-filed entries `[DB-1125-01]`: 10 of 11 entries since 12-01 are right and one is doubtful (a "one left" remark filed as a meal). The offer never fired on real use, because the only categories that crossed the bar were the build's 11-22 test rows. So the detector is alive and the yes rate is a question for the intake design.
+- **Weekly look back `[DB-1126-06]` check 7 FAILS:** 12-07 gave the week ahead only. The fix is agent layer, so it is held under the freeze.
+- **Model watcher run:** nothing new since 12-04.
+- **Chorus pricing set to the 2027 rates early** (outside the repo; takes effect on restart).
+- **Walkthrough prompt written for what needs Mike:** `archive/handoffs/2026-12-11-closeout-walkthrough-prompt.md`.
+- **Corrected:** the close-out list called the meal-habit close and the 11-29 Pattern Miner read "the second user's leftovers". Both were the 11-28 walkthrough's, and both had already closed (12-01).
+
