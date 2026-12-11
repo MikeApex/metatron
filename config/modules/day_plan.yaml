@@ -137,7 +137,9 @@ flags:
   # targeted, kept in ranking_signals.jsonl; the gap is told to Synth (and Finance, for
   # purchases) as evidence, and to the user now and then as a question, good or bad. Off: nothing
   # is recorded, asked or said.
-  satisfaction_gap: false
+  # ON 2026-12-11 (Mike, architecture discussion): the evidence that tells avoidance from a real
+  # limit, collected now so the redesign starts with weeks of it.
+  satisfaction_gap: true
 
 # Goal–task network phase 3, part A — one home for its tuning (plan § 17). Here, not a new file,
 # because the project planner's limits already live in `limits:` below and the loader re-reads
