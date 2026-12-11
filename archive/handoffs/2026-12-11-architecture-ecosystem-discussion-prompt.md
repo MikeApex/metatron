@@ -28,7 +28,11 @@ interaction with the user and working inward. In order:
    the code layer already has; decide what the record must hold for Mirror and Sibling.
 5. **The unit of capability** — record categories, playbook, code, gates, Mirror's use — and where
    playbooks and Build fit.
-6. Then the remaining open items in the record's § 7, in the order Mike chooses.
+6. **Catching nuance and detail on a subject without subagents** (record § 4.9). Every specialist's
+   job now has a new home, but depth on a subject has to come from somewhere. Mike's direction to
+   explore: a set of tools Mirror consults when a message needs it. Note that the old specialists
+   read a message only when the Coordinator dispatched them.
+7. Then the remaining open items in the record's § 7, in the order Mike chooses.
 
 **How to work — Mike's standing style for this work:**
 - Interview Mike. Discussion, not artifact output, until he asks for one (the flow chart is the
@@ -41,7 +45,11 @@ interaction with the user and working inward. In order:
 
 **When the discussion settles:** Mike decides whether a plan gets written. The plan is tabula rasa:
 it merges in what is relevant from old plans, and the old ones are then archived out of reach
-(record § 4.8). Every plan carries a cost budget (build, run, ancillary, unseen) and a model
+(record § 4.8). **Its step 0 is the save point** (record § 4.10), taken before the reset moves anything
+or the first Mirror change lands. That means a git tag, the VM's commit, a pull of the VM's data and
+persona config, the app build, and one `docs/` file saying how to restore. There is no disk snapshot.
+Data written after the save point is restored by replaying the verbatim inputs through the
+original tools, so every data-writing input must stay replayable. Every plan carries a cost budget (build, run, ancillary, unseen) and a model
 recommendation. Fable 5.2 checks it cold — given the record, the plan and the code, not this
 discussion.
 

@@ -2125,8 +2125,8 @@ entry is a symptom, never a diagnosis.)*
 - **[user corrected a prior turn]** User corrected the verdict for Clipstone restaurant from try to avoid.  
   `2026-11-26T09:59:57.376738Z`
 
-- **[user corrected a prior turn]** User corrected place details: Clipstone is a restaurant in Fitzrovia, not a village, and Pizza Express is at 4-6 Greenwich Church Street.  
-  `2026-11-26T09:57:59.495948Z`
+- **[user corrected a prior turn]** User corrected Clipstone location (Fitzrovia, not village) and Pizza Express location (Greenwich Church Street), and stated kid's bedtime is 8:00pm.  ×2  
+  `2026-12-11T14:57:55.907387Z`
 
 - **[user corrected a prior turn]** Misheard 'Metatron' as 'meta-traum' twice in user input  
   `2026-11-26T08:38:58.770787Z`

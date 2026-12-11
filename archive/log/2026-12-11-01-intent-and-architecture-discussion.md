@@ -76,3 +76,17 @@
 - **Walkthrough prompt written for what needs Mike:** `archive/handoffs/2026-12-11-closeout-walkthrough-prompt.md`.
 - **Corrected:** the close-out list called the meal-habit close and the 11-29 Pattern Miner read "the second user's leftovers". Both were the 11-28 walkthrough's, and both had already closed (12-01).
 
+**Later 12-11, two more decisions (Mike):**
+- **Where each agent's job goes** — record § 4.9.
+  - 13 of 24 agents go: the Coordinator, the Synthesizer, the 8 specialists, the Diarist, the Goals Interviewer (folded into Mirror, because it was a second voice) and the Research agent (becomes a tool).
+  - 11 narrow workers stay, each with a new job.
+  - **Corrected:** the 8 specialists did not read every message. They read only when the Coordinator dispatched them, so "breadth of attention" was never what was lost. Catching nuance and detail on a subject still matters. Mike's direction for the architecture chat is a set of tools Mirror consults when needed, not subagents.
+- **The save point** — record § 4.10. It is step 0 of the plan and covers:
+  - a git tag;
+  - the VM's commit;
+  - a pull of the VM's data and persona config;
+  - the app build;
+  - one `docs/` file saying how to restore.
+
+  **Rejected: a disk snapshot.** Data written after the save point is restored by replaying the verbatim inputs through the original tools. That makes every data-writing input a replayability requirement.
+

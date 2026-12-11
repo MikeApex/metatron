@@ -4,7 +4,8 @@
 Mirror (one voice, one decider, the user's proxy) and Sibling (background observer), designed whole
 and migrated in place, not clean-room. AGENT LAYER FROZEN until the architecture discussion
 resolves** — no Synthesizer, Coordinator, specialist, routing or Build changes; code and data work
-continues. Record: `archive/plans/metatron_intent_architecture_discussion_2026-12-11.md`. **Next:**
+continues. Record: `archive/plans/metatron_intent_architecture_discussion_2026-12-11.md` (§ 4.9 where
+each agent's job goes; § 4.10 the save point, step 0 of the plan). **Next:**
 `archive/handoffs/2026-12-11-architecture-ecosystem-discussion-prompt.md` (Opus 5.5; Fable 5.2
 checks the plan cold). A tabula rasa reset of old plans and the dev environment follows the plan.
 `satisfaction_gap` switched ON. Mid-build items close out, except: data objects phase 4 HELD; the

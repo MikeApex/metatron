@@ -214,6 +214,73 @@ Not edited — Tier 0, Mike's edit. Review folds into planning; the architecture
 5. **What is rebuilt vs replaced:** the product's agent layer is replaced and migrated in place; the
    development environment is rebuilt from its purposes. The product is not rebuilt from scratch.
 
+### 4.9 Where each agent's job goes
+
+The first row is agreed (Mike). The rest is the proposal Mike confirmed as the shared picture on
+12-11, for the architecture discussion to settle in detail. Of today's 24 routed agents, 13 go and
+11 stay.
+
+| Today | What replaces it |
+|---|---|
+| Coordinator, Synthesizer, the 8 subject specialists | **Removed** (agreed) |
+| Coordinator | Code assembles the context and resolves references. Routing disappears. Asking about an ambiguous message becomes Mirror's call. |
+| Synthesizer | Mirror takes the voice and judgement; code ranks the agenda; its rules become code guarantees. |
+| Diarist | Intake — the capture extractor plus code writers. |
+| Goals Interviewer | Folded into Mirror (one voice). Code computes what the record still lacks, as the 12-11 interview progress line already does. |
+| Research agent | A lookup tool any part can call. |
+| Time Director | Already inactive. |
+
+**What the subject specialists did, by job, and where each job goes:**
+1. Noticing and logging what the user says → intake.
+2. Keeping records (contacts, medication, sleep, money, places) → code stores (they exist).
+3. Counting and flagging → code rules (mostly moved 11-23).
+4. Knowing the subject → playbooks and the literature store.
+5. Reading patterns → Sibling.
+6. Profile questions → Mirror, asking from a code-computed gap list.
+7. The every-message scan → code builds the agenda ahead of time; Mirror picks.
+8. Clinical detection → kept as it is through migration, then rebuilt as the safety gate before public use.
+9. Finance arithmetic → code (already).
+10. Logistics actions → executors.
+
+**Kept, each with a new job:**
+- Pattern Miner → the core of Sibling.
+- Accountability judge → feeds Sibling.
+- Capture extractor, intake extractor, the data-object tagger and matcher → intake.
+- Task judge → feeds the ranked agenda.
+- Day planner and project planner → executors for Mirror.
+- CRM sweep and tone profiler → admin.
+
+**Open — talk it out in the architecture chat (Mike, 12-11): catching nuance and detail on a
+subject.** It still matters. Correction to the 12-11 framing: the eight specialists did not read
+every message. Each read only when the Coordinator dispatched it, so their "breadth of attention"
+was already gated. The direction to explore: **a set of tools Mirror consults when a message
+needs a subject's depth — certainly not a set of subagents.**
+
+### 4.10 The save point (Mike, 12-11)
+
+A defined place to revert to if the redesign needs a redraw. It is written explicitly, not left
+to git history alone.
+
+- **What it holds, captured together:**
+  - an annotated git tag (`savepoint-pre-mirror-<date>`);
+  - the commit the VM runs, which must match the tag;
+  - a pull of the VM's user data and persona config to the Mac (`scripts/metatron-backup.sh`);
+  - the app build in use.
+- **Where it is written:** one short file that survives the reset,
+  `docs/save_point_pre_mirror_<date>.md`, saying what was captured and where, how to restore, and
+  when the save point is retired. The new primer points to it.
+- **When it is taken:** step 0 of the plan — immediately before the reset moves anything or the
+  first Mirror change, whichever comes first.
+- **Data written after the save point is back-propagated on a revert,** not lost. The verbatim
+  record of user interactions is replayed through the original tools onto the restored base
+  (Mike). This makes one thing a requirement: **every input that writes user data is kept
+  verbatim and replayable** — messages, and also intake (mail, calendar, WhatsApp, phone signals).
+  The plan should price a replay and accept that it is not bit-exact, because models vary between
+  runs.
+- **No disk snapshot** (Mike).
+- Most redraws won't need the save point: Mirror migrates in place behind switches, so a redraw is
+  usually a switch turned off. The save point is for abandoning the redesign as a whole.
+
 ## 5. Decisions on live work (Mike, 12-11)
 
 1. **Agent-layer freeze:** no Synthesizer, Coordinator, specialist, routing or Build changes until
@@ -259,6 +326,8 @@ Not edited — Tier 0, Mike's edit. Review folds into planning; the architecture
 9. Measures — which wellbeing measures, from the literature.
 10. Reset scope — what carries forward; the index pointer.
 11. The constitution edits (§ 4.6).
+12. Catching nuance and detail on a subject without subagents — the tools Mirror consults (§ 4.9).
+13. The save point as step 0, and keeping every data-writing input replayable (§ 4.10).
 
 ## Pointers
 
