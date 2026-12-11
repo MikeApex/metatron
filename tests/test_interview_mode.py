@@ -227,6 +227,36 @@ def test_coverage_reflects_what_is_stored():
     assert "location_sharing" not in block, "plain words only — see _SHAPE_SECTIONS"
 
 
+def test_progress_counts_what_is_saved_and_is_marked_every_few_turns():
+    _new_user("zz_prog")
+    state = _tmp / "data" / "personas" / "zz_prog" / "interview" / "state.json"
+    block = interview.coverage_block("zz_prog")
+    assert "Progress: 0% overall" in block and "Mark progress" not in block
+    assert "their day 0% (5 other areas still to go)" in block, block
+    (_tmp / "config/personas/zz_prog/mission.md").write_text("To build things that last.\n")
+    (_tmp / "config/personas/zz_prog/goals.yaml").write_text(
+        "quarterly:\n  - {shareable_what: run a 10k}\nweekly: []\ndaily: []\n")
+    (_tmp / "config/personas/zz_prog/profile.yaml").write_text("household: lives with a partner\n")
+    state.write_text(json.dumps({"status": "active", "turns": 3}))
+    block = interview.coverage_block("zz_prog")
+    # 0 + 1/3 + 1/2 + 0 + 1 + 0 over six areas = 31%
+    assert "Progress: 31% overall" in block and "Mark progress" not in block, block
+    assert "their purpose 100% (5 other areas still to go)" in block, block
+    assert "the people around them 33% (4 other areas still to go)" in block, block
+    assert "what they are working toward 50%" in block, "one goal is not the whole area"
+    (_tmp / "config/personas/zz_prog/goals.yaml").write_text(
+        "long:\n  - {shareable_what: learn Spanish}\n"
+        "quarterly:\n  - {shareable_what: run a 10k}\nweekly: []\ndaily: []\n")
+    assert "what they are working toward 100% (4 other areas still to go)" in \
+        interview.coverage_block("zz_prog")
+    for turns, marked in ((interview.PROGRESS_EVERY, True), (interview.PROGRESS_EVERY + 1, False),
+                          (2 * interview.PROGRESS_EVERY, True)):
+        state.write_text(json.dumps({"status": "active", "turns": turns}))
+        assert ("Mark progress this turn" in interview.coverage_block("zz_prog")) is marked, turns
+    state.write_text(json.dumps({"status": "paused", "turns": interview.PROGRESS_EVERY}))
+    assert "Mark progress" not in interview.coverage_block("zz_prog")
+
+
 def test_a_paused_interview_is_invited_back_once_a_day_three_times_in_all():
     """Mike, 2026-11-23: scheduled sessions start on pause (D2), but encourage her to finish."""
     _new_user("zz_invite")

@@ -293,6 +293,64 @@ def _calendar_connected(persona: str) -> bool:
         return False
 
 
+# Progress the user is told about (Mike, 2026-12-11): a long first interview with no sense of
+# how far along it is loses people. Code counts it from what is saved; the agent only phrases it.
+PROGRESS_EVERY = 4  # completed turns between progress remarks
+
+
+def _people_fraction(persona: str) -> float:
+    """Who they live with, anyone saved as a contact, home address — a third each."""
+    from core.persona import persona_scope
+    try:
+        from tools import crm, profile
+        with persona_scope(persona):
+            prof = profile._load()
+            parts = (prof.get("household"), crm._load_contacts(),
+                     (prof.get("contact") or {}).get("address"))
+        return sum(1 for p in parts if p) / len(parts)
+    except Exception:  # noqa: BLE001 — coverage must never take the turn down
+        return 0.0
+
+
+def _progress_line(persona: str, shape_have: int, shape_total: int, waiting: set[str]) -> str:
+    """How far along the first interview is, as figures the reply can quote verbatim, and
+    whether to say so this turn. Every number is computed here — the model only copies one."""
+    import yaml
+    from core.persona import persona_config_dir
+    # Goals are graded by horizon, not "any goal saved" — one goal must not read as 100%. Only
+    # the horizons the interview's timeline questions reach (Phase 4: a month to a decade);
+    # weekly and daily are planning horizons, filled after it (tools/goals.py HORIZONS).
+    try:
+        path = persona_config_dir(persona) / "goals.yaml"
+        goals = (yaml.safe_load(path.read_text()) if path.exists() else {}) or {}
+        horizons = ("long", "quarterly")
+        goal_frac = sum(1 for h in horizons if goals.get(h)) / len(horizons)
+    except Exception:  # noqa: BLE001
+        goal_frac = 0.0
+    areas = [
+        ("their day", shape_have / shape_total if shape_total else 0.0),
+        ("the people around them", _people_fraction(persona)),
+        ("what they are working toward", goal_frac),
+        ("a time things felt on track", float(_baseline_recorded(persona))),
+        ("their purpose", float(_tier_state(persona, "mission.md", waiting) == "written")),
+        ("their guiding star",
+         float(_tier_state(persona, "prime_directive.md", waiting) == "written")),
+    ]
+    overall = round(100 * sum(f for _, f in areas) / len(areas))
+    open_areas = [a for a, f in areas if f < 1]
+    per_area = []
+    for name, frac in areas:
+        others = len([a for a in open_areas if a != name])
+        per_area.append(f"{name} {round(100 * frac)}% ({others} other area"
+                        f"{'' if others == 1 else 's'} still to go)")
+    line = f"- Progress: {overall}% overall. By area: " + "; ".join(per_area)
+    state = read_state(persona) or {}
+    turns = int(state.get("turns") or 0)
+    if state.get("status") == "active" and turns and turns % PROGRESS_EVERY == 0:
+        line += ". Mark progress this turn."
+    return line
+
+
 def coverage_block(persona: str, capture_lines: str = "") -> str:
     """The code-built account of what this interview has saved so far (plan § 4.7, 2.2/2.9).
 
@@ -318,6 +376,7 @@ def coverage_block(persona: str, capture_lines: str = "") -> str:
         f"- Shape of the day — set: {', '.join(have) or 'nothing yet'}; "
         f"missing: {', '.join(missing) or 'nothing'}",
         *_practicalities(persona),
+        _progress_line(persona, len(have), len(sections), waiting),
     ]
     if waiting:
         lines.append("- Something is waiting for the user's confirmation in the app; tell them "
