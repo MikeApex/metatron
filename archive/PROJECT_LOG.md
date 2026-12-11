@@ -61,7 +61,11 @@ default maintenance job and which the freeze rules out. Persona left on the VM, 
   same address, and a relocate is always saved unconfirmed; I confirmed it on the VM by
   `saved_places.confirm` (Mike: "as rec"). Bedtime ❌: stored nowhere, `day_shape.yaml` untouched.
   Both failed replies claimed success ("confirmed", "saved"), the known false-claim class. Not
-  re-filed. School hours were never given, so they stay owed (`SESSION.md`).
+  re-filed. **School hours, after the close-out (Mike: "weekdays 8:45–5:15 school, bedtime
+  8pm"):** written on the VM by `day_shape.set_day_shape` as `children_home` home-and-awake
+  windows — Mon–Fri 07:00–08:45 and 17:15–20:00, Sat–Sun 07:00–20:00. The 07:00 start is
+  Mike's own `day` wake time, an assumption. Read back through `shape_for` for a Monday and a
+  Saturday. School holidays are not modelled.
 
 **Believed true, turned out wrong:**
 - The 11-26 Clipstone correction looked handled, since the row was `confirmed: True`. It had only

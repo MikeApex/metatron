@@ -21,12 +21,10 @@ interview shows a % per area every fourth question (`522d195`)** — its one-par
 2. **Goal walkthrough misses** — `archive/handoffs/2026-11-26-goal-walkthrough-fixes-live-tests-prompt.md`
    (hold re-said, Bulgarian `starts_on` 2027-01-15, the step 4 read, Stage 1's reads; Stage 2 from
    01-15). Synth losing its place after Bulgarian is agent layer — frozen.
-3. **The boys' school hours + bedtime (Mike, one message)** → written to `children_home` on the VM
-   by code; said in-app 12-11, nothing stored (log § 12-11 fourth).
-4. **On 01-01:** confirm the 3.8 Flash price flip `[DB-0901-02]` (Chorus done 12-11) with the
+3. **On 01-01:** confirm the 3.8 Flash price flip `[DB-0901-02]` (Chorus done 12-11) with the
    Hydrogen cost comparison `[DB-1210-01]`; re-check `lookup_public_fact`'s price. **By 12-31:** the
    first monthly ranking signals review (`[DB-1126-06]`, Opus).
-5. **Held under the freeze:** the weekly look back failed its live check (12-07: week ahead only,
+4. **Held under the freeze:** the weekly look back failed its live check (12-07: week ahead only,
    no look back, no regret question — `[DB-1126-06]` check 7; check 4's three misses); the Coordinator-side checks
    (`[DB-1126-07]`, `[DB-0902-01]`, the 12-03 brief trace, the routing-package count).
 
