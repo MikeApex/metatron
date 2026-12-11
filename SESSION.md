@@ -9,8 +9,11 @@ continues. Record: `archive/plans/metatron_intent_architecture_discussion_2026-1
 checks the plan cold). A tabula rasa reset of old plans and the dev environment follows the plan.
 `satisfaction_gap` switched ON. Mid-build items close out, except: data objects phase 4 HELD; the
 before-Alpha safety re-run DROPPED (`[DB-1210-01]` keeps its cost half); the uncommitted Build
-Inquiry rewrite STOPPED — archived at the reset, not continued.) **VM at `e0597ed` (12-02).
-Undeployed: `6b29a36` (off-chat handoff check) + `satisfaction_gap` — one `./deploy.sh` (Mike).***
+Inquiry rewrite STOPPED — archived at the reset, not continued. § 12-11 second: **the first
+interview shows a % per area every fourth question (`522d195`)** — its one-paragraph
+`goals_interviewer.md` edit is Mike's exception to the freeze.) **VM at `e0597ed` (12-02).
+Undeployed: `6b29a36` (off-chat handoff check) + `satisfaction_gap` + `522d195` — one `./deploy.sh`
+(Mike, deploying 12-11).***
 
 **Owed — close-outs only (Mike, 12-11):**
 1. **WhatsApp Phase 2 walkthrough** — 4b (morning dry run after 03:00), then step 5/M4:
@@ -115,10 +118,12 @@ is held for the tabula rasa reset to decide — the Finance quick-tier and A7 ch
 there unless Mike says otherwise. Record:
 [metatron_intent_architecture_discussion_2026-12-11.md](archive/plans/metatron_intent_architecture_discussion_2026-12-11.md).
 
-**Undeployed: the off-chat handoff check (`6b29a36`, log § 12-10 second) and `satisfaction_gap` ON
-(log § 12-11).** Both go out with the next `./deploy.sh` (Mike's). After deploy: the next "outside our
-conversation" reply should show a request in the Inbox (`source_agent: handoff_guard` = code caught a
-skipped filing); `ranking_signals.jsonl` should start carrying looked-forward-to vs turned-out rows.
+**Undeployed: the off-chat handoff check (`6b29a36`, log § 12-10 second), `satisfaction_gap` ON
+(log § 12-11) and the interview progress tracker (`522d195`, log § 12-11 second).** All go out with
+the next `./deploy.sh` (Mike's). After deploy: the next "outside our conversation" reply should show
+a request in the Inbox (`source_agent: handoff_guard` = code caught a skipped filing);
+`ranking_signals.jsonl` should start carrying looked-forward-to vs turned-out rows; the progress
+tracker's five-turn check is in log § 12-11 second.
 
 **A7 — Phase 5 sign-off — BLOCKED on B1; held for the reset** (checks 10/12 and A8 never re-homed
 after Mark 2 ended — do not start A8). A9 (`@waiting`, its 10-01 review passed) is held with it.
