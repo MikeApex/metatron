@@ -47,7 +47,21 @@ Build's Inquiry failed for being sealed off yet asked to name parts of the syste
 extended (design for the outcome; retired means archived). **Commits:** this close-out only.
 Nothing to deploy.
 
-**Next, in order:** the literature research (any time, web lifted for reading only), then the intent
-review, then the plan (Opus 5.5), then Fable 5.2's cold check — prompts in `archive/handoffs/2026-12-14-mark3-*.md`.
-The ICP chat is filed to the Inbox, not a blocker.
+**After the close-out (decisions 45–46, `5385a7c`, `d2d7d86`):** Mike authorised applying the
+constitution edits, but `config/constitution.md` is Denied and the edit was refused — not worked
+around; the finished text is `archive/plans/constitution_mark3_applied_2026-12-14.md`, checked by
+script against the approved diffs, and **Mike applies it at the save point**, so Mark 1's live
+agents keep the text they were tuned on. The intent review does not wait on the research — they
+can run in parallel. **Time:** Mike's tracker shows 33 attended hours on the project 11-01 → 12-13
+(≈5½ h/week), about half of it with an agent working in front of him; at that pace "operational"
+was ≈50–80 of his hours (≈March 2027) and friends-and-family alpha ≈80–130 (≈May–June). Agreed:
+design his time down to ≈20–35 hours — steps labelled steered or unattended, unattended ones as
+spun-off workers reviewed first by a second model, weekly decision batches, agent-run sample
+chats with a final set by Mike, pre-labelled capture checked against his blind sample, phone
+notifications. **The replay test is not tied to 1 January** ("an artificial deadline") — it may
+even run before the save point.
+
+**Next:** the literature research and the intent review in parallel, then the plan (Opus 5.5),
+then Fable 5.2's cold check — prompts in `archive/handoffs/2026-12-14-mark3-*.md`. The ICP chat is
+filed to the Inbox, not a blocker.
 

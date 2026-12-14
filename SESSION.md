@@ -3,12 +3,14 @@
 *Updated: 2026-12-14 (log § 12-14 second: **Mark 3 ("Twin") is designed** — the runtime behind
 Mirror and Sibling, one database per user with lists as cuts, units of capability, Builder split
 into repair, knowledge and new units; decisions 1–44 in
-`archive/plans/metatron_flow_chart_2026-12-13.md` § 10. **The constitution edits are approved
-except E5 — Mike applies them** (`archive/plans/constitution_redline_mark3_2026-12-14.md`).
-**AGENT LAYER STILL FROZEN until the plan lands.** **Next, in order** — prompts in
-`archive/handoffs/2026-12-14-mark3-*.md`: the literature research (any time; web lifted for
-reading only) → the intent review → the plan (Opus 5.5) → Fable 5.2's cold check. The plan's step
-0 is the save point, taken the moment the input journal goes live; the reset follows it. § 12-14
+`archive/plans/metatron_flow_chart_2026-12-13.md` § 10 (decisions 1–46). **The constitution edits
+are approved except E5; Mike applies them AT THE SAVE POINT** by copying
+`archive/plans/constitution_mark3_applied_2026-12-14.md` over `config/constitution.md` — not
+before. **AGENT LAYER STILL FROZEN until the plan lands.** **Next** — prompts in
+`archive/handoffs/2026-12-14-mark3-*.md`: the literature research and the intent review in
+parallel (web lifted by Mike's hand for the research only, restored after) → the plan (Opus 5.5,
+designed to ≈20–35 of Mike's hours to operational) → Fable 5.2's cold check. The plan's step 0 is
+the save point, taken the moment the input journal goes live; the reset follows it. § 12-14
 first: social protocols become an early unit on the new foundation. Mid-build items close out as
 ruled 12-11: data objects phase 4 HELD; the before-Alpha safety re-run DROPPED.) **VM at
 `522d195` (Mike, 12-11).***
@@ -116,10 +118,6 @@ a `source_agent: handoff_guard` request in the Inbox; looked-forward-to vs turne
 the blank-reply question** (Inbox, filed 12-11): a Mac live run got blank replies on 3 of 6
 interviewer turns and a raw JSON reply — five turns on a test account in the app; pass = no blank
 or JSON reply, turn 5 opens with the progress line (log § 12-11 third).
-
-**A7 — Phase 5 sign-off — BLOCKED on B1; held for the reset** (checks 10/12 and A8 never re-homed
-after Mark 2 ended — do not start A8). A9 (`@waiting`, its 10-01 review passed) is held with it.
-[ROADMAP.md](ROADMAP.md) §§ Track A/B, A9a own the detail.
 
 **DAY PLANNER — every switch on (2026-10-29); live checks owed, `[DB-1029-01]`.** Code keeps the
 day's plan; native push (Firebase project `metatron-push`) with Done / Not yet / Skipped; `nudges` or
