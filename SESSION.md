@@ -112,6 +112,8 @@ injected modules, or Build. Everything below that tracks the old roadmap (A7, A8
 is held for the tabula rasa reset to decide — the Finance quick-tier and A7 check 9 rulings lapse
 there unless Mike says otherwise. Record:
 [metatron_intent_architecture_discussion_2026-12-11.md](archive/plans/metatron_intent_architecture_discussion_2026-12-11.md).
+**Social protocols** (thank-yous, gifts, occasions, invitations) are unmet; Mike (12-14): an early unit of
+capability on the new foundation, no spec yet. Take it into the architecture chat (log § 12-14).
 
 **Deployed 12-11 (VM at `522d195`):** the off-chat handoff check and `satisfaction_gap`. Signs:
 a `source_agent: handoff_guard` request in the Inbox; looked-forward-to vs turned-out rows in

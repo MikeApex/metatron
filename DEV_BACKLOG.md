@@ -1480,6 +1480,33 @@ not a blackhole. Swept during `/backlog deep`.*
 > is not a routine operation. If it is ever needed again, expect to re-prune afterwards.
 
 *(swept 2026-12-01 by the backlog sweep — **all 23 ⚠ signatures deleted.**
+- **[a capability gap was filed]** [from iva] BLD-1213-01 (construct): test gap  
+  `2026-12-13T20:00:27.888253Z`
+
+- **[a capability gap was filed]** [from iva] BLD-1212-03 (construct): User needed a day-close reflection session that integrated open threads (sleepover with Jess, Jo, and Lily; mattress disposal booking; career search task) without user-facing input, whichCoordinator alone cannot initiate.  
+  `2026-12-12T20:00:27.082718Z`
+
+- **[a capability gap was filed]** [from iva] BLD-1212-02 (construct): Greenwich Council bulky item collection details (booking process, current mattress collection cost, lead times, and weekend availability)  ×2  
+  `2026-12-12T11:05:20.280583Z`
+
+- **[already applied by the tool]** User requested standing constraint: prompt/remind before arranging social meetups with Shana that it might not be the best use of social time, modeled on the existing Rowan rule. Stored in standing knowledge under relationships.  
+  `2026-12-14T10:42:56.597516Z`
+
+- **[user corrected a prior turn]** User clarified that yesterday's 3:00 PM departure was a misunderstanding, updated Carmit's childcare dates, and corrected the timing of Michelle's coffee appointment.  
+  `2026-12-14T10:41:19.692962Z`
+
+- **[a specialist missed a signal it should have caught]** Coordinator received a scheduler prompt and failed to handle routing correctly, resulting in a routing miss  
+  `2026-12-14T10:41:16.286238Z`
+
+- **[THINKING_CAP_HIT]** reply cut at the 8192-token output ceiling (thinking 7864 + reply 324, turn 1). Thinking overshoots its 4096 budget on this model; check whether the reply arrived whole.  
+  `2026-12-14T07:32:21.039235Z`
+
+- **[a model call failed outright]** openai_compat[gemini]: rate limited (429)  
+  `2026-12-13T18:01:43.030328Z`
+
+- **[user corrected a prior turn]** User stated update on task 'Arrange childcare cover for the holiday closure period' as completed with Carmit on 21st and 23rd Dec.  
+  `2026-12-11T21:45:27.385493Z`
+
 - **[user corrected a prior turn]** User corrected Naru restaurant location from Winnipeg to a local spot in Greenwich around the corner from their house.  
   `2026-12-11T13:42:42.318215Z`
 
