@@ -102,8 +102,13 @@ Verdicts: **S** stands · **SP** stands in part. Every new finding stands; two s
 **Not recommended.** These revisions are local, and each lands in a build step that already has
 a Fable 5.2 review (plan § 18): the journal at step 0, the store switches in phase 1, the runtime
 and 2.4a in phase 2. Those reviews see each change in context with its code, which a plan-level
-pass cannot. The second pass also showed diminishing returns. Most of its 25 findings sat on the
-first reconcile's own fixes, and a third pass would mostly check the fixes to those fixes. D55's
+pass cannot. The count did not fall (27, then 25), so this is not diminishing returns. What
+changed is where the findings sat: the second pass's findings were on the first reconcile's
+fixes, not on the plan's shape. A third pass would mostly check fixes to those fixes. *(Corrected
+on Fable's reply, 12-14. Fable concurs with no third check. Its reasons: the findings were plan
+prose meeting code it had not read, which the build steps' reviews find faster with the code
+open; the silent failures now have detectors; pre-0 is offline and reversible; and it would be
+grading fixes to its own findings.)* D55's
 operational-first direction weighs the same way. **Saved: ≈ $35–60.**
 
 If Mike wants one anyway, use a fresh Fable 5.2 at high effort, scoped to decisions 55–61 and
@@ -112,3 +117,19 @@ second findings.
 
 **This round's cost:** ≈ $8–15 at list price (verification and edits in this session). Fable's
 re-review was ≈ $35–60 (its estimate).
+
+## 6. Fable's reply, and two more rulings
+
+Fable read this record and the lines `a486dd1` changed, without re-checking the code citations.
+It concurs with no third check, and corrected § 5's reasoning (done above). It raised:
+
+1. **A residual:** the revert's main path is checked once, in phase 1, before the data holds
+   Mark 3's kinds, and 4.3 then retires the switch-back. **Mike: re-run the check before 4.3 →
+   D62** (plan 4.3). The option of listing it under D55 was rejected.
+2. **A build note on 2.4a part 3:** users name drugs, not classes, so the code needs a
+   name-to-class lookup, and the plan did not say which way an unknown name falls. **Mike:
+   dangerous to stop until the user answers one question → D63** (plan 2.4a). Rejected: the
+   ordinary tier until answered, which is today's direction.
+3. **A build note on 1.4:** the daily pull reads every old file, so the watch would fire every
+   day. **Correction:** the watch tells the pull's process apart, and the pass condition reads
+   "no read but the daily pull's".

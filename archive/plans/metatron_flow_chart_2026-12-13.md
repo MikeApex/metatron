@@ -1013,6 +1013,12 @@ judged in `archive/plans/mark3_plan_rereview_reconcile_2026-12-14.md`:
     needed a sandbox that does not exist.
 61. **Repair and Builder spend is capped at $100 a month until operational**, checked before each
     attempt from the loop's own dated spend log.
+62. **The restore check is re-run before the switch-back retires (Mike, 12-14, Fable's residual).**
+    From phase 4 until the save point retires, the reverse-export revert is the only way back, and
+    phase 1 checked it before Mark 3's kinds existed.
+63. **A drug name the code cannot place counts as dangerous to stop until the user answers (Mike,
+    12-14).** It is asked once. This errs toward protection, against today's fall to the ordinary
+    tier.
 
 ## 11. Research owed — topics collected for the research prompt
 

@@ -58,6 +58,11 @@ Totals: ≈ $2.2–4.2k to operational; Mike's hours ≈ 37–42.
 
 **Recommended: no third check.** The changes are local, and each lands in a build step that
 already has a Fable review. A fresh scoped Fable pass, ≈ $20–40, is the option if Mike wants
-one. Record: `archive/plans/mark3_plan_rereview_reconcile_2026-12-14.md`. Nothing built;
-nothing to deploy.
+one. Record: `archive/plans/mark3_plan_rereview_reconcile_2026-12-14.md`.
+
+**Fable's reply:** it concurs with no third check. It corrected the reasoning: the count did not
+fall (27, then 25); the findings moved onto the first round's fixes. Mike ruled its residual,
+**D62** (re-run the restore check before the switch-back retires), and its build note, **D63**
+(an unplaceable drug name counts as dangerous to stop until answered). 1.4's watch now tells the
+daily pull's reads apart. Nothing built; nothing to deploy.
 
