@@ -1,6 +1,7 @@
 # Session Primer — Personal AI Life Manager
 
-*Updated: 2026-12-14 (log § 12-14 third: **Mark 3 literature research done** — one page at
+*Updated: 2026-12-14 (log § 12-14 fourth: **Mark 3 intent review done**, Mike's rulings in
+[the register](archive/plans/mark3_intent_register_2026-12-14.md) § 4. § 12-14 third: **Mark 3 literature research done** — one page at
 [docs/research/summary_for_mike_2026-12-14.md](docs/research/summary_for_mike_2026-12-14.md);
 it changes five assumptions and leaves two calls for Mike. Web deny restored. Log § 12-14 second:
 **Mark 3 ("Twin") designed**, decisions 1–46 in
@@ -8,8 +9,8 @@ it changes five assumptions and leaves two calls for Mike. Web deny restored. Lo
 are approved except E5; Mike applies them AT THE SAVE POINT** by copying
 `archive/plans/constitution_mark3_applied_2026-12-14.md` over `config/constitution.md` — not
 before. **AGENT LAYER STILL FROZEN until the plan lands.** **Next** — prompts in
-`archive/handoffs/2026-12-14-mark3-*.md`: the intent review (running in parallel 12-14) → the plan
-(Opus 5.5; it reads the research summary; designed to ≈20–35 of Mike's hours to operational) →
+`archive/handoffs/2026-12-14-mark3-*.md`: the plan
+(Opus 5.5; it reads the research summary and the intent register with Mike's § 4 rulings; designed to ≈20–35 of Mike's hours to operational) →
 Fable 5.2's cold check. The plan's step 0 is
 the save point, taken the moment the input journal goes live; the reset follows it. § 12-14
 first: social protocols become an early unit on the new foundation. Mid-build items close out as
