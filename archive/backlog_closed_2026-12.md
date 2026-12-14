@@ -8,6 +8,29 @@ previous file is [`backlog_closed_2026-11.md`](backlog_closed_2026-11.md).
 
 ---
 
+## 2026-12-14 — folded into the Mark 3 plan (Mike: "as rec")
+
+Not built. Both moved into the **social protocols** unit of
+[`plans/mark3_plan_2026-12-14.md`](plans/mark3_plan_2026-12-14.md) § 14, built in phase 2 and live
+at Mike's cut-over (phase 3). That unit is now the only home for both, so they leave the backlog
+rather than being tracked twice. Mike ruled the fold on 12-14, closing the question the
+social-protocols review left open (`log/2026-12-14-01-social-protocols-review.md`).
+
+### ↪ `[DB-1201-03]` Birthdays go unmarked — no greeting offered for a contact's birthday, and none for the user's own
+
+Carried as written: today's contact birthdays raised with a drafted message the user sends, never
+sent without an approval card; and Metatron wishes the user a happy birthday on the day (Mike,
+12-01). The unit's nightly sweep already reads contact dates (`important_dates`). *Raised by Mike
+11-30, filed 12-01.*
+
+### ↪ `[DB-1201-04]` Festivities the user takes part in pass without notice — no planning ahead, no greeting on the day
+
+Carried as written: a per-user list of observed festivities, stated and never inferred from
+nationality or religion, each with its date rule; planning raised about two weeks out; a greeting
+on the day. *Raised by Mike 12-01, filed 12-01.*
+
+---
+
 ## 2026-12-11 close-out reads (Opus 5.5; Mike: "clear out what you can without my involvement")
 
 VM at `522d195` (Mike's deploy, 12-11); every read was read-only over IAP SSH using the existing

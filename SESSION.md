@@ -3,10 +3,11 @@
 *Updated: 2026-12-14 (log § 12-14 sixth: **the Mark 3 plan is written** —
 [archive/plans/mark3_plan_2026-12-14.md](archive/plans/mark3_plan_2026-12-14.md). Order: the replay
 test first, then step 0 (the save point, at the moment the input journal goes live), the reset,
-and phases 1–7; "operational" is phase 5's exit, at ≈ 29–32 of Mike's hours. **Next: Fable 5.2's
-cold check** — a fresh session pasting `Read archive/handoffs/2026-12-14-mark3-plan-cold-check-prompt.md
-and follow it.` Then Mike and the plan's author reconcile its findings, and Mike rules on the
-plan's § 19 calls. **AGENT LAYER STILL FROZEN until that reconcile; nothing is built before it.**
+and phases 1–7; "operational" is phase 5's exit, at ≈ 29–32 of Mike's hours. § seventh: Mike ruled
+the plan's calls 1, 5, 6 and 8 as recommended, so birthdays and festivities are folded into social
+protocols and left the backlog. **Next: Fable 5.2's cold check, at high effort** — a fresh session
+pasting `Read archive/handoffs/2026-12-14-mark3-plan-cold-check-prompt.md and follow it.` Then Mike
+and the plan's author reconcile its findings. **AGENT LAYER STILL FROZEN until that reconcile; nothing is built before it.**
 **The constitution edits are approved except E5; Mike applies them AT THE SAVE POINT** (plan § 4,
 W2), not before. Earlier on 12-14: the design, decisions 1–46
 (`archive/plans/metatron_flow_chart_2026-12-13.md` § 10); the intent register with Mike's § 4

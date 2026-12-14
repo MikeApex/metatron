@@ -1,4 +1,4 @@
-Model: Fable 5.2 — a cold, adversarial check by a different model from the one that wrote the plan, so it isn't anchored on the plan's reasoning.
+Model: Fable 5.2, high effort — a cold, adversarial check by a different model from the one that wrote the plan, so it isn't anchored on the plan's reasoning. High is Anthropic's starting point for Fable 5.2; gains above it are uneven, so xhigh only if a measured gain says so.
 
 # Mark 3 — cold check of the plan
 

@@ -755,30 +755,6 @@ with a date.** Nothing new joins this group open-ended.*
 
 ### Unbuilt — real capability that does not exist
 
-- **[DB-1201-03] Birthdays go unmarked: Metatron neither offers a greeting for a contact's birthday
-  nor wishes the user a happy birthday on their own.**
-  - Mike, 11-30 (his birthday, Inbox ×2): a way to recognise special occasions and greet. His
-    ruling 12-01 (decision 6): file it.
-  - **Shape as recommended:**
-    - the morning brief names today's birthdays from the CRM (`important_dates`) and offers a
-      drafted message the user sends;
-    - sending on the user's behalf would need an approval card per message, and is not part of
-      this.
-  - **Separately (Mike, 12-01):** Metatron itself wishes the user a happy birthday on the day.
-  @kind: feature
-  *raised by Mike 2026-11-30 (Inbox ×2) · filed by his decision 2026-12-01*
-
-- **[DB-1201-04] Festivities the user takes part in (Thanksgiving, a family holiday) pass without
-  notice — no planning ahead, no acknowledgement on the day.**
-  - Mike, 12-01: Metatron should be aware of the general festivities the user is part of, both
-    on the day and in the run-up, for planning (Thanksgiving as the example: the turkey order, the
-    shopping, guests).
-  - Needs: a per-user list of observed festivities (stated, never inferred from nationality or
-    religion), each with its date rule. A look-ahead that raises the planning a couple of weeks
-    out, through the existing horizon and day plan. A greeting on the day.
-  @kind: feature
-  *raised by Mike 2026-12-01 (decision 6) · filed 2026-12-01*
-
 - **[DB-1201-01] A day the user has blocked off still gets task nudges and check-ins.**
   - Mike, 11-30, his birthday: he blocked the day to spend with Iva, and the day plan still
     nudged him about the 2025 IRA withdrawal task (`ob_261028_f38ab6`) and checked in on it.
