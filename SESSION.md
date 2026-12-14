@@ -1,13 +1,13 @@
 # Session Primer — Personal AI Life Manager
 
-*Updated: 2026-12-14 (log § 12-14 sixth: **the Mark 3 plan is written** —
-[archive/plans/mark3_plan_2026-12-14.md](archive/plans/mark3_plan_2026-12-14.md). Order: the replay
-test first, then step 0 (the save point, at the moment the input journal goes live), the reset,
-and phases 1–7; "operational" is phase 5's exit, at ≈ 29–32 of Mike's hours. § seventh: Mike ruled
-the plan's calls 1, 5, 6 and 8 as recommended, so birthdays and festivities are folded into social
-protocols and left the backlog. **Next: Fable 5.2's cold check, at high effort** — a fresh session
-pasting `Read archive/handoffs/2026-12-14-mark3-plan-cold-check-prompt.md and follow it.` Then Mike
-and the plan's author reconcile its findings. **AGENT LAYER STILL FROZEN until that reconcile; nothing is built before it.**
+*Updated: 2026-12-14 (log § 12-14 eighth: **Fable 5.2's cold check of the Mark 3 plan is done** —
+[mark3_plan_cold_check_2026-12-14_fable-5-2.md](archive/plans/mark3_plan_cold_check_2026-12-14_fable-5-2.md),
+27 ranked findings against [the plan](archive/plans/mark3_plan_2026-12-14.md) (§ sixth; Mike's
+calls 1, 5, 6, 8 ruled, § seventh). Top of the ranking: a restore from the save point cannot be
+replayed as described; "delete" and "turn off" stop deleting once the journal never expires; store
+files read directly return empty after the database move; both users' real messages go to models
+the clearances don't name (Mike's ruling). **Next: Mike and the plan's author (Opus 5.5) reconcile
+the findings — nothing here did.** **AGENT LAYER STILL FROZEN until that reconcile; nothing is built before it.**
 **The constitution edits are approved except E5; Mike applies them AT THE SAVE POINT** (plan § 4,
 W2), not before. Earlier on 12-14: the design, decisions 1–46
 (`archive/plans/metatron_flow_chart_2026-12-13.md` § 10); the intent register with Mike's § 4
@@ -99,9 +99,9 @@ which model runs which kind of session** (plan in Opus, review in Fable, build i
 
 ### In progress / next
 
-**MARK 3 (TWIN) — DESIGNED 12-14, PLAN WRITTEN 12-14
-([mark3_plan_2026-12-14.md](archive/plans/mark3_plan_2026-12-14.md)); the agent layer stays
-FROZEN until Fable's cold check is reconciled, and no Mark 1 agent file is edited before phase 4.** The
+**MARK 3 (TWIN) — DESIGNED, PLANNED AND COLD-CHECKED 12-14
+([plan](archive/plans/mark3_plan_2026-12-14.md), [findings](archive/plans/mark3_plan_cold_check_2026-12-14_fable-5-2.md)); the agent layer stays
+FROZEN until the findings are reconciled, and no Mark 1 agent file is edited before phase 4.** The
 Coordinator, the subject specialists, the Synthesizer and Build are replaced by Mirror, Sibling,
 units of capability and Builder, migrated in place; the code and data layer stays and moves into
 one database per user. Until the plan: no edits to `config/agents/*.md`,
