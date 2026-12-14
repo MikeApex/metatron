@@ -1,4 +1,4 @@
-Model: Opus 5.5, high effort — the plan is architecture judgement. Fable 5.2 checks it cold afterwards (`archive/handoffs/2026-12-14-mark3-plan-cold-check-prompt.md`).
+Model: Opus 5.5, xhigh effort — the plan is the most consequential single document in Mark 3 and must hold dozens of constraints at once; length is held by the writing rules below, not by lowering effort. Fable 5.2 checks it cold afterwards (`archive/handoffs/2026-12-14-mark3-plan-cold-check-prompt.md`).
 
 # Mark 3 (Twin) — write the plan
 
@@ -8,12 +8,12 @@ touches it — read, don't edit.
 
 **Precondition:** the intent register exists (`archive/plans/mark3_intent_register_*.md`) and Mike
 has ruled on its *changed* and *missing* rows. If it doesn't, stop and say so. The literature
-research may still be running: anything marked "pending research" stays marked, and the plan
-sequences it after the research lands.
+research is done (12-14) and Mike has made his calls on its summary; anything it left for expert
+review stays marked "pending expert review", and the plan sequences it accordingly.
 
 ## Read first, in order
 1. `archive/plans/metatron_flow_chart_2026-12-13.md` — **the design.** Terms (top), the charts
-   (§ 1–8, including § 3a, the interruption rules), the step vocabulary (§ 9), **decisions 1–44
+   (§ 1–8, including § 3a, the interruption rules), the step vocabulary (§ 9), **decisions 1–46
    (§ 10)**, the research owed (§ 11), units of capability (§ 12). Where a later decision amends an
    earlier one, the later one stands.
 2. `archive/plans/metatron_intent_architecture_discussion_2026-12-11.md` — the agreed intent and
@@ -24,7 +24,10 @@ sequences it after the research lands.
    `archive/plans/constitution_mark3_applied_2026-12-14.md` over `config/constitution.md` — the
    constitution is Denied to sessions, and Mark 1's live agents keep the text they were tuned on
    until then.
-5. `SESSION.md`, `CLAUDE.md`, and `docs/research/summary_for_mike_*.md` if it exists.
+5. The research: `docs/research/summary_for_mike_*.md` with Mike's calls on it,
+   `docs/research/README.md` (one line per topic — open a topic file only where the plan depends
+   on it), and `docs/research/expert_consults_plan_*.md`.
+6. `SESSION.md` and `CLAUDE.md`.
 
 **The plan is tabula rasa** (record § 4.8): it merges in only what is relevant from old plans —
 where the register or a decision points to one — and the reset then takes the old plans out of
@@ -82,7 +85,17 @@ reach. Mark 3 records use *Mark 3* in filenames (decision 23).
    an agent plays scripted users for the sample chats and Mike runs a final set; capture labelling
    is pre-labelled by a model, with Mike labelling a blind sample that decides whether the rest is
    trusted. Estimate Mike's hours per phase and the extra agent and review tokens this trade costs.
-9. **What stays open pending research**, by decision number.
+9. **What stays open** — pending expert review or a call of Mike's — by decision number.
+10. **A coverage appendix — the error check.** Map every decision 1–46, every register row Mike
+    ruled *carry*, and every research call to the plan section that carries it, or "not applicable"
+    with a one-line reason. **Anything without a home is an error: fix it before handing over.**
+
+## How to write it — Mike wants no errors and no extra verbosity
+- Plain and brief. Tables over prose; one line per step where one line will do.
+- **Cite decisions and records by number; never restate them.** The chart file, the register and
+  the research are the detail — the plan says what happens, in what order, gated by what.
+- Aim for about 400–600 lines. Length is held here, not by thinking less.
+- Where you are unsure, say so in a line and name what would settle it — don't pad around it.
 
 ## Output
 `archive/plans/mark3_plan_<YYYY-MM-DD>.md` (the reset moves it to the Mark 3 records' new home).

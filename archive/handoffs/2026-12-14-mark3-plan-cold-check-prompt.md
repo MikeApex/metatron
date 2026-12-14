@@ -9,7 +9,7 @@ code, config or agent-file edits; no web access.
 ## Given — and only these
 1. The plan: `archive/plans/mark3_plan_*.md` (or the Mark 3 records' new home, if the reset has
    moved it).
-2. The design: `archive/plans/metatron_flow_chart_2026-12-13.md` — decisions 1–44 (§ 10), units of
+2. The design: `archive/plans/metatron_flow_chart_2026-12-13.md` — decisions 1–46 (§ 10), units of
    capability (§ 12), the charts, the step vocabulary.
 3. The agreed intent: `archive/plans/metatron_intent_architecture_discussion_2026-12-11.md`.
 4. The intent register: `archive/plans/mark3_intent_register_*.md`.
