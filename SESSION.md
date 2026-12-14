@@ -8,8 +8,7 @@ crisis line and the missed-dose check carry (its mark set by code); re-consent k
 by kind; a revert from today's data; capture bar ≤3 in 50; Mike's own switch-back day; $100 a
 month for repair and Builder; D62–63, on Fable's reply: the restore check re-run before phase 4, and an unknown drug counts as dangerous to stop. [The plan](archive/plans/mark3_plan_2026-12-14.md) is revised
 (goal-talk rebuild, a settable replay clock, a 14-day old-file watch; ≈ $2.2–4.2k; 37–42 of
-Mike's hours). **No third check — Fable concurs** (§ twelfth). **One call open for Mike:** re-run the
-restore check before 4.3 retires the switch-back, or list it under D55. **Next, on Mike's go: pre-0, the replay test** (plan § 3), then step 0. **AGENT LAYER
+Mike's hours). **No third check — Fable concurs** (§ twelfth). **Next, on Mike's go: pre-0, the replay test** (plan § 3), then step 0. **AGENT LAYER
 FROZEN until Mike's go; after it, only for edits the plan names.** The constitution edits (all but
 E5) go to Mirror's copy in phase 2 and over Mark 1's at phase 4 (D49). Data objects phase 4
 HELD; the before-Alpha safety re-run DROPPED. **VM at `522d195` (Mike, 12-11).***
