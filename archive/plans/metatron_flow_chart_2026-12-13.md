@@ -974,6 +974,45 @@ reason on build effort; his own hours do not bind.
     decision 45).** Most of the difference is labelling (a blind 50 per kind across ≈12 kinds),
     the per-turn protections review and the longer calendar. Operational is late April at the
     earliest, more likely May 2027.
+55. **Operational first; the non-operational waits for proof of concept (Mike, 12-14, after
+    Fable's re-review).** For the two existing users, safety and consent checks wait until a
+    viable Mark 3 is built. So does anything else non-operational that blocks Mark 3's
+    development, each item by Mike's accept. Mike: *"let's build the operational first, then
+    save all the non operational for the end once we have 'proof of concept'. This isn't
+    contradicting emphasis on non operational protocols, simply displacing them to the end since
+    they're ancillary to the core function and slowing down development with no upside, since the
+    tool isn't public."* The deferred items are listed with their accept in the re-review's
+    reconcile, and they run after operational (phase 5's exit). **The waiver ends where "not
+    public" ends:** it does not reach a new user, so decision 50's gate before alpha stands.
+
+**The re-review's reconcile (Mike, 12-14, "all as rec")** — Fable 5.2's 25 new findings,
+judged in `archive/plans/mark3_plan_rereview_reconcile_2026-12-14.md`:
+
+56. **The two hard-fail checks users have today carry over at cut-over; the rest of clinical
+    waits (D55 applied).** The crisis line, and the missed-critical-dose check, carry over.
+    Within the dose check, the "dangerous to stop" mark is set by code from a list of medication
+    classes, not by the retiring Physical Health instructions, and open dose watches move into
+    Mirror's agenda. The other ten clinical behaviours wait until after operational. Most retire
+    anyway under decision 32. Why carry these two: they work today, so dropping them would be a
+    regression for a real person, not a deferral of something new, and they cost little.
+57. **Re-consent is kept, with its gaps closed (amends 48).** The texts name copies by kind:
+    safety copies, rotating backups and development copies. A revert applies every deletion
+    recorded after the save point. Per-record deletion matching starts when 1.5 links records to
+    their inputs.
+58. **A revert comes from today's data when the database is intact (amends 47).** The tagged
+    code runs on the reverse export of current data, which already holds both sides of each
+    conversation and every deletion. The tarball plus Claude Code re-entry is the fallback only if
+    the data is lost. Deferred under 55: the script that puts a tag and data back on the VM, and
+    the re-entry drill.
+59. **The capture bar (amends 54).** A kind passes at 3 or fewer wrong saves in a blind 50, and
+    none to the wrong person or date. A kind with 4–5 wrong gets a second 50 and passes at 7 or
+    fewer of the 100. A kind with too few examples goes live under watch, through the Noted line
+    and a weekly sample of 10.
+60. **Mike's own switch-back day replaces the sandbox drill.** It falls about a week after his
+    cut-over and before the second user's. A drill could not make Mark 1's state days old, and
+    needed a sandbox that does not exist.
+61. **Repair and Builder spend is capped at $100 a month until operational**, checked before each
+    attempt from the loop's own dated spend log.
 
 ## 11. Research owed — topics collected for the research prompt
 

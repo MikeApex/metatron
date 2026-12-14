@@ -1,18 +1,18 @@
 # Session Primer — Personal AI Life Manager
 
-*Updated: 2026-12-14 (log § 12-14 tenth). **Fable 5.2's re-review of the revised plan is done**
-([findings](archive/plans/mark3_plan_rereview_2026-12-14_fable-5-2.md)): of the cold check's 27,
-12 resolved, 12 partly, 3 fixed by something that breaks; 25 new. Top: a medication added after
-cut-over never gets its "dangerous to stop" mark; goal talks are the Goals Interviewer and break
-at phase 4; the D47 revert has only the user's half and cannot be run on the VM. It follows the
-[reconcile](archive/plans/mark3_plan_reconcile_2026-12-14.md) (decisions 47–54, design § 10) and
-[the plan](archive/plans/mark3_plan_2026-12-14.md) as revised at `cfce923`. **Mike stated a
-waiver — safety and consent checks put off for the two current users until Mark 3 is viable; NOT
-yet recorded as a decision** (it clears 6 of the 25; log § tenth). **Next: Mike and the plan's
-author reconcile the re-review and record the waiver if he confirms it.** **AGENT LAYER FROZEN
-until that is reconciled; nothing is built before it.** The constitution edits (all but E5) go to
-Mirror's copy in phase 2 and over Mark 1's at phase 4 (D49). Data objects phase 4 HELD; the
-before-Alpha safety re-run DROPPED. **VM at `522d195` (Mike, 12-11).***
+*Updated: 2026-12-14 (log § 12-14 eleventh). **Fable's re-review is reconciled**
+([record](archive/plans/mark3_plan_rereview_reconcile_2026-12-14.md)): all 25 new findings
+stand (2 in part). Mike's waiver is now **D55: operational first, the non-operational after
+proof of concept** (his accept per item; it never reaches a new user). D56–61, "all as rec": the
+crisis line and the missed-dose check carry (its mark set by code); re-consent kept, copies named
+by kind; a revert from today's data; capture bar ≤3 in 50; Mike's own switch-back day; $100 a
+month for repair and Builder. [The plan](archive/plans/mark3_plan_2026-12-14.md) is revised
+(goal-talk rebuild, a settable replay clock, a 14-day old-file watch; ≈ $2.2–4.2k; 37–42 of
+Mike's hours). **Recommended: no third check**; a fresh scoped Fable pass (≈ $20–40) only if Mike
+wants one. **Next, on Mike's go: pre-0, the replay test** (plan § 3), then step 0. **AGENT LAYER
+FROZEN until Mike's go; after it, only for edits the plan names.** The constitution edits (all but
+E5) go to Mirror's copy in phase 2 and over Mark 1's at phase 4 (D49). Data objects phase 4
+HELD; the before-Alpha safety re-run DROPPED. **VM at `522d195` (Mike, 12-11).***
 
 **Owed — close-outs only (Mike, 12-11):**
 1. **WhatsApp Phase 2 walkthrough** — 4b (morning dry run after 03:00), then step 5/M4:
@@ -100,8 +100,8 @@ which model runs which kind of session** (plan in Opus, review in Fable, build i
 
 **MARK 3 (TWIN) — DESIGNED, PLANNED, COLD-CHECKED AND RECONCILED 12-14
 ([plan](archive/plans/mark3_plan_2026-12-14.md), [findings](archive/plans/mark3_plan_cold_check_2026-12-14_fable-5-2.md),
-[reconcile](archive/plans/mark3_plan_reconcile_2026-12-14.md)). The agent layer stays FROZEN
-until Fable's re-review is reconciled, and no Mark 1 agent file is edited before phase 4.** The
+[reconcile](archive/plans/mark3_plan_reconcile_2026-12-14.md), [re-review reconcile](archive/plans/mark3_plan_rereview_reconcile_2026-12-14.md)).
+The agent layer stays FROZEN until Mike's go; no Mark 1 agent file is edited before phase 4.** The
 Coordinator, the subject specialists, the Synthesizer and Build are replaced by Mirror, Sibling,
 units of capability and Builder, migrated in place; the code and data layer stays and moves into
 one database per user. Until the plan: no edits to `config/agents/*.md`,

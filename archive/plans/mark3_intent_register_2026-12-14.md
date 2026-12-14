@@ -329,4 +329,6 @@ design § 10, decisions 47–54; `mark3_plan_reconcile_2026-12-14.md`):**
 - Item 14, M14: where a clinical flag goes is settled when clinical detection is built, now in
   phase 6, before alpha (decision 50).
 - R73: the missed-critical-dose rule exists in code (`tools/context_tracker.py:1225`), and the
-  plan carries it into the medication unit before cut-over (plan 2.4a).
+  plan carries it into the medication unit before cut-over (plan 2.4a). Decision 56: its
+  "dangerous to stop" mark is set by code from medication classes, because today only Physical
+  Health's instructions set it.
