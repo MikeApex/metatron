@@ -1,14 +1,15 @@
 # Session Primer — Personal AI Life Manager
 
-*Updated: 2026-12-14 (log § 12-14 ninth). **The cold check is reconciled**
-([record](archive/plans/mark3_plan_reconcile_2026-12-14.md)): of 27 findings, 21 stand and 6 in
-part. Mike ruled decisions 47–54 (design § 10): a revert by Claude Code re-entry, not replay;
-updated consent texts (copies may persist); Mark 1 keeps its constitution until it retires;
-clinical detection before alpha; gaps closed by moving work; a replay bar against Mark 1; woven
-wellbeing items; 37–42 of his hours. [The plan](archive/plans/mark3_plan_2026-12-14.md) is revised
-(new 2.4a and 2.15; ≈ $2.0–3.7k; operational late April to May). **Next: Fable 5.2 re-review,
-high** — Mike resumes `claude --resume f77c614f-483e-4dce-8aca-c7ed4de40373` and pastes `Read
-archive/handoffs/2026-12-14-mark3-plan-rereview-prompt.md and follow it.` **AGENT LAYER FROZEN
+*Updated: 2026-12-14 (log § 12-14 tenth). **Fable 5.2's re-review of the revised plan is done**
+([findings](archive/plans/mark3_plan_rereview_2026-12-14_fable-5-2.md)): of the cold check's 27,
+12 resolved, 12 partly, 3 fixed by something that breaks; 25 new. Top: a medication added after
+cut-over never gets its "dangerous to stop" mark; goal talks are the Goals Interviewer and break
+at phase 4; the D47 revert has only the user's half and cannot be run on the VM. It follows the
+[reconcile](archive/plans/mark3_plan_reconcile_2026-12-14.md) (decisions 47–54, design § 10) and
+[the plan](archive/plans/mark3_plan_2026-12-14.md) as revised at `cfce923`. **Mike stated a
+waiver — safety and consent checks put off for the two current users until Mark 3 is viable; NOT
+yet recorded as a decision** (it clears 6 of the 25; log § tenth). **Next: Mike and the plan's
+author reconcile the re-review and record the waiver if he confirms it.** **AGENT LAYER FROZEN
 until that is reconciled; nothing is built before it.** The constitution edits (all but E5) go to
 Mirror's copy in phase 2 and over Mark 1's at phase 4 (D49). Data objects phase 4 HELD; the
 before-Alpha safety re-run DROPPED. **VM at `522d195` (Mike, 12-11).***
