@@ -16,7 +16,8 @@ topic file.
      review; without it there is a lifetime cap of 100 users.
    - **Change:** Contacts and calendar at sign-up; mail as a later tier. The friends-and-family
      alpha fits under the 100-user cap.
-   - **Your call:** the annual assessment cost, which is fixed, not per user. [topic 5]
+   - **Decided (Mike, 12-14, "as rec"):** the alpha runs under the 100-user cap; the annual
+     assessment is decided when public use is in view. [topic 5]
 2. **"Two tracks, Google and Apple" (decision 29) becomes per account, not per phone.**
    - **Finding:** Google is the server route. Apple has no documented server route to contacts or
      calendar.
@@ -50,8 +51,9 @@ topic file.
      needed to see a small effect.
    - **Change:** A population prior from all users' push outcomes (move, area, timing, result —
      no content), shrunk toward each user.
-   - **Your call:** this uses statistics from every user's data, so it touches the privacy
-     rulings. Recommended: allow it, content-free and aggregate only. [14]
+   - **Decided (Mike, 12-14, "as rec"):** allowed, content-free and aggregate only. It is
+     statistics from every user's push outcomes, never any content. Whether it stays aggregate is
+     the privacy engineer's first question. [14]
 8. **The single-user ritual A/B test (decision 12) is underpowered and confounded.**
    - **Change:** Run it as a feasibility and preference check, or pool it across users.
      Randomise only short, reversible pieces, such as brief timing or wording. [14]
@@ -107,10 +109,8 @@ topic file.
     guilt or fear of missing out to extend a chat; time-in-app is a health signal, not a target.
     Jaynes stays a metaphor; ground Mirror in planner–doer plus self-distancing. [7, 15]
 
-**For the expert consult**, the shortest high-value list:
-1. a clinical or health psychologist — avoidance vs limit, dependence, first wins;
-2. a wellbeing psychometrician — instruments, cadence, areas;
-3. a biostatistician — pooling and per-person inference;
-4. a privacy engineer — erasure in an append-only journal.
-
-Each topic file ends with its questions.
+**Expert consults:** five experts, each consulted at the point their answer is first built into
+something hard to change. They are a privacy engineer, a wellbeing psychometrician, a behavioural
+engineer, a biostatistician and a clinical psychologist. Who, when, how, and the time and cost:
+[expert_consults_plan_2026-12-14.md](expert_consults_plan_2026-12-14.md). Each topic file ends with
+its questions.

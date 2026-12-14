@@ -51,6 +51,8 @@ reading only; no query carried anything about the project or any person.
    every source wanted but not reached, with what it would add.
 3. [citation_check_2026-12-14.md](citation_check_2026-12-14.md) — the second-pass verification of
    search-only citations.
+4. [expert_consults_plan_2026-12-14.md](expert_consults_plan_2026-12-14.md) — the five experts,
+   when each is consulted (tied to the migration phases), how, and what it costs in time and money.
 
 Not in scope here: ideal customer profiles (a separate chat), and current practice for CLAUDE.md
 files (the reset session reads the Claude Code documentation under its own lift).
