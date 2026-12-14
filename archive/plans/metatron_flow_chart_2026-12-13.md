@@ -925,6 +925,56 @@ Agreed with Mike on 2026-12-13; the plan, if one is written, merges these. In br
     runs wherever it is most useful, sooner or later; candidate light models are priced at the
     2027 rates from counted tokens, so nothing waits on the price change. This amends decision 32.
 
+**The cold check's reconcile (Mike, 12-14)** — Fable 5.2's 27 findings on the plan, judged in
+`archive/plans/mark3_plan_reconcile_2026-12-14.md`. Mike's criteria: live users first, within
+reason on build effort; his own hours do not bind.
+
+47. **The save point keeps the users' transcripts; a revert re-enters facts by hand, not by
+    replay (Mike: "So long as the user transcripts are saved we can cull out important facts and
+    reinsert them into Mark 1 via CC").** A revert deploys the tag and restores the tarball. A
+    Claude Code session then reads the input journal after the tag and re-enters what matters
+    into Mark 1's stores, leaving out whatever the user deleted or withdrew. This amends 12-11
+    § 4.10's "replayed through the original tools". That replay could not work at the tag: the
+    approval tokens are random, every date would shift to the replay day, there is no dry mode,
+    and three channels have nowhere to replay into. The journal keeps its D1 role and stays
+    outside the database.
+48. **Deletions and the copies (Mike, option c).** The consent texts are updated. A deletion
+    removes the material from Metatron's working record and from all use. Dated safety copies
+    made for the rebuild (the save-point copy, and the files kept from before the database move)
+    may still hold it, offline and never used, and anything deleted is left out if a copy is ever
+    restored. Both users accept the new texts before step 0. Rejected: scrubbing every copy on
+    each deletion (recommended, not chosen), and a deletion ledger applied only at restore.
+    WhatsApp's ruled 90-day expiry and delete-all reach the journal regardless.
+49. **Mark 1 keeps the constitution it was tuned on until it retires (Mike, 12-14; amends
+    decision 45's timing).** Mirror reads the applied text from its own protected copy from its
+    first test answer. Mike copies it over `config/constitution.md` when Mark 1's agent layer is
+    archived (phase 4). Why: applied at step 0, it would have told Mark 1 about a per-area dial
+    it does not have. It would also have held the second user to the commitment principle before
+    she is told of it.
+50. **Clinical detection comes before friends-and-family alpha (Mike, 12-14; amends decision
+    32).** It moves from phase 7 into phase 6. Security hardening and the legal brief stay
+    before public use, named in each alpha user's consent text, as the second user's admission
+    named hers. Decision 32's "not needed for the existing users" still holds for the two
+    existing users.
+51. **The gaps after cut-over are closed by moving work between phases (Mike: "preferably there
+    are none").** Today's weekly Pattern Miner report feeds the agenda until Sibling replaces it.
+    Mike's interview method (M3) becomes the Goals unit's playbook in phase 1, so Mirror runs
+    large-goal talks from cut-over. Each unit's existing profile questions are written in
+    phase 2, not phase 6. Today's per-turn protections are carried before cut-over (plan 2.4a).
+    Mental Wellbeing's background flag still retires at cut-over under decision 32.
+52. **The replay test has a bar (Mike, 12-14; amends decision 15).** Mirror light is judged
+    blind against what Mark 1 actually replied to the same messages. It passes if its wrong or
+    consequential statements are no more frequent than Mark 1's. Above 1.5×, after one revision,
+    the answer is stop or redesign. Time to first words is flagged, never a stop.
+53. **The wellbeing check is woven, with a monthly check-in by choice (Mike, 12-14).** WHO-5's
+    items are asked one at a time inside openings, which reconciles research item 14 with R80's
+    "never a survey". Mike: "some users might like the milestone of their monthly survey", so a
+    user may take it as one monthly check-in instead.
+54. **Mike's hours to operational are ≈ 37–42, not 20–35 (Mike: "Hours don't bind"; amends
+    decision 45).** Most of the difference is labelling (a blind 50 per kind across ≈12 kinds),
+    the per-turn protections review and the longer calendar. Operational is late April at the
+    earliest, more likely May 2027.
+
 ## 11. Research owed — topics collected for the research prompt
 
 Written before this chat closes; Mike authorises external access. Each topic returns sources to a

@@ -277,6 +277,9 @@ to git history alone.
   verbatim and replayable** — messages, and also intake (mail, calendar, WhatsApp, phone signals).
   The plan should price a replay and accept that it is not bit-exact, because models vary between
   runs.
+  > **Amended 12-14 (decision 47, design § 10):** a revert re-enters facts from the kept
+  > transcripts (the input journal) through a Claude Code session; it is not a replay through
+  > the original tools, which could not work at the tag. `mark3_plan_reconcile_2026-12-14.md`, A1.
 - **No disk snapshot** (Mike).
 - Most redraws won't need the save point: Mirror migrates in place behind switches, so a redraw is
   usually a switch turned off. The save point is for abandoning the redesign as a whole.

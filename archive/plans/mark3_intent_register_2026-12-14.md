@@ -319,3 +319,14 @@ research § 11.17 (R80).
 | 9 | As rec — a severe item from someone close (a family medical emergency) breaks through quiet hours by default |
 | 12 | As rec, **generalised to groups** (Mike: "Consider the case with multiple family members, or other family type 'groups' of friends, roommates, coworkers, etc. This needs to suit all of them equally well. Family is just the first."). Constraint on the plan, not a build: a *group* is a general kind with members — a household is only the first type; shared people, events and duties have one home per group, never copies in each member's database; a user can belong to several groups; one member reads another's data only through a cut that member consented to; phase 1 builds only IDs for people, places and events unique across users. Group scheduling and Family mode stay later |
 | 15 | **Carry, not park.** Mike: "You can proceed currently with just the two users. Privacy isn't yet an issue." Both users carry the same clearances (Section 0 amendment, 11-18), so depersonalised learning across users' common goals into playbooks goes into the plan now; "yet" marks the point to revisit — when a user without that consent joins |
+
+**Later rulings that touch register rows (the plan's cold-check reconcile, Mike, 12-14 —
+design § 10, decisions 47–54; `mark3_plan_reconcile_2026-12-14.md`):**
+- R80, "never a survey": reconciled with research item 14 by decision 53. The wellbeing items
+  are woven into openings, and a user may choose a monthly check-in instead.
+- Item 3, M3: Mike's interview method moves to phase 1 as the Goals unit's playbook (decision
+  51), so large-goal talks continue from cut-over.
+- Item 14, M14: where a clinical flag goes is settled when clinical detection is built, now in
+  phase 6, before alpha (decision 50).
+- R73: the missed-critical-dose rule exists in code (`tools/context_tracker.py:1225`), and the
+  plan carries it into the medication unit before cut-over (plan 2.4a).

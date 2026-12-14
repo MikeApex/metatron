@@ -1,19 +1,17 @@
 # Session Primer — Personal AI Life Manager
 
-*Updated: 2026-12-14 (log § 12-14 eighth: **Fable 5.2's cold check of the Mark 3 plan is done** —
-[mark3_plan_cold_check_2026-12-14_fable-5-2.md](archive/plans/mark3_plan_cold_check_2026-12-14_fable-5-2.md),
-27 ranked findings against [the plan](archive/plans/mark3_plan_2026-12-14.md) (§ sixth; Mike's
-calls 1, 5, 6, 8 ruled, § seventh). Top of the ranking: a restore from the save point cannot be
-replayed as described; "delete" and "turn off" stop deleting once the journal never expires; store
-files read directly return empty after the database move; both users' real messages go to models
-the clearances don't name (Mike's ruling). **Next: the reconcile, with Mike — a fresh Opus 5.5 session pasting
-`Read archive/handoffs/2026-12-14-mark3-plan-reconcile-prompt.md and follow it.`** **AGENT LAYER STILL FROZEN until that reconcile; nothing is built before it.**
-**The constitution edits are approved except E5; Mike applies them AT THE SAVE POINT** (plan § 4,
-W2), not before. Earlier on 12-14: the design, decisions 1–46
-(`archive/plans/metatron_flow_chart_2026-12-13.md` § 10); the intent register with Mike's § 4
-rulings; the research ([summary](docs/research/summary_for_mike_2026-12-14.md)), with experts
-after Mark 3 is operational; social protocols as an early unit. Data objects phase 4 is HELD; the
-before-Alpha safety re-run is DROPPED.) **VM at `522d195` (Mike, 12-11).***
+*Updated: 2026-12-14 (log § 12-14 ninth). **The cold check is reconciled**
+([record](archive/plans/mark3_plan_reconcile_2026-12-14.md)): of 27 findings, 21 stand and 6 in
+part. Mike ruled decisions 47–54 (design § 10): a revert by Claude Code re-entry, not replay;
+updated consent texts (copies may persist); Mark 1 keeps its constitution until it retires;
+clinical detection before alpha; gaps closed by moving work; a replay bar against Mark 1; woven
+wellbeing items; 37–42 of his hours. [The plan](archive/plans/mark3_plan_2026-12-14.md) is revised
+(new 2.4a and 2.15; ≈ $2.0–3.7k; operational late April to May). **Next: Fable 5.2 re-review,
+high** — Mike resumes `claude --resume f77c614f-483e-4dce-8aca-c7ed4de40373` and pastes `Read
+archive/handoffs/2026-12-14-mark3-plan-rereview-prompt.md and follow it.` **AGENT LAYER FROZEN
+until that is reconciled; nothing is built before it.** The constitution edits (all but E5) go to
+Mirror's copy in phase 2 and over Mark 1's at phase 4 (D49). Data objects phase 4 HELD; the
+before-Alpha safety re-run DROPPED. **VM at `522d195` (Mike, 12-11).***
 
 **Owed — close-outs only (Mike, 12-11):**
 1. **WhatsApp Phase 2 walkthrough** — 4b (morning dry run after 03:00), then step 5/M4:
@@ -99,9 +97,10 @@ which model runs which kind of session** (plan in Opus, review in Fable, build i
 
 ### In progress / next
 
-**MARK 3 (TWIN) — DESIGNED, PLANNED AND COLD-CHECKED 12-14
-([plan](archive/plans/mark3_plan_2026-12-14.md), [findings](archive/plans/mark3_plan_cold_check_2026-12-14_fable-5-2.md)); the agent layer stays
-FROZEN until the findings are reconciled, and no Mark 1 agent file is edited before phase 4.** The
+**MARK 3 (TWIN) — DESIGNED, PLANNED, COLD-CHECKED AND RECONCILED 12-14
+([plan](archive/plans/mark3_plan_2026-12-14.md), [findings](archive/plans/mark3_plan_cold_check_2026-12-14_fable-5-2.md),
+[reconcile](archive/plans/mark3_plan_reconcile_2026-12-14.md)). The agent layer stays FROZEN
+until Fable's re-review is reconciled, and no Mark 1 agent file is edited before phase 4.** The
 Coordinator, the subject specialists, the Synthesizer and Build are replaced by Mirror, Sibling,
 units of capability and Builder, migrated in place; the code and data layer stays and moves into
 one database per user. Until the plan: no edits to `config/agents/*.md`,

@@ -1030,6 +1030,11 @@ Unlocks: E2 Wishes full build (encryption required); D1 local model upgrade deci
 > 2026-10-26); **the user research session is still owed** before Phase 7 — she is its first
 > subject, not its substitute. Approval by Mike is by design, not a gap. Full table:
 > `archive/plans/multi_user_accounts_plan_2026-10-26.md` § 2a.
+>
+> **Mark 3 (Mike, 12-14, decision 50 in `archive/plans/metatron_flow_chart_2026-12-13.md`
+> § 10):** friends-and-family alpha requires clinical detection first (phase 6). Security
+> hardening and the legal brief stay before public use, named in each alpha user's consent text.
+> The Mark 3 reset carries this gate into `docs/binding_privacy_ruling.md`.
 
 **Note on parallelism:** Tracks A and B run simultaneously now. Track C is independent of everything — commission it early; it has the longest external lead time. Track B starts against the Phase 5 system but cannot close before E1 (stated honestly: it starts independent, it does not close independent). F0 runs during Phase 6. E3 runs on its own data clock and blocks nothing.
 

@@ -1460,6 +1460,12 @@ not a blackhole. Swept during `/backlog deep`.*
 > is not a routine operation. If it is ever needed again, expect to re-prune afterwards.
 
 *(swept 2026-12-01 by the backlog sweep — **all 23 ⚠ signatures deleted.**
+- **[a specialist missed a signal it should have caught]** User provided a message to make a note to order Manny's gifts including Sheldrick tomorrow.  
+  `2026-12-14T21:26:37.733682Z`
+
+- **[a specialist missed a signal it should have caught]** [from iva] No quality event in this pass  
+  `2026-12-14T20:13:33.782058Z`
+
 - **[THINKING_CAP_HIT]** reply cut at the 8192-token output ceiling (thinking 7860 + reply 328, turn 1). Thinking overshoots its 4096 budget on this model; check whether the reply arrived whole.  
   `2026-12-14T13:41:32.728495Z`
 
@@ -1475,8 +1481,8 @@ not a blackhole. Swept during `/backlog deep`.*
 - **[a specialist missed a signal it should have caught]** User asked to call Sam Hubbard today for a testimonial, missing a specialist or handling path for direct CRM/outreach logging in the coordinator context.  
   `2026-12-14T12:28:41.289688Z`
 
-- **[a capability gap was filed]** [from iva] BLD-1213-01 (construct): test gap  
-  `2026-12-13T20:00:27.888253Z`
+- **[a capability gap was filed]** [from iva] BLD-1214-01 (construct): Failed to execute request_build due to missing gap parameters  ×2  
+  `2026-12-14T20:13:41.973275Z`
 
 - **[a capability gap was filed]** [from iva] BLD-1212-03 (construct): User needed a day-close reflection session that integrated open threads (sleepover with Jess, Jo, and Lily; mattress disposal booking; career search task) without user-facing input, whichCoordinator alone cannot initiate.  
   `2026-12-12T20:00:27.082718Z`
