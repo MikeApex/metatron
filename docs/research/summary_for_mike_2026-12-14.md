@@ -109,8 +109,10 @@ topic file.
     guilt or fear of missing out to extend a chat; time-in-app is a health signal, not a target.
     Jaynes stays a metaphor; ground Mirror in planner–doer plus self-distancing. [7, 15]
 
-**Expert consults:** five experts, each consulted at the point their answer is first built into
-something hard to change. They are a privacy engineer, a wellbeing psychometrician, a behavioural
-engineer, a biostatistician and a clinical psychologist. Who, when, how, and the time and cost:
+**Expert consults — after Mark 3 is operational (Mike, 12-14):** a "good enough" Mark 3 in use
+comes first, to show the experts, who then help tune it. Until then, every "pending expert review"
+item is built on the research recommendation and built to change cheaply. The five experts are a
+privacy engineer, a wellbeing psychometrician, a behavioural engineer, a biostatistician and a
+clinical psychologist. Who, when, how, and the time and cost:
 [expert_consults_plan_2026-12-14.md](expert_consults_plan_2026-12-14.md). Each topic file ends with
 its questions.

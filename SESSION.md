@@ -2,8 +2,8 @@
 
 *Updated: 2026-12-14 (log § 12-14 fourth: **Mark 3 intent review done**, Mike's rulings in
 [the register](archive/plans/mark3_intent_register_2026-12-14.md) § 4. § 12-14 third: **Mark 3 literature research done** — one page at
-[docs/research/summary_for_mike_2026-12-14.md](docs/research/summary_for_mike_2026-12-14.md);
-it changes five assumptions and leaves two calls for Mike. Web deny restored. Log § 12-14 second:
+[docs/research/summary_for_mike_2026-12-14.md](docs/research/summary_for_mike_2026-12-14.md) (§ fifth:
+pooling yes, Gmail assessment later, experts after Mark 3 runs — built to change cheaply). Log § 12-14 second:
 **Mark 3 ("Twin") designed**, decisions 1–46 in
 `archive/plans/metatron_flow_chart_2026-12-13.md` § 10. **The constitution edits
 are approved except E5; Mike applies them AT THE SAVE POINT** by copying
