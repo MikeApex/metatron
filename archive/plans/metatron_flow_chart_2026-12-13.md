@@ -911,6 +911,19 @@ Agreed with Mike on 2026-12-13; the plan, if one is written, merges these. In br
     already in a CLAUDE.md file archived, ≈10 lasting preferences promoted (mostly to commands, few
     to CLAUDE.md), ≈7 procedures to commands or rule files, 4 product-intent notes to the intent
     review, 1 superseded — and from then on stable corrections are promoted at each `/archive`.
+45. **Timing and Mike's time (Mike, 12-14):** the approved constitution is applied **at step 0, the
+    save point**, not before — Mark 1's live agents keep the text they were tuned on (finished text:
+    `archive/plans/constitution_mark3_applied_2026-12-14.md`). The estimate to "operational" (about
+    50–80 attended hours at Mike's 5½ h/week, ≈ March 2027) is too much of his time. **Agreed
+    (Mike, "as rec"), with a phone notification when a worker finishes or needs him:** the plan
+    designs it down to about 20–35 hours — every step labelled steered or unattended, unattended steps run as spun-off
+    workers ending in a finished result reviewed first by a second model, decisions batched weekly,
+    sample chats run by an agent playing scripted users with a final set by Mike, capture labels
+    pre-labelled by a model and checked against Mike's blind sample. Deploys, approvals, Mirror's
+    judgement and voice, ground truth and live use stay Mike's.
+46. **The replay test is not tied to 1 January (Mike, 12-14: "an artificial deadline")** — it
+    runs wherever it is most useful, sooner or later; candidate light models are priced at the
+    2027 rates from counted tokens, so nothing waits on the price change. This amends decision 32.
 
 ## 11. Research owed — topics collected for the research prompt
 

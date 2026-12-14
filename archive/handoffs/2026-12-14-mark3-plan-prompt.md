@@ -20,7 +20,10 @@ sequences it after the research lands.
    directions; § 4.10 the save point.
 3. The intent register, with Mike's rulings on it.
 4. `archive/plans/constitution_edits_mark3_2026-12-14.md` — every edit approved except the
-   withdrawn E5; Mike applies them himself (the constitution is Denied to sessions).
+   withdrawn E5. **Mike applies them at step 0, the save point** (Mike, 12-14), by copying
+   `archive/plans/constitution_mark3_applied_2026-12-14.md` over `config/constitution.md` — the
+   constitution is Denied to sessions, and Mark 1's live agents keep the text they were tuned on
+   until then.
 5. `SESSION.md`, `CLAUDE.md`, and `docs/research/summary_for_mike_*.md` if it exists.
 
 **The plan is tabula rasa** (record § 4.8): it merges in only what is relevant from old plans —
@@ -42,9 +45,11 @@ reach. Mark 3 records use *Mark 3* in filenames (decision 23).
    backlog archived as a snapshot and a fresh single intake started. Nothing is ever deleted —
    retired means archived (decision 34).
 3. **Phases 1–7** as decision 32, amended by decisions 33, 35 and 41: foundations (the database
-   move with its short window, the Book keyed by journal id with code steps timed, the replay test
-   after 1 January on both candidate light models — which also settles the Hydrogen comparison,
-   DB-1210-01); the new runtime answering; **test mode with sample chats** and a quick per-user
+   move with its short window, the Book keyed by journal id with code steps timed); **the replay
+   test wherever it is most useful — not tied to 1 January** (decision 46; it is offline and
+   needs only last month's messages, so it may even run before the save point to test the design
+   before it is committed), pricing both candidate light models at the 2027 rates; the new runtime
+   answering; **test mode with sample chats** and a quick per-user
    cut-over (Mike first) with the switch back as safety net; Sibling and the follow-through work;
    curiosity and onboarding before friends-and-family alpha; before public use (clinical detection
    is built then, not before — decision 32). The repair loop from phase 2; the knowledge pipeline
@@ -69,6 +74,14 @@ reach. Mark 3 records use *Mark 3* in filenames (decision 23).
    persists between calls answers the three questions there.
 8. **A model recommendation per phase**, and where execution and review should run on different
    models.
+8a. **Mike's time, designed in** (decision 45, agreed — target about 20–35 of Mike's hours to
+   "operational"; a phone notification whenever a worker finishes or needs him): label every step *steered* (Mike in the session —
+   design judgement, Mirror's voice, schema decisions, Red-tier files) or *unattended* (a spun-off
+   worker in a worktree with the existing guards, ending in one finished result Mike reviews, after
+   a second model has reviewed it). Batch non-blocking decisions into one weekly sitting. Testing:
+   an agent plays scripted users for the sample chats and Mike runs a final set; capture labelling
+   is pre-labelled by a model, with Mike labelling a blind sample that decides whether the rest is
+   trusted. Estimate Mike's hours per phase and the extra agent and review tokens this trade costs.
 9. **What stays open pending research**, by decision number.
 
 ## Output
