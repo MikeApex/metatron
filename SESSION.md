@@ -1,21 +1,18 @@
 # Session Primer — Personal AI Life Manager
 
-*Updated: 2026-12-14 (log § 12-14 fourth: **Mark 3 intent review done**, Mike's rulings in
-[the register](archive/plans/mark3_intent_register_2026-12-14.md) § 4. § 12-14 third: **Mark 3 literature research done** — one page at
-[docs/research/summary_for_mike_2026-12-14.md](docs/research/summary_for_mike_2026-12-14.md) (§ fifth:
-pooling yes, Gmail assessment later, experts after Mark 3 runs — built to change cheaply). Log § 12-14 second:
-**Mark 3 ("Twin") designed**, decisions 1–46 in
-`archive/plans/metatron_flow_chart_2026-12-13.md` § 10. **The constitution edits
-are approved except E5; Mike applies them AT THE SAVE POINT** by copying
-`archive/plans/constitution_mark3_applied_2026-12-14.md` over `config/constitution.md` — not
-before. **AGENT LAYER STILL FROZEN until the plan lands.** **Next** — prompts in
-`archive/handoffs/2026-12-14-mark3-*.md`: the plan
-(Opus 5.5; it reads the research summary and the intent register with Mike's § 4 rulings; designed to ≈20–35 of Mike's hours to operational) →
-Fable 5.2's cold check. The plan's step 0 is
-the save point, taken the moment the input journal goes live; the reset follows it. § 12-14
-first: social protocols become an early unit on the new foundation. Mid-build items close out as
-ruled 12-11: data objects phase 4 HELD; the before-Alpha safety re-run DROPPED.) **VM at
-`522d195` (Mike, 12-11).***
+*Updated: 2026-12-14 (log § 12-14 sixth: **the Mark 3 plan is written** —
+[archive/plans/mark3_plan_2026-12-14.md](archive/plans/mark3_plan_2026-12-14.md). Order: the replay
+test first, then step 0 (the save point, at the moment the input journal goes live), the reset,
+and phases 1–7; "operational" is phase 5's exit, at ≈ 29–32 of Mike's hours. **Next: Fable 5.2's
+cold check** — a fresh session pasting `Read archive/handoffs/2026-12-14-mark3-plan-cold-check-prompt.md
+and follow it.` Then Mike and the plan's author reconcile its findings, and Mike rules on the
+plan's § 19 calls. **AGENT LAYER STILL FROZEN until that reconcile; nothing is built before it.**
+**The constitution edits are approved except E5; Mike applies them AT THE SAVE POINT** (plan § 4,
+W2), not before. Earlier on 12-14: the design, decisions 1–46
+(`archive/plans/metatron_flow_chart_2026-12-13.md` § 10); the intent register with Mike's § 4
+rulings; the research ([summary](docs/research/summary_for_mike_2026-12-14.md)), with experts
+after Mark 3 is operational; social protocols as an early unit. Data objects phase 4 is HELD; the
+before-Alpha safety re-run is DROPPED.) **VM at `522d195` (Mike, 12-11).***
 
 **Owed — close-outs only (Mike, 12-11):**
 1. **WhatsApp Phase 2 walkthrough** — 4b (morning dry run after 03:00), then step 5/M4:
@@ -101,7 +98,9 @@ which model runs which kind of session** (plan in Opus, review in Fable, build i
 
 ### In progress / next
 
-**MARK 3 (TWIN) — DESIGNED 12-14; the agent layer stays FROZEN until the plan lands.** The
+**MARK 3 (TWIN) — DESIGNED 12-14, PLAN WRITTEN 12-14
+([mark3_plan_2026-12-14.md](archive/plans/mark3_plan_2026-12-14.md)); the agent layer stays
+FROZEN until Fable's cold check is reconciled, and no Mark 1 agent file is edited before phase 4.** The
 Coordinator, the subject specialists, the Synthesizer and Build are replaced by Mirror, Sibling,
 units of capability and Builder, migrated in place; the code and data layer stays and moves into
 one database per user. Until the plan: no edits to `config/agents/*.md`,
