@@ -74,6 +74,9 @@ back-tagging the rest is `[DB-0815-10]`.
 > fixed it**. They were removed on 2026-08-18. Confirm the count *and* compare the evidence date
 > against `git log` before promoting anything from here.
 *(empty — last triaged 2026-12-01; evidence in `archive/backlog_closed_2026-12.md`)*
+- **[instruction change]** User objected to focus block scheduled at 5 PM when caring for Ben all day; system violated standing rules by previewing tomorrow before evening close and scheduling deep focus during active childcare instead of nap times.  
+  `2026-12-14T13:41:39.246990Z`
+
 - **[instruction change]** User asked what task ob_261209_3b9699 ('Review and RSVP to calendar update') referred to, noting that this type of task needs more context to be useful. When intake or logistics parses calendar invites or updates, tasks must be created with the specific event name, organizer/sender, and date/time rather than generic placeholder phrasing.  
   `2026-12-11T10:32:14.939764Z`
 
@@ -119,6 +122,7 @@ back-tagging the rest is `[DB-0815-10]`.
 - **[needs building]** Create an informational primer for agents containing user biographical data so tools and agents do not resolve places or context outside the user's home location in Greenwich, London.  ×2  
   `2026-12-01T21:44:04.407136Z`
 - **[bug]** First interview: the interviewer sent blank replies on 3 of 6 turns, then a raw JSON confirmation instead of a reply — so a new user sees an empty message and their answers go unsaved until a later turn catches up. Raised by Mike, 2026-12-11 (filed from the live check of the progress tracker, `522d195`; log § 12-11 second). Seen on the Mac only, cloud routing, a throwaway persona: replies 3–5 (`models/gemini-3.8-flash`) each spent 28–77 s and 120–379 output tokens, yet the trace holds no text, no tool call and an empty finish reason — the stream ended without either, so the answer was lost in reading it back (streaming loop around `core/orchestrator.py:5340`), not refused. Reply 6 then ran 372 s and ~117k input tokens over several rounds, did every missed save, and returned the `write_contact` PENDING_CONFIRMATION JSON as the reply text. Possibly kin to the machine log's "reply reached the 4-round tool limit". **Open question first: does it happen on the VM?** Close test: after deploy, five turns of a first interview on a test account in the app — no blank reply, no JSON, and turn 5 opens with the progress line. Code fix, outside the 12-11 agent-layer freeze. Test script: scratchpad `live_progress_test.py` (temp persona, real model, ≈ $0.25 a run).
+- **[discussion]** Define Metatron's ideal customer profiles (ICPs) in a fresh chat — pre-alpha is personal use and alpha or soft alpha is friends and family; beyond that the ICPs need research and definition. The ICP does not set design priorities (the design is for the big picture) but may set the order of build-out. Not a blocker. Raised by Mike in the Mark 3 architecture discussion, 2026-12-14; recorded in `archive/plans/metatron_flow_chart_2026-12-13.md` § 10 and in its research list (§ 11, topic 13).
 
 ## Now
 
@@ -1480,6 +1484,21 @@ not a blackhole. Swept during `/backlog deep`.*
 > is not a routine operation. If it is ever needed again, expect to re-prune afterwards.
 
 *(swept 2026-12-01 by the backlog sweep — **all 23 ⚠ signatures deleted.**
+- **[THINKING_CAP_HIT]** reply cut at the 8192-token output ceiling (thinking 7860 + reply 328, turn 1). Thinking overshoots its 4096 budget on this model; check whether the reply arrived whole.  
+  `2026-12-14T13:41:32.728495Z`
+
+- **[user corrected a prior turn]** The user corrected the time of the scheduled Metatron focus block ('Why tomorrow at 5 p.m.? I'll have been with me the entire day... I have been working successfully on metatron during his nap. So I got about a 90 minute block in earlier').  
+  `2026-12-14T13:40:00.621091Z`
+
+- **[user corrected a prior turn]** User stated card disappeared and asked to approve or show the card again regarding South Street Medical Center place save.  
+  `2026-12-14T12:55:17.108081Z`
+
+- **[user corrected a prior turn]** The user corrected Sam Hubbard's background and requested looking him up online: Sam is a former player for the Cincinnati Bengals, has several charities, and is a client.  
+  `2026-12-14T12:37:58.897476Z`
+
+- **[a specialist missed a signal it should have caught]** User asked to call Sam Hubbard today for a testimonial, missing a specialist or handling path for direct CRM/outreach logging in the coordinator context.  
+  `2026-12-14T12:28:41.289688Z`
+
 - **[a capability gap was filed]** [from iva] BLD-1213-01 (construct): test gap  
   `2026-12-13T20:00:27.888253Z`
 

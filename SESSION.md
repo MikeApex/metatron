@@ -1,19 +1,17 @@
 # Session Primer — Personal AI Life Manager
 
-*Updated: 2026-12-11 (log § 12-11: **intent vs reality — the agent layer is to be replaced by
-Mirror (one voice, one decider, the user's proxy) and Sibling (background observer), designed whole
-and migrated in place, not clean-room. AGENT LAYER FROZEN until the architecture discussion
-resolves** — no Synthesizer, Coordinator, specialist, routing or Build changes; code and data work
-continues. Record: `archive/plans/metatron_intent_architecture_discussion_2026-12-11.md` (§ 4.9 where
-each agent's job goes; § 4.10 the save point, step 0 of the plan). **Next:**
-`archive/handoffs/2026-12-11-architecture-ecosystem-discussion-prompt.md` (Opus 5.5; Fable 5.2
-checks the plan cold). A tabula rasa reset of old plans and the dev environment follows the plan.
-`satisfaction_gap` switched ON. Mid-build items close out, except: data objects phase 4 HELD; the
-before-Alpha safety re-run DROPPED (`[DB-1210-01]` keeps its cost half); the uncommitted Build
-Inquiry rewrite STOPPED — archived at the reset, not continued. § 12-11 second: **the first
-interview shows a % per area every fourth question (`522d195`)** — its one-paragraph
-`goals_interviewer.md` edit is Mike's exception to the freeze.) **VM at `522d195` (Mike,
-12-11) — carries the off-chat handoff check, `satisfaction_gap` and the interview progress line.***
+*Updated: 2026-12-14 (log § 12-14 second: **Mark 3 ("Twin") is designed** — the runtime behind
+Mirror and Sibling, one database per user with lists as cuts, units of capability, Builder split
+into repair, knowledge and new units; decisions 1–44 in
+`archive/plans/metatron_flow_chart_2026-12-13.md` § 10. **The constitution edits are approved
+except E5 — Mike applies them** (`archive/plans/constitution_redline_mark3_2026-12-14.md`).
+**AGENT LAYER STILL FROZEN until the plan lands.** **Next, in order** — prompts in
+`archive/handoffs/2026-12-14-mark3-*.md`: the literature research (any time; web lifted for
+reading only) → the intent review → the plan (Opus 5.5) → Fable 5.2's cold check. The plan's step
+0 is the save point, taken the moment the input journal goes live; the reset follows it. § 12-14
+first: social protocols become an early unit on the new foundation. Mid-build items close out as
+ruled 12-11: data objects phase 4 HELD; the before-Alpha safety re-run DROPPED.) **VM at
+`522d195` (Mike, 12-11).***
 
 **Owed — close-outs only (Mike, 12-11):**
 1. **WhatsApp Phase 2 walkthrough** — 4b (morning dry run after 03:00), then step 5/M4:
@@ -97,23 +95,20 @@ which model runs which kind of session** (plan in Opus, review in Fable, build i
 
 **Phase 5 intent:** Coordinator Agent + Specialist Modules
 
-### Built
-**The Phase 5 catalogue moved out on 2026-09-18 — it was finished work, and a primer holds state.**
-What exists: [CODEBASE_INDEX.md](CODEBASE_INDEX.md). When and why each piece was built:
-[archive/PROJECT_LOG.md](archive/PROJECT_LOG.md). VM at `968a8a0` (11-11) — HEAD at that date.
-
 ### In progress / next
 
-**ARCHITECTURE RETHINK — the agent layer is FROZEN (Mike, 2026-12-11).** The Coordinator, the
-subject specialists, the Synthesizer and Build are to be replaced by Mirror and Sibling, designed
-whole and migrated in place; the code and data layer stays. Until the architecture discussion
-resolves: no edits to `config/agents/*.md`, `config/modules/routing*.yaml`, the Synthesizer's
-injected modules, or Build. Everything below that tracks the old roadmap (A7, A8, A9, Mark 1 gates)
-is held for the tabula rasa reset to decide — the Finance quick-tier and A7 check 9 rulings lapse
-there unless Mike says otherwise. Record:
+**MARK 3 (TWIN) — DESIGNED 12-14; the agent layer stays FROZEN until the plan lands.** The
+Coordinator, the subject specialists, the Synthesizer and Build are replaced by Mirror, Sibling,
+units of capability and Builder, migrated in place; the code and data layer stays and moves into
+one database per user. Until the plan: no edits to `config/agents/*.md`,
+`config/modules/routing*.yaml`, the Synthesizer's injected modules, or Build. Everything below that
+tracks the old roadmap (A7, A8, A9, Mark 1 gates) is held for the reset to decide — the Finance
+quick-tier and A7 check 9 rulings lapse there unless Mike says otherwise. Design:
+[metatron_flow_chart_2026-12-13.md](archive/plans/metatron_flow_chart_2026-12-13.md); intent:
 [metatron_intent_architecture_discussion_2026-12-11.md](archive/plans/metatron_intent_architecture_discussion_2026-12-11.md).
-**Social protocols** (thank-yous, gifts, occasions, invitations) are unmet; Mike (12-14): an early unit of
-capability on the new foundation, no spec yet. Take it into the architecture chat (log § 12-14).
+**Social protocols** (thank-yous, gifts, occasions, invitations) are unmet; an early unit on the new
+foundation (Mike, log § 12-14 first), carried in the plan prompt. **ICP chat** — in the Inbox, not
+a blocker.
 
 **Deployed 12-11 (VM at `522d195`):** the off-chat handoff check and `satisfaction_gap`. Signs:
 a `source_agent: handoff_guard` request in the Inbox; looked-forward-to vs turned-out rows in
@@ -138,10 +133,11 @@ log §§ 11-23 eighth, 11-25 second. **Clean room still binds:** no transcripts;
 only 10-30-02 and fragments titled "clean-room"; never the other phrase in a clean-room fragment's
 first heading (the write-time briefing fails closed).
 
-**BUILD — STOPPED pending the redesign (Mike, 12-11);** redesigned later against the new unit of
-capability. The uncommitted Inquiry rewrite (`.claude/agents/build-inquiry.md`,
-`archive/plans/inquiry_rewrite_2026-09-26.md`, since 11-25) and the four 09-24 patches are archived
-at the reset, not continued. History: [build_vertical_plan_2026-09-24.md](archive/plans/build_vertical_plan_2026-09-24.md),
+**BUILD — STOPPED; becomes Builder in Mark 3** (decisions 41–42): split into a repair loop, a
+knowledge pipeline and Builder proper (guided sessions first), drafted fresh with a lessons file
+from the old Build, whose code, agents and tests are archived at the reset. The uncommitted Inquiry
+rewrite (`.claude/agents/build-inquiry.md`, `archive/plans/inquiry_rewrite_2026-09-26.md`, since
+11-25) and the four 09-24 patches are archived at the reset, not continued. History: [build_vertical_plan_2026-09-24.md](archive/plans/build_vertical_plan_2026-09-24.md),
 log §§ 09-24 → 09-26. `omitClaudeMd: true` is silently ignored below Claude Code 2.1.271.
 
 ---
