@@ -1,15 +1,16 @@
 # Session Primer — Personal AI Life Manager
 
-*Updated: 2026-12-14 (log § 12-14 second: **Mark 3 ("Twin") is designed** — the runtime behind
-Mirror and Sibling, one database per user with lists as cuts, units of capability, Builder split
-into repair, knowledge and new units; decisions 1–44 in
-`archive/plans/metatron_flow_chart_2026-12-13.md` § 10 (decisions 1–46). **The constitution edits
+*Updated: 2026-12-14 (log § 12-14 third: **Mark 3 literature research done** — one page at
+[docs/research/summary_for_mike_2026-12-14.md](docs/research/summary_for_mike_2026-12-14.md);
+it changes five assumptions and leaves two calls for Mike. Web deny restored. Log § 12-14 second:
+**Mark 3 ("Twin") designed**, decisions 1–46 in
+`archive/plans/metatron_flow_chart_2026-12-13.md` § 10. **The constitution edits
 are approved except E5; Mike applies them AT THE SAVE POINT** by copying
 `archive/plans/constitution_mark3_applied_2026-12-14.md` over `config/constitution.md` — not
 before. **AGENT LAYER STILL FROZEN until the plan lands.** **Next** — prompts in
-`archive/handoffs/2026-12-14-mark3-*.md`: the literature research and the intent review in
-parallel (web lifted by Mike's hand for the research only, restored after) → the plan (Opus 5.5,
-designed to ≈20–35 of Mike's hours to operational) → Fable 5.2's cold check. The plan's step 0 is
+`archive/handoffs/2026-12-14-mark3-*.md`: the intent review (running in parallel 12-14) → the plan
+(Opus 5.5; it reads the research summary; designed to ≈20–35 of Mike's hours to operational) →
+Fable 5.2's cold check. The plan's step 0 is
 the save point, taken the moment the input journal goes live; the reset follows it. § 12-14
 first: social protocols become an early unit on the new foundation. Mid-build items close out as
 ruled 12-11: data objects phase 4 HELD; the before-Alpha safety re-run DROPPED.) **VM at
@@ -107,8 +108,8 @@ one database per user. Until the plan: no edits to `config/agents/*.md`,
 tracks the old roadmap (A7, A8, A9, Mark 1 gates) is held for the reset to decide — the Finance
 quick-tier and A7 check 9 rulings lapse there unless Mike says otherwise. Design:
 [metatron_flow_chart_2026-12-13.md](archive/plans/metatron_flow_chart_2026-12-13.md); intent:
-[metatron_intent_architecture_discussion_2026-12-11.md](archive/plans/metatron_intent_architecture_discussion_2026-12-11.md).
-**Social protocols** (thank-yous, gifts, occasions, invitations) are unmet; an early unit on the new
+[metatron_intent_architecture_discussion_2026-12-11.md](archive/plans/metatron_intent_architecture_discussion_2026-12-11.md);
+literature: [docs/research/](docs/research/README.md). **Social protocols** (thank-yous, gifts, occasions, invitations) are unmet; an early unit on the new
 foundation (Mike, log § 12-14 first), carried in the plan prompt. **ICP chat** — in the Inbox, not
 a blocker.
 
