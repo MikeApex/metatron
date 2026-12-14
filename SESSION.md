@@ -6,8 +6,8 @@
 calls 1, 5, 6, 8 ruled, § seventh). Top of the ranking: a restore from the save point cannot be
 replayed as described; "delete" and "turn off" stop deleting once the journal never expires; store
 files read directly return empty after the database move; both users' real messages go to models
-the clearances don't name (Mike's ruling). **Next: Mike and the plan's author (Opus 5.5) reconcile
-the findings — nothing here did.** **AGENT LAYER STILL FROZEN until that reconcile; nothing is built before it.**
+the clearances don't name (Mike's ruling). **Next: the reconcile, with Mike — a fresh Opus 5.5 session pasting
+`Read archive/handoffs/2026-12-14-mark3-plan-reconcile-prompt.md and follow it.`** **AGENT LAYER STILL FROZEN until that reconcile; nothing is built before it.**
 **The constitution edits are approved except E5; Mike applies them AT THE SAVE POINT** (plan § 4,
 W2), not before. Earlier on 12-14: the design, decisions 1–46
 (`archive/plans/metatron_flow_chart_2026-12-13.md` § 10); the intent register with Mike's § 4
