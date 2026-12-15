@@ -1,17 +1,20 @@
 # Session Primer — Personal AI Life Manager
 
-*Updated: 2026-12-14 (log § 12-14 twelfth). **Fable's re-review is reconciled**
-([record](archive/plans/mark3_plan_rereview_reconcile_2026-12-14.md)): all 25 new findings
-stand (2 in part). Mike's waiver is now **D55: operational first, the non-operational after
-proof of concept** (his accept per item; it never reaches a new user). D56–61, "all as rec": the
-crisis line and the missed-dose check carry (its mark set by code); re-consent kept, copies named
-by kind; a revert from today's data; capture bar ≤3 in 50; Mike's own switch-back day; $100 a
-month for repair and Builder; D62–63, on Fable's reply: the restore check re-run before phase 4, and an unknown drug counts as dangerous to stop. [The plan](archive/plans/mark3_plan_2026-12-14.md) is revised
-(goal-talk rebuild, a settable replay clock, a 14-day old-file watch; ≈ $2.2–4.2k; 37–42 of
-Mike's hours). **No third check — Fable concurs** (§ twelfth). **Next, on Mike's go: pre-0, the replay test** (plan § 3), then step 0. **AGENT LAYER
-FROZEN until Mike's go; after it, only for edits the plan names.** The constitution edits (all but
-E5) go to Mirror's copy in phase 2 and over Mark 1's at phase 4 (D49). Data objects phase 4
-HELD; the before-Alpha safety re-run DROPPED. **VM at `522d195` (Mike, 12-11).***
+*Updated: 2026-12-15 (log § 12-14 thirteenth). **Pre-0's replay ran and passes D52**
+([read-out](archive/plans/mark3_replay_readout_2026-12-14.md)): on 150 real messages, Mirror
+light made **24 wrong or consequential statements per 100 (3.8 Flash) and 23 (Hydrogen), against
+Mark 1's 67** (a ratio of about 0.36, ≤ 0.44 under every cut). Recommended light model: **3.8
+Flash**. **Next: Mike's W1** — blind-mark the 40 in `backups/mark3_replay/blind40/` (about
+2 h), pick the light model, run the VM latency probe (time to first words is unsettled: the
+night's Vertex load drifted). Then W1a (consent v2 drafts), step 0. **Billing caps raised to
+$150/$225** (Mike, 12-14): January at 2027 prices projects at $102–121; revert after both users'
+cut-over ([projection](archive/plans/mark3_billing_projection_2026-12-14.md)). Drafts ready:
+consent v2 (W1a), the schema sitting (W4), Builder lessons and the reset's carried and closed
+list (plan § 5 step 3). **Test suite** defined and unable to spend: one process per file, 2,873
+passed, 4 failed ([baseline](archive/plans/mark3_test_suite_baseline_2026-12-14.md)). **AGENT
+LAYER FROZEN until Mike's go; after it, only for edits the plan names.** Plan, D47–63:
+[mark3_plan](archive/plans/mark3_plan_2026-12-14.md). Data objects phase 4 HELD. **VM at
+`522d195` (Mike, 12-11).***
 
 **Owed — close-outs only (Mike, 12-11):**
 1. **WhatsApp Phase 2 walkthrough** — 4b (morning dry run after 03:00), then step 5/M4:
@@ -19,12 +22,9 @@ HELD; the before-Alpha safety re-run DROPPED. **VM at `522d195` (Mike, 12-11).**
 2. **Goal walkthrough misses** — `archive/handoffs/2026-11-26-goal-walkthrough-fixes-live-tests-prompt.md`
    (hold re-said, Bulgarian `starts_on` 2027-01-15, the step 4 read, Stage 1's reads; Stage 2 from
    01-15). Synth losing its place after Bulgarian is agent layer — frozen.
-3. **On 01-01:** confirm the 3.8 Flash price flip `[DB-0901-02]` (Chorus done 12-11) with the
-   Hydrogen cost comparison `[DB-1210-01]`; re-check `lookup_public_fact`'s price. **By 12-31:** the
-   first monthly ranking signals review (`[DB-1126-06]`, Opus).
-4. **Held under the freeze:** the weekly look back failed its live check (12-07: week ahead only,
-   no look back, no regret question — `[DB-1126-06]` check 7; check 4's three misses); the Coordinator-side checks
-   (`[DB-1126-07]`, `[DB-0902-01]`, the 12-03 brief trace, the routing-package count).
+3. **Everything else live — the 01-01 price check `[DB-0901-02]`, the 12-31 ranking review, the
+   items held under the freeze — is in [plan § 5 step 3](archive/plans/mark3_plan_2026-12-14.md)'s
+   proposed carried and closed list**, for Mike to confirm at the reset.
 
 *Non-Metatron, paused 11-18: the Founder's Associate hiring brief (`archive/plans/founders_associate_*_2026-11-18.md`).*
 
@@ -120,7 +120,8 @@ the blank-reply question** (Inbox, filed 12-11): a Mac live run got blank replie
 interviewer turns and a raw JSON reply — five turns on a test account in the app; pass = no blank
 or JSON reply, turn 5 opens with the progress line (log § 12-11 third).
 
-**DAY PLANNER — every switch on (2026-10-29); live checks owed, `[DB-1029-01]`.** Code keeps the
+**DAY PLANNER — every switch on (2026-10-29); live checks passed and closed (`[DB-1029-01]`, 11-26);
+the open delivery fault is textless notifications, `[DB-1126-01]`.** Code keeps the
 day's plan; native push (Firebase project `metatron-push`) with Done / Not yet / Skipped; `nudges` or
 `owns_checkins` off restores fixed check-ins. Plan: [day_planner_plan_2026-10-24.md](archive/plans/day_planner_plan_2026-10-24.md);
 log §§ 10-27, 10-29.

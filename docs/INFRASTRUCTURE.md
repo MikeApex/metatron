@@ -206,8 +206,16 @@ $150/$250.
 
 | Tier | Amount | Fires | Action | Recovery |
 |---|---|---|---|---|
-| **Soft** | $100 | `budget-soft-cap` → `stop-vm` | stops `metatron-vm` | `gcloud compute instances start`, ~60s |
-| **Hard** | $175 | `billing-cap` → `stop-billing` | disables project billing | **days** — runbook below |
+| **Soft** | $150 | `budget-soft-cap` → `stop-vm` | stops `metatron-vm` | `gcloud compute instances start`, ~60s |
+| **Hard** | $225 | `billing-cap` → `stop-billing` | disables project billing | **days** — runbook below |
+
+> **Raised to $150/$225 on 2026-12-14 (Mike), hard cap first**, so the gap never narrowed below
+> $75. Confirmed live by `gcloud billing budgets describe`, both Pub/Sub triggers intact. **Why:**
+> both budgets count credits (`INCLUDE_ALL_CREDITS`), and the 3.8 Flash 50% promotion ends
+> 01-01. An ordinary two-user month at 2027 prices then projects at ~$102–121, so $100 would
+> stop the VM in late January (`archive/plans/mark3_billing_projection_2026-12-14.md`).
+> **Revert to $100/$175, soft cap first, once both users are cut over to Mark 3,** whose run
+> cost the plan puts at $0.55–0.85 per user per day (plan § 17).
 
 > **✅ Reverted to $100/$175 on 2026-09-01 at the September reset, as planned — closes
 > `[DB-0820-01]`.** Confirmed live by `gcloud billing budgets list` after the change.
