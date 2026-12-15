@@ -1460,6 +1460,24 @@ not a blackhole. Swept during `/backlog deep`.*
 > is not a routine operation. If it is ever needed again, expect to re-prune afterwards.
 
 *(swept 2026-12-01 by the backlog sweep — **all 23 ⚠ signatures deleted.**
+- **[user corrected a prior turn]** User corrected exercise goal rename and 15 minute twice a day stretching goal configuration in the previous turn  ×2  
+  `2026-12-15T11:19:59.324513Z`
+
+- **[user corrected a prior turn]** Renamed Strength and Flexibility Training to Strength training, deferred personal trainer task to Jan 15, and added daily stretching goal (15 mins twice a day).  
+  `2026-12-15T11:08:02.624509Z`
+
+- **[a capability gap was filed]** [from iva] BLD-1215-01 (construct): Automated execution of scheduled anticipatory logistics pass when no user message is present  
+  `2026-12-15T10:00:23.915541Z`
+
+- **[user corrected a prior turn]** User corrected status of 'Waiting for Lonnie Moss to make insurance introduction' task: it was done last week and they are working with the intro.  
+  `2026-12-15T09:10:33.498884Z`
+
+- **[a goal turn asked several questions at once]** 2 questions in one goal turn  
+  `2026-12-15T09:10:13.398673Z`
+
+- **[a specialist missed a signal it should have caught]** User provided update on Metatron core rebuild (Mark 3), goals for next 3 months, sleep (6.5 hours), mood (6), schedule for today (meeting Iva for lunch at the Wharf, podiatrist, coffee), and yesterday's productive work day.  
+  `2026-12-15T09:08:49.977030Z`
+
 - **[a specialist missed a signal it should have caught]** User provided a message to make a note to order Manny's gifts including Sheldrick tomorrow.  
   `2026-12-14T21:26:37.733682Z`
 
@@ -2180,8 +2198,8 @@ entry is a symptom, never a diagnosis.)*
 - **[possible duplicate calendar entries]** Possible duplicate calendar entries: 'Nanny Eva Time Off - Thanksgiving Week' (2026-11-23T00:00:00, uid=7c2ef0e3-9303-4175-a30f-d876a3516958@ai-life-manager) and 'Thanksgiving Cooking and Celebrations' (2026-11-26T00:00:00, uid=5170d646-8e36-4dd3-8d1b-ad179f8b5d16@ai-life-manager). title_similarity=0.4, shared_attendees=[], shared_words=['thanksgiving']. Resolve with update_calendar_event (keep one, correct it) or delete_calendar_event (remove the extra) once confirmed — this is evidence, not a verdict; check both events before acting.  
   `2026-11-26T05:35:03.210013Z`
 
-- **[user corrected a prior turn]** User corrected Prudential insurance review status / task timing and updated exercise regime (stretching only until mid-January when Maria is back)  
-  `2026-11-25T18:19:44.639848Z`
+- **[user corrected a prior turn]** User corrected that exercise and strength training are on hold until mid-January when Maria is back, and until then it's stretching only  ×2  
+  `2026-12-15T11:05:20.086987Z`
 
 - **[user corrected a prior turn]** User corrected a prior turn / answered a pending question about reading selection criteria (depth of attention and physical portability/pocket size).  
   `2026-11-25T18:10:20.512075Z`

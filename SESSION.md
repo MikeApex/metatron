@@ -1,6 +1,6 @@
 # Session Primer — Personal AI Life Manager
 
-*Updated: 2026-12-15 (log § 12-15 first). **Pre-0's replay ran and passes D52**
+*Updated: 2026-12-15 (log §§ 12-15 first; third closed the goal misses and Iva's onboarding). **Pre-0's replay ran and passes D52**
 ([read-out](archive/plans/mark3_replay_readout_2026-12-14.md)): on 150 real messages, Mirror
 light made **19–24 wrong or consequential statements per 100 on 3.8 Flash and 23 on Hydrogen,
 against Mark 1's 67–71** (two blind rounds; the judge is repeatable). **Round 2: Flash-Lite, the
@@ -21,9 +21,9 @@ LAYER FROZEN until Mike's go; after it, only for edits the plan names.** Plan, D
 **Owed — close-outs only (Mike, 12-11):**
 1. **WhatsApp Phase 2 walkthrough** — 4b (morning dry run after 03:00), then step 5/M4:
    `archive/handoffs/2026-11-23-whatsapp-phase-2-walkthrough-prompt.md`.
-2. **Goal walkthrough misses** — `archive/handoffs/2026-11-26-goal-walkthrough-fixes-live-tests-prompt.md`
-   (hold re-said, Bulgarian `starts_on` 2027-01-15, the step 4 read, Stage 1's reads; Stage 2 from
-   01-15). Synth losing its place after Bulgarian is agent layer — frozen.
+2. **VM Python upgrade** after step 0's save point, before phase 1 deploys (plan § 5 step 3).
+   **Iva's assistant asks her two setup questions 12-15 20:45**: read her answers on the VM (log
+   § 12-15 third, which also closed the goal misses and her onboarding).
 3. **Everything else live — the 01-01 price check `[DB-0901-02]`, the 12-31 ranking review, the
    items held under the freeze — is in [plan § 5 step 3](archive/plans/mark3_plan_2026-12-14.md)'s
    proposed carried and closed list**, for Mike to confirm at the reset.

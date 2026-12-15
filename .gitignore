@@ -243,6 +243,9 @@ config/personas/*.md
 config/personas/*/credentials.yaml
 config/personas/*/email.yaml
 config/personas/*/intake.yaml
+# Written by hand at onboarding (2026-11-24); missed by the list above, so a second
+# user's folder showed as untracked on the VM.
+config/personas/*/crm_sweep.yaml
 config/personas/*/prime_directive.md
 config/personas/*/mission.md
 config/personas/*/goals.yaml
