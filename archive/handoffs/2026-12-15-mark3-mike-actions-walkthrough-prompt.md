@@ -17,7 +17,7 @@ decision: put the options, the trade-off and a recommendation, then ask.
    W1a).
 
 ## Hard limits
-- **Model calls:** only step 2's VM latency probe: about 20 calls of 3.8 Flash, **under $0.50**.
+- **Model calls:** only step 2's VM probe: about 20 latency calls plus 5 cache-check calls of 3.8 Flash, **under $0.60**.
   Nothing else calls a model. The judge calibration in step 1 is this session's own reading.
 - **Real messages never reach the pushed repository (D57).** The blind 40, its key and
   everything under `backups/mark3_replay/` stay git-ignored. Tracked files carry aggregates only.
@@ -83,6 +83,12 @@ drifted with Vertex's load (Flash p50 5 s, p95 26 s; 1.2–1.5 s when quick).
   are active.
 - **Then delete** `/tmp/mark3_probe*` on the VM and report p50, p95 and the share over 4 s. A
   p95 over 4 s is flagged for voice, not a stop (RS17); the design's hold line covers it.
+- **Also in the probe: an implicit-cache check** (5 more calls, under $0.10). Send five calls
+  back to back with an identical ~6,000-token prefix, then report `cached_content_token_count`.
+  In the replay, 3.8 Flash got **0 implicit hits in 150 calls**, while Flash-Lite hit on 29 of
+  167 with the same prefixes. Either the alternation with Hydrogen in round 1 defeated it, or
+  3.8 Flash does not cache implicitly on `global`. The answer decides whether Mirror's prefix
+  is arranged for implicit hits or explicitly cached in phase 2 (plan § 19, call 4).
 - **Do not deploy** for this. `scripts/mark3_replay/` is not on the VM and does not need to be.
 
 ## 3. Optional — a local-model probe (Mike decides yes or no; free)

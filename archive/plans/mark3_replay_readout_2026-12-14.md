@@ -176,6 +176,17 @@ Phase 2's re-run (2.13, with the settable clock) measures the real thing.
   - At this month's volume, Mike's ~17 light calls a day (messages and openings) held over a
     16-hour day net about **+$0.04 a day**.
   - The second user's (~1–2 a day) would **lose** money.
+- **What is cacheable, by size (Mike asked, 12-15):**
+  - Mirror light's own system prompt (the constitution and the draft) is **about 3,000 tokens,
+    below the 4,096 floor** for explicit caching. Alone it would need `_pad_for_vertex_cache`.
+  - With the user's standing block, the per-user prefix is about 6,070 tokens (Mike) and 5,150
+    (the second user), so it is eligible, but it needs one cache per user.
+  - **Size is not what stopped implicit caching.** On the same prefixes, Flash-Lite hit on 29 of
+    167 calls (median about 4,080 tokens cached) and Hydrogen on 3 of 150; **3.8 Flash on 0 of
+    150.**
+  - Two possible causes. Round 1 alternated Flash and Hydrogen calls, while Flash-Lite ran back
+    to back. Or 3.8 Flash does not cache implicitly on `global`. Five back-to-back Flash calls
+    with the same prefix (under $0.10) tell them apart; this joins the VM probe.
 - **Recommendation: no explicit cache for the light call at today's volume.** Re-price it in
   phase 2 with the heavy call, which shares the prefix. Hydrogen has no explicit caching.
 
