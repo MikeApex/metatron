@@ -19,6 +19,17 @@ Vertex is quick, and makes fewer errors from the stand-in context.
 **Time to first words is not settled.** It drifted widely across the night (below). The VM probe
 at an ordinary hour, which waits for Mike, is what settles it.
 
+**Round 2 (Mike, 12-15: "test an even lighter model to find the sweet spot"): 3.8 Flash is the
+sweet spot.** Gemini 3.5 Flash-Lite is the only lighter Gemini tier on Vertex. Judged blind
+beside Flash and Mark 1 on the same 150 messages:
+- it made **twice Flash's errors** (37 against 19 per 100; the paired difference is +19, 95%
+  range +9 to +28);
+- it made **three times Flash's consequential errors** (27 against 9);
+- **28% of its replies need a correction,** against 12%.
+
+It saves about $0.012 a reply, roughly $6 a month for Mike. It still beats Mark 1 (0.53×). See
+§ Round 2 below.
+
 **Mike's blind 40 is ready** in `backups/mark3_replay/blind40/` (git-ignored). It is the pack,
 a marking sheet and a separate key. **Nothing from the replay is acted on until his 40 calibrate
 the judge** (W1, about 2 h).
@@ -179,13 +190,64 @@ Phase 2's re-run (2.13, with the settable clock) measures the real thing.
   - **$4.95 at 2027 list prices.**
   - **About $3.80 on December's bill,** an estimate: Flash is still half price until 01-01. It
     appears in the billing export within about a day.
+  - **Both rounds together:** 469 calls; **$7.01 counted against the $15 stop**; $5.56 at 2027
+    list prices; about $4.40 on December's bill.
 - **The judge** is Claude Code tokens (ten Opus workers, about 1.4M tokens): see the session's
   cost note.
+
+## Round 2 — a lighter model (12-15, at Mike's ask)
+
+**Candidates considered,** from the weekly availability record (`[DB-0901-01]`, 12-04 and 12-11
+runs) and the 12-04 pricing (log § 12-04):
+
+| Candidate | Verdict | Why |
+|---|---|---|
+| **Gemini 3.5 Flash-Lite** | **tested** | the only Gemini tier lighter than 3.8 Flash callable on Vertex `global`; 5× cheaper input, 3× cheaper output; already the fleet's bulk tier and priced in `spend_guard.yaml`. Old Build refused judgement work on this tier for its variance, and the replay is where that is measured |
+| 3.8 Flash at thinking MINIMAL | not run | Flash already thinks 0 tokens at LOW, so there is nothing to save |
+| Gemini 4 Neon or Carbon | not run (light) | 2–4× Hydrogen's cost, and Carbon took 25 s to say "OK". They are candidates for **Mirror heavy** (plan § 19 call 3, phase 2), not light |
+| Gemini 4 Argon | unavailable | 404, "no longer available to new users" |
+| Local `qwen3:14b` (Ollama) | proposed, not run | $0 per call, and it is the north star (private hardware). But a ~10k-token prompt on the Mac likely means tens of seconds to first words. It would need a small free probe (about 20 messages) with the Mac kept awake, and the handoff barred Ollama. Mike's call |
+| Partner models in Model Garden (non-Gemini) | not run | outside § 0's clearances, which name Vertex Gemini |
+
+**Results, judged blind beside Flash and Mark 1:**
+
+| | Flash-Lite | 3.8 Flash (judged again) | Mark 1 (judged again) |
+|---|---|---|---|
+| Wrong or consequential per 100 (95% range) | **37.3** (28.7–46.7) | **18.7** (12.7–25.3) | 70.7 (57.3–84.7) |
+| Consequential per 100 | 26.7 | 9.3 | 31.3 |
+| Ratio to Mark 1 (95% range) | 0.53 (0.41–0.67) | 0.26 (0.18–0.37) | — |
+| With Mark 1's saves forgiven | 0.67 | 0.33 | — |
+| Needs a revision | 28% | 12% | 33% |
+| Empty cheer (of 150) | 32 | 19 | — |
+| Time to first words, p50 / p95 (Mac; a later hour than round 1) | 2.3 s / 5.6 s | (round 1: 5.2 s / 26 s) | — |
+| Cost per reply at 2027 rates | **$0.0036** | $0.0153 | — |
+| Implicit cache hit | 12% of input | 0% | — |
+
+- **Paired, within round 2,** Flash-Lite minus Flash is **+18.7 per 100 (95% range +9.3 to
+  +28.0)**. The gap is real, not judge noise.
+- **The judge is repeatable.** Judged again blind in round 2, Flash scored 24.0 → 18.7 and
+  Mark 1 66.7 → 70.7. The judges agreed on whether a reply had any issue on 91% (Flash) and 84%
+  (Mark 1) of messages.
+- **Latency.** Flash-Lite's faster first words are partly real: it streams sooner. They are
+  partly the hour, since round 2 ran later at night, when Vertex was quieter. Only the VM probe
+  compares like with like.
+
+**The sweet spot: 3.8 Flash.** The saving is about $0.012 a reply, roughly $6 a month at Mike's
+volume. It buys three times the consequential errors and twice the corrections. The cheaper
+lever is the **prompt, not the tier**. About 63% of each 9.7k-token prompt is the standing
+block, and the usual-day file alone is up to 6,000 characters. Phase 2's `assemble`, loading by
+relevance (2.3), should cut cost more than a lighter model would, with no quality loss. Re-run
+Flash-Lite only if a "none" depth (plain acknowledgements) is ever split out: there, its error
+rate may not matter.
+
+**Vertex for round 2:** 167 calls, $0.61 counted. 17 calls ran twice when a resume overlapped
+the run's tail (about $0.06); the analysis uses one reply per message.
 
 ## Decisions this puts to Mike (each at W1, after his blind 40)
 
 1. **The light model: Gemini 3.8 Flash** (recommended). It ties on errors with Hydrogen, is 13%
-   cheaper, is faster when Vertex is quick, and has fewer stand-in errors.
+   cheaper, is faster when Vertex is quick, and has fewer stand-in errors. Flash-Lite, the only
+   lighter tier, doubles the errors for a third of the price (round 2).
 2. **Any design change before step 0: none needed.** Two drafting notes for Mirror's file
    (2.1, W6):
    - **empty cheer** is the commonest voice miss on Flash (24 of 150), against "no empty

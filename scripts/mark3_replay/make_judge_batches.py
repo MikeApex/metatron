@@ -152,7 +152,12 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--size", type=int, default=15)
     ap.add_argument("--seed", type=int, default=11)
+    ap.add_argument("--systems", default="flash,hydrogen",
+                    help="the two candidate models judged beside Mark 1 (keys of MODELS)")
+    ap.add_argument("--tag", default="", help="round tag: files become batch_<tag>NN.md, key_<tag>.json")
     a = ap.parse_args()
+    systems = a.systems.split(",")
+    tag = f"{a.tag}_" if a.tag else ""
 
     msgs = {r["id"]: r for r in read_jsonl(DATA / "set.jsonl")}
     replies = {}
@@ -163,19 +168,19 @@ def main() -> None:
     # never change between runs; a batch is written only once all its messages have both
     # replies, and an existing batch file is never rewritten (judges may already hold it).
     order = list(msgs)
-    complete = {i for i in msgs if all((i, m) in replies for m in MODELS.values())}
+    complete = {i for i in msgs if all((i, MODELS[m]) in replies for m in systems)}
     db = sqlite3.connect(PULL / "data" / "conversations" / "metatron.db")
     JUDGE.mkdir(parents=True, exist_ok=True)
-    key_path = JUDGE / "key.json"
+    key_path = JUDGE / f"key{('_' + a.tag) if a.tag else ''}.json"
     key = json.loads(key_path.read_text()) if key_path.exists() else {}
 
     batches = [order[i:i + a.size] for i in range(0, len(order), a.size)]
     written = []
     for bi, batch in enumerate(batches, 1):
-        path = JUDGE / f"batch_{bi:02d}.md"
+        path = JUDGE / f"batch_{tag}{bi:02d}.md"
         if path.exists() or not all(i in complete for i in batch):
             continue
-        rng = random.Random(a.seed * 1000 + bi)
+        rng = random.Random(a.seed * 1000 + bi + (7919 if a.tag else 0))
         written.append(bi)
         parts = [f"# Judge batch {bi:02d} — {len(batch)} messages\n"]
         personas_here = sorted({msgs[i]["persona"] for i in batch})
@@ -188,11 +193,9 @@ def main() -> None:
             row = msgs[i]
             ctx = assemble(db, row)
             label = "USER-1" if row["persona"] == "mike" else "USER-2"
-            cands = [("flash", replies[(i, MODELS["flash"])]["reply"],
-                      actions_mirror(replies[(i, MODELS["flash"])]["meta"])),
-                     ("hydrogen", replies[(i, MODELS["hydrogen"])]["reply"],
-                      actions_mirror(replies[(i, MODELS["hydrogen"])]["meta"])),
-                     ("mark1", row["mark1_reply"], actions_mark1(row["mark1_actions"]))]
+            cands = [(s_, replies[(i, MODELS[s_])]["reply"],
+                      actions_mirror(replies[(i, MODELS[s_])]["meta"])) for s_ in systems]
+            cands.append(("mark1", row["mark1_reply"], actions_mark1(row["mark1_actions"])))
             rng.shuffle(cands)
             key[i] = {L: c[0] for L, c in zip("ABC", cands)}
             turns = "\n".join(

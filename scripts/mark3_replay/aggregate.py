@@ -24,8 +24,8 @@ from collections import Counter
 from assemble import stable_block
 from common import DATA, MODELS, read_jsonl, report_rates
 
-SYSTEMS = ("flash", "hydrogen", "mark1")
-ID_OF = {"flash": MODELS["flash"], "hydrogen": MODELS["hydrogen"]}
+SYSTEMS = ("flash", "hydrogen", "mark1")     # replaced in main() from --systems
+ID_OF = {k: v for k, v in MODELS.items()}
 
 
 def pct(xs, q):
@@ -38,9 +38,18 @@ def pct(xs, q):
 
 
 def main() -> None:
-    key = json.loads((DATA / "judge" / "key.json").read_text())
+    import argparse
+    global SYSTEMS
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--systems", default="flash,hydrogen")
+    ap.add_argument("--tag", default="")
+    a = ap.parse_args()
+    CANDS = tuple(a.systems.split(","))
+    SYSTEMS = CANDS + ("mark1",)
+    key = json.loads((DATA / "judge" / (f"key_{a.tag}.json" if a.tag else "key.json")).read_text())
     judged = {}
-    for f in sorted(glob.glob(str(DATA / "judge" / "out_*.json"))):
+    pattern = f"out_{a.tag}_*.json" if a.tag else "out_[0-9]*.json"
+    for f in sorted(glob.glob(str(DATA / "judge" / pattern))):
         for m in json.loads(open(f).read()):
             judged[m["id"]] = m
     msgs = {r["id"]: r for r in read_jsonl(DATA / "set.jsonl")}
@@ -84,7 +93,7 @@ def main() -> None:
 
     rng = random.Random(5)
     boots = {s: [] for s in SYSTEMS}
-    ratio = {s: [] for s in ("flash", "hydrogen")}
+    ratio = {s: [] for s in CANDS}
     cboots = {s: [] for s in SYSTEMS}
     for _ in range(5000):
         smp = [rng.choice(ids) for _ in ids]
@@ -116,7 +125,7 @@ def main() -> None:
             out["systems"][s]["ratio_to_mark1_95ci"] = [pct(ratio[s], .025), pct(ratio[s], .975)]
 
     # latency, cost, caching, self-reported depth (all replayed messages, judged or not)
-    for s in ("flash", "hydrogen"):
+    for s in CANDS:
         rows = [r for (mid, mod), r in replies.items() if mod == ID_OF[s]]
         rates_ = report_rates(ID_OF[s])
         costs, prompt, cached, outt, think = [], [], [], [], []
@@ -191,8 +200,8 @@ def main() -> None:
     out["sensitivity_mark1_saves_forgiven"] = {
         "issues_forgiven": forgiven,
         "mark1_issues_per_100": round(100 * sum(m1_adj) / max(len(ids), 1), 1),
-        "flash_ratio": round(rate(ids, "flash") / max(100 * sum(m1_adj) / max(len(ids), 1), 1e-9), 2),
-        "hydrogen_ratio": round(rate(ids, "hydrogen") / max(100 * sum(m1_adj) / max(len(ids), 1), 1e-9), 2),
+        **{f"{c}_ratio": round(rate(ids, c) / max(100 * sum(m1_adj) / max(len(ids), 1), 1e-9), 2)
+           for c in CANDS},
     }
     out["sensitivity"] = {
         # Mark 1's actions are known only where its trace was found (chat turns); on the

@@ -1,12 +1,14 @@
 # Session Primer — Personal AI Life Manager
 
-*Updated: 2026-12-15 (log § 12-14 thirteenth). **Pre-0's replay ran and passes D52**
+*Updated: 2026-12-15 (log § 12-15 first). **Pre-0's replay ran and passes D52**
 ([read-out](archive/plans/mark3_replay_readout_2026-12-14.md)): on 150 real messages, Mirror
-light made **24 wrong or consequential statements per 100 (3.8 Flash) and 23 (Hydrogen), against
-Mark 1's 67** (a ratio of about 0.36, ≤ 0.44 under every cut). Recommended light model: **3.8
-Flash**. **Next: Mike's W1** — blind-mark the 40 in `backups/mark3_replay/blind40/` (about
-2 h), pick the light model, run the VM latency probe (time to first words is unsettled: the
-night's Vertex load drifted). Then W1a (consent v2 drafts), step 0. **Billing caps raised to
+light made **19–24 wrong or consequential statements per 100 on 3.8 Flash and 23 on Hydrogen,
+against Mark 1's 67–71** (two blind rounds; the judge is repeatable). **Round 2: Flash-Lite, the
+only lighter tier, doubles Flash's errors**, so **3.8 Flash is the sweet spot**. The plan is
+updated to match (§§ 1, 3, 5, 11, 17, 19). **Next: Mike's walkthrough —
+[`2026-12-15-mark3-mike-actions-walkthrough-prompt.md`](archive/handoffs/2026-12-15-mark3-mike-actions-walkthrough-prompt.md)**
+(Opus 5.5): the blind 40 (W1, about 2 h), the VM latency probe (time to first words is
+unsettled), W1a's consent wording, the reset list, and the four test failures. Then step 0. **Billing caps raised to
 $150/$225** (Mike, 12-14): January at 2027 prices projects at $102–121; revert after both users'
 cut-over ([projection](archive/plans/mark3_billing_projection_2026-12-14.md)). Drafts ready:
 consent v2 (W1a), the schema sitting (W4), Builder lessons and the reset's carried and closed
@@ -133,12 +135,10 @@ log §§ 11-23 eighth, 11-25 second. **Clean room still binds:** no transcripts;
 only 10-30-02 and fragments titled "clean-room"; never the other phrase in a clean-room fragment's
 first heading (the write-time briefing fails closed).
 
-**BUILD — STOPPED; becomes Builder in Mark 3** (decisions 41–42): split into a repair loop, a
-knowledge pipeline and Builder proper (guided sessions first), drafted fresh with a lessons file
-from the old Build, whose code, agents and tests are archived at the reset. The uncommitted Inquiry
-rewrite (`.claude/agents/build-inquiry.md`, `archive/plans/inquiry_rewrite_2026-09-26.md`, since
-11-25) and the four 09-24 patches are archived at the reset, not continued. History: [build_vertical_plan_2026-09-24.md](archive/plans/build_vertical_plan_2026-09-24.md),
-log §§ 09-24 → 09-26. `omitClaudeMd: true` is silently ignored below Claude Code 2.1.271.
+**BUILD — STOPPED; becomes Builder in Mark 3** (D41–42). Everything about it, including the
+uncommitted Inquiry rewrite, the four 09-24 patches and `omitClaudeMd` being ignored below
+2.1.271, is in the [lessons file](archive/plans/mark3_builder_lessons_from_build_2026-12-14.md)
+and plan § 4 W2 row 0 (committed before step 0).
 
 ---
 

@@ -40,6 +40,10 @@ WORST_CALL_USD = 0.20         # headroom kept for one more call before refusing
 MODELS = {
     "flash": "gemini-3.8-flash",
     "hydrogen": "gemini-4-hydrogen",
+    # Added 12-14 at Mike's ask ("test an even lighter model to find the sweet spot"): the
+    # only Gemini tier lighter than 3.8 Flash callable on Vertex `global` (Gemini 4's other
+    # tiers cost 2-4x Hydrogen). List rates, no promotion, already in spend_guard.yaml.
+    "flashlite": "gemini-3.5-flash-lite",
 }
 PERSONAS = ("mike", "iva")
 
