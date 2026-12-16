@@ -1019,6 +1019,15 @@ judged in `archive/plans/mark3_plan_rereview_reconcile_2026-12-14.md`:
 63. **A drug name the code cannot place counts as dangerous to stop until the user answers (Mike,
     12-14).** It is asked once. This errs toward protection, against today's fall to the ordinary
     tier.
+64. **The blind 40 stopped after 11 items (Mike, 12-16; amends 52's W1).** No result from the rest
+    could flip a decision: the replay's worst case is a ratio of about 0.51 against a bar of 1.0.
+    Calibration moves to 2.13 (a small blind sample, yes/no; backlog filings shown; "logged"
+    claims checked against real filings). Whether promised work was delivered is judged at
+    phase 3, because 2.11 runs executors dry.
+65. **A decision about Mike's hours is put to him when its work comes up (Mike, 12-16).** It is
+    not settled in advance. The 12-16 review's pending items (C3–C19,
+    `mark3_mike_time_review_verify_2026-12-16_fable-5-2.md`) are raised, with their analysis,
+    before the walkthrough or step each one governs is written.
 
 ## 11. Research owed — topics collected for the research prompt
 

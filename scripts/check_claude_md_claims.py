@@ -267,6 +267,9 @@ CEILINGS = {
     # 110 once the retired deny-lift section left it.
     ".claude/rules/deploy.md": 140,
     ".claude/rules/docs-and-logs.md": 150,
+    # Added 2026-12-16 (D65) at 77 lines: the screen for Mike's time, and the
+    # rule that a pending hours decision is raised before its work is written.
+    ".claude/rules/mike-time.md": 90,
 }
 
 # --- 4a. The backlog is bounded by ITEMS, not lines --------------------------

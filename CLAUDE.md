@@ -66,6 +66,7 @@ fetch them, and they cost nothing in sessions that never touch the area.
 | [`.claude/rules/agent-files.md`](.claude/rules/agent-files.md) | `config/agents/**`, `config/modules/routing*.yaml` | a named tool is a specification; One Home Per Rule Class; the freeze that was lifted; the allowlist trap |
 | [`.claude/rules/personas.md`](.claude/rules/personas.md) | `config/personas/**`, `core/persona.py` | the VM owns live persona config; fail-closed identity resolution |
 | [`.claude/rules/orchestrator.md`](.claude/rules/orchestrator.md) | `core/**`, `tools/**` | security architecture; the A8 refactor claim; privacy enforced in Python |
+| [`.claude/rules/mike-time.md`](.claude/rules/mike-time.md) | `archive/plans/**`, `archive/handoffs/**`, `docs/mark3/**` | the screen for Mike's time; a pending hours decision is raised before its work is written |
 | [`.claude/rules/deploy.md`](.claude/rules/deploy.md) | `scripts/**`, `deploy.sh`, `.claude/settings.json` | the four deploy rules bought with incidents; how to probe a permission rule |
 | [`.claude/rules/docs-and-logs.md`](.claude/rules/docs-and-logs.md) | `SESSION.md`, `DEV_BACKLOG.md`, `archive/**`, `docs/**`, `.claude/commands/**` | which file holds what; append-vs-replace; ceilings; where a new lesson goes |
 
@@ -100,10 +101,9 @@ copy here would go stale and the stale copy would keep being read. Read it there
 | **Denied** | `config/constitution.md`, `config/personas/mike*`, `data/personas/**`, `.env`, `vertex-key.json`, **`./deploy.sh`** | blocked; must be lifted explicitly |
 
 > **`ask` is honoured for `Edit` rules here and ignored for `Bash` ones** (measured in both
-> harnesses by hand, 2026-08-14). The split is by **tool family**, not by whether a session is
-> interactive. So the Red row's file-editing rules genuinely prompt; `git push` does not, and
-> runs silently. `deny` is enforced for both families. **`./deploy.sh` is therefore Denied**
-> (Mike's decision, 2026-08-14) — it was the only ungated irreversible action.
+> harnesses by hand, 2026-08-14) — split by **tool family**, not by interactivity. So the Red
+> row's file edits prompt; `git push` runs silently. `deny` is enforced for both families.
+> **`./deploy.sh` is therefore Denied** (Mike, 2026-08-14) — the only ungated irreversible action.
 >
 > **Anything that must never happen unattended belongs in the Denied row.** Rule probing, `git push`'s
 > inert Red, and why **a hook cannot lift a deny** (probed; the plan-scoped lift was retired — a
@@ -249,9 +249,8 @@ the moment you need it and go find it. These do not.
    server is reachable. Check `sudo tailscale status`; fix with
    `sudo tailscale set --accept-dns=false`.
 
-Two more that are one line each: `DEPLOYMENT_MODE=cloud` in `.env` selects
-`routing_cloud.yaml` (absent or `local` selects `routing.yaml`), and all `mike` integrations use
-the purpose-built account **`diamond.mike.mt@gmail.com`**, not the owner's personal address.
+Two more: `DEPLOYMENT_MODE=cloud` in `.env` selects `routing_cloud.yaml` (absent or `local`: `routing.yaml`);
+all `mike` integrations use the purpose-built **`diamond.mike.mt@gmail.com`**, not the owner's personal address.
 
 ---
 
@@ -262,7 +261,8 @@ setting, give a review) **closes in a guided session, never by sitting on a list
 rule, 2026-09-02). Whenever a session surfaces or depends on one: name it explicitly, then
 **propose an instructional walkthrough session** — steps prepared in advance, Mike executing
 live with guidance. An (M) item standing with no proposed session is the failure this rule
-exists to prevent.
+exists to prevent. **Before writing one, raise any pending hours decision and run the screen** in
+[`.claude/rules/mike-time.md`](.claude/rules/mike-time.md) (D65, 12-16).
 
 ---
 

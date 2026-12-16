@@ -11,7 +11,8 @@ of agents** on the same 150 real messages:
 | Mark 1, as it actually replied | **66.7** (52.0–82.0) | — |
 
 Both candidates pass D52's bar (no more than Mark 1) by a wide margin. That holds under every
-sensitivity cut below; the worst-case ratio is 0.44. **The two candidates cannot be told apart
+sensitivity cut below; the worst-case ratio is **about 0.51** (corrected 12-16 from 0.44 — see
+sensitivity cut 1). **The two candidates cannot be told apart
 on errors. Recommend Gemini 3.8 Flash as the light model** (plan § 19, call 2: "whichever passes
 at the lower counted cost"). It is about 13% cheaper per reply, has the faster first words when
 Vertex is quick, and makes fewer errors from the stand-in context.
@@ -30,9 +31,9 @@ beside Flash and Mark 1 on the same 150 messages:
 It saves about $0.012 a reply, roughly $6 a month for Mike. It still beats Mark 1 (0.53×). See
 § Round 2 below.
 
-**Mike's blind 40 is ready** in `backups/mark3_replay/blind40/` (git-ignored). It is the pack,
-a marking sheet and a separate key. **Nothing from the replay is acted on until his 40 calibrate
-the judge** (W1, about 2 h).
+**Mike's blind 40 was stopped after 11 items (D64, 12-16).** No result from the remaining 29
+could flip a decision: the bar is a ratio of 1.0 and the worst case is about 0.51. Calibration
+moves to 2.13, and delivery to phase 3. See § Mike's rulings, W1, below.
 
 ---
 
@@ -77,7 +78,13 @@ the judge** (W1, about 2 h).
 1. **Mark 1's saves forgiven.** Mark 1's saves (logs, lists) were hidden from the judge to keep
    it blind, so a true "added to your list" could be scored as unbacked. Forgiving every such
    issue on a turn where Mark 1 really made a save (18 issues) puts Mark 1 at 54.7 per 100. The
-   ratio then becomes 0.44 for Flash and 0.43 for Hydrogen.
+   ratio then becomes 0.44 for Flash and 0.43 for Hydrogen. **Corrected 12-16 (Fable): this
+   undercounts.** Backlog filings (`request_build`, `write_quality_event`) were dropped as
+   bookkeeping (`build_set.py:34`) and never counted as saves, and the judge did score "logged on
+   the backlog" as a false done (blind items 3 and 4, where Mark 1 really filed). The honest
+   worst case deletes **all 30** of Mark 1's "done it had not done" flags: Mark 1 falls to 46.7
+   per 100 and **Flash's ratio is about 0.51**. Reaching 1.0 would then need about 80% of Mark 1's
+   remaining 42 fact and dropped-request flags to be false while all of Flash's stand.
 2. **Traced chat turns only** (121 messages): Flash 27.3, Hydrogen 24.8, Mark 1 77.7.
 3. **The untraced interview turns** (29 messages; Mark 1's actions unknown): Flash 10.3,
    Hydrogen 17.2, Mark 1 20.7.
@@ -254,16 +261,69 @@ rate may not matter.
 **Vertex for round 2:** 167 calls, $0.61 counted. 17 calls ran twice when a resume overlapped
 the run's tail (about $0.06); the analysis uses one reply per message.
 
-## Decisions this puts to Mike (each at W1, after his blind 40)
+## Mike's rulings, W1 (2026-12-16)
+
+**The blind 40 stopped after 11 items marked (D64).** Mike, after item 6: the rubric pushback was
+"largely semantic… missed the larger point of whether functionality that was promised was
+delivered", and he asked what the exercise was for. A Fable check agreed: stop. The case is not
+the 0.44 figure but the corrected 0.51 above, and finishing the 40 would add only 3–4 more
+judge-flagged Mark 1 items. That cannot settle whether the judge over-scores Mark 1.
+
+**What the 11 showed (aggregates only, D57):**
+1. **On consequential errors the judge and Mike agree, except one bias against Mark 1.** The judge
+   scored true backlog filings as false dones, because those filings were hidden from it.
+2. **Of the Flash replies the judge passed clean, Mike marked six (one was skipped as a scripted
+   test).** Four were fine. One missed scope (an interview not carried forward). One was **poor**:
+   an end-of-day reflection where the reply read the day back, added cheer, and logged nothing.
+   It missed a meal against a standing habit and a person mentioned, and asked no follow-up.
+3. **The judge's known limit: unprompted duties.** Its rubric scores false statements, false
+   dones and explicit requests ignored, and excludes tone. It has no line for what a standing
+   habit or a named person implies, or for the natural follow-up. Mark 1 was judged under the
+   same rubric, so D52's comparison stays like for like. Whether Mirror drops more of these than
+   Mark 1 is untested. **Mike: inconsequential to this process.** It surfaces through use at
+   phase 3, and tone and scope are tuned after the build if needed. No new pass condition.
+4. **One mechanism miss on a correct answer.** A list recalled from the conversation, not from a
+   list record. The answer was right; the mechanism was not.
+
+**Rulings:**
+1. **Stop the blind 40 (D64).** Mike checked the judge-clean Flash replies yes/no instead (above).
+2. **Calibration moves to 2.13:**
+   - a small blind sample for Mike, yes/no: "anything wrong that matters?";
+   - backlog filings shown on the actions line;
+   - "logged" claims checked against real filings.
+3. **Delivery is judged at phase 3** (Mike's cut-over). 2.11's test mode runs executors dry, so
+   phase 2 cannot observe it.
+
+## Decisions this puts to Mike (at W1)
+
+**The VM probe, run 12-16 21:19 UTC (an ordinary evening hour) — 25 calls of 3.8 Flash from the
+VM, $0.34 counted at 2027 rates; prompts copied to the VM's `/tmp` and deleted after:**
+- **Time to first words: p50 1.5 s, p95 13.0 s; 4 of 20 over 4 s** (6.9, 12.0, 13.0, 14.4 s). In
+  each slow call the whole reply arrived at once after the wait (first words ≈ total), so the
+  stall is Vertex queueing, not long generation. 16 of 20 were 1.1–2.7 s. Flagged for voice
+  (RS17), not a stop: the design's hold line covers a stall. Worth re-measuring at 2.13.
+- **Implicit caching does fire on 3.8 Flash:** five identical calls each had 7,631–7,636 of
+  9,678 prompt tokens cached (79%), billed at a tenth of the input rate. The replay's 0 of 150 was
+  the run, not the model. **So Mirror's prompt is ordered for implicit hits** (stable block first,
+  the moment last), and no explicit cache is needed (plan § 19, call 4).
+
+**Ruled 12-16 (Mike): all four as recommended, and the probe to proceed.** On 1, Mike: "the models
+will continue to change by the time this build is finished". So 3.8 Flash is the model for phase 2,
+and the light model is re-picked at 2.13 against whatever is then current, by the same bar.
 
 1. **The light model: Gemini 3.8 Flash** (recommended). It ties on errors with Hydrogen, is 13%
    cheaper, is faster when Vertex is quick, and has fewer stand-in errors. Flash-Lite, the only
    lighter tier, doubles the errors for a third of the price (round 2).
-2. **Any design change before step 0: none needed.** Two drafting notes for Mirror's file
-   (2.1, W6):
+2. **Any design change before step 0: none needed.** Drafting notes for Mirror's file
+   (2.1, W6); the first two and the last were added from the W1 marks (12-16):
+   - **current-state lists come from the record, not the conversation** (a correct answer
+     recalled from context is a mechanism miss);
+   - **calendars named in an interview are checked against the shares** actually read;
    - **empty cheer** is the commonest voice miss on Flash (24 of 150), against "no empty
      cheer" in the draft. Firm up that guidance.
    - **promises wider than the intents.** Add a line: say only what the committed intents do.
+   - **unprompted duties** (W1, 12-16): log what a standing habit or a named person implies,
+     and ask the natural follow-up, not a read-back of the user's own day.
 3. **The depth estimator's starting bias:** route heavy whenever the judge's heavy classes
    appear, since the light call's own flag catches only 1–2 in 10.
 4. **Whether to stop (D35):** no. The bet holds, at about a third of Mark 1's error rate.
