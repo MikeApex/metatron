@@ -138,7 +138,7 @@ reported; pulling or merging to clear it entangles two sessions' work.
 *"I ran the push"* and *"the commits are offsite"* are not the same claim, and only the loud
 failure was ever handled — `origin/main` once sat 11 commits behind local, one of them an
 `Archive:` commit, so this step had silently lost its push more than once. Full cost:
-`archive/PROJECT_LOG.md` § 2026-08-13.
+`archive/PROJECT_LOG.md` § 2026-08-13. Only after `offsite: ok`, open the report to Mike with the word **Archived** in bold (Mike, 2026-12-16), so he can see the close-out finished at a glance. Before that point, or if a step failed, say **not archived** and name the step.
 
 **Lines this session did not write stop the commit.** Name them, stage nothing: you cannot tell
 your own edits from a parallel window's (`[DB-0805-05]`, open), so raising it is the step.
