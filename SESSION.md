@@ -1,29 +1,27 @@
 # Session Primer — Personal AI Life Manager
 
-*Updated: 2026-12-15 (log §§ 12-15 first; third closed the goal misses and Iva's onboarding). **Pre-0's replay ran and passes D52**
-([read-out](archive/plans/mark3_replay_readout_2026-12-14.md)): on 150 real messages, Mirror
-light made **19–24 wrong or consequential statements per 100 on 3.8 Flash and 23 on Hydrogen,
-against Mark 1's 67–71** (two blind rounds; the judge is repeatable). **Round 2: Flash-Lite, the
-only lighter tier, doubles Flash's errors**, so **3.8 Flash is the sweet spot**. The plan is
-updated to match (§§ 1, 3, 5, 11, 17, 19). **Next: Mike's walkthrough —
-[`2026-12-15-mark3-mike-actions-walkthrough-prompt.md`](archive/handoffs/2026-12-15-mark3-mike-actions-walkthrough-prompt.md)**
-(Opus 5.5): the blind 40 (W1, about 2 h), the VM latency probe (time to first words is
-unsettled), W1a's consent wording, the reset list, and the four test failures. Then step 0. **Billing caps raised to
-$150/$225** (Mike, 12-14): January at 2027 prices projects at $102–121; revert after both users'
-cut-over ([projection](archive/plans/mark3_billing_projection_2026-12-14.md)). Drafts ready:
-consent v2 (W1a), the schema sitting (W4), Builder lessons and the reset's carried and closed
-list (plan § 5 step 3). **Test suite** defined and unable to spend: one process per file, 2,873
-passed, 4 failed ([baseline](archive/plans/mark3_test_suite_baseline_2026-12-14.md)). **AGENT
-LAYER FROZEN until Mike's go; after it, only for edits the plan names.** Plan, D47–63:
+*Updated: 2026-12-16 (log § 12-16 second). **Pre-0 is closed.** The replay passes D52
+([read-out](archive/plans/mark3_replay_readout_2026-12-14.md)): **3.8 Flash** is the light model
+(re-picked at 2.13, since models move). The worst case is about 0.51 of Mark 1's error rate,
+corrected from 0.44. **Mike's blind 40 stopped after 11 items (D64):** calibration moves to 2.13,
+and delivery is checked at phase 3. **The VM probe:** first words p50 1.5 s, p95 13 s (Vertex
+stalls; flagged for voice); implicit caching fires (79%), so no explicit cache. **Consent v2
+approved** (W1a). Both users' acceptance is registered directly at the window; the re-ask prompt
+moves to phase 6. **Mike's time is screened before it is asked for** (global CLAUDE.md § The
+Developer's Time; here [.claude/rules/mike-time.md](.claude/rules/mike-time.md), D65). **17 hours
+decisions (C3–C19) are pending on their plan rows, each put to Mike before its walkthrough is
+written.** **Next: step 0's input-journal build, then W2 (the save point; C3 first).** Billing
+caps are $150/$225 until both users are cut over. **AGENT LAYER FROZEN until Mike's go; after it,
+only for edits the plan names.** Plan, D47–65:
 [mark3_plan](archive/plans/mark3_plan_2026-12-14.md). Data objects phase 4 HELD. **VM at
 `522d195` (Mike, 12-11).***
 
 **Owed — close-outs only (Mike, 12-11):**
 1. **WhatsApp — BACK-BURNERED (Mike, 12-16).** The link is on for `mike`; open Metatron once a day,
    because the nightly job doesn't start on its own. The five phone-side fixes are carried in plan § 5 step 3.
-2. **VM Python upgrade** after step 0's save point, before phase 1 deploys (plan § 5 step 3).
-   **Iva's assistant asks her two setup questions 12-15 20:45**: read her answers on the VM (log
-   § 12-15 third, which also closed the goal misses and her onboarding).
+2. **VM Python upgrade** after step 0's save point, before phase 1 deploys (plan § 5 step 3; hours
+   decision C16 first). **Iva's answers to her two setup questions (asked 12-15 20:45)**: read on
+   the VM (log § 12-15 third).
 3. **Everything else live — the 01-01 price check `[DB-0901-02]`, the 12-31 ranking review, the
    items held under the freeze — is in [plan § 5 step 3](archive/plans/mark3_plan_2026-12-14.md)'s
    proposed carried and closed list**, for Mike to confirm at the reset.

@@ -8,7 +8,20 @@ restored. Nothing else in v1 is reworded. These are drafts, **not** written unde
 `config/consent/`. At step 0 they become `<scope>_v2.md`, with `CURRENT_VERSIONS` bumped in
 `core/consent.py` (plan § 4).
 
-**Mike's decisions at W1a:** approve or amend the wording (1–3 below); rule on the two prompt
+**RULED at W1a, 12-16 (Mike, all as recommended):**
+1. **Wording approved, with one amendment:** "for a while" struck from every form of the
+   paragraph. It was true only of the safety copies and the backups; the developer's work-session
+   transcripts and the replay sets are kept with no expiry.
+2. **Both users' acceptance is registered directly.** Mike accepts his own by this approval. The
+   second user gave her yes to Mike verbally on 12-16, covering all three of her scopes. At the
+   window, each is recorded with `scripts/accounts.py seed-consent`, evidence "verbal, to Mike,
+   12-16". If the wording changes materially before then, she is asked again.
+3. **The re-consent prompt (§ 5) and questions A and B move to phase 6** (onboarding, before
+   friends-and-family alpha). With both users registered, nobody needs re-asking at step 0. Step 0
+   still writes the texts as `<scope>_v2.md` and bumps `CURRENT_VERSIONS`. A text change before
+   phase 6 is collected by hand, as this one was.
+
+**Mike's decisions at W1a (as drafted):** approve or amend the wording (1–3 below); rule on the two prompt
 questions in § 5. Then accept his own, and check that the second user has accepted hers before
 W2 step 1.
 
@@ -24,7 +37,7 @@ The base text carries this in full; the two optional texts carry a short form. B
 same three kinds of copy.
 
 > **When you delete something.** Deleting something removes it from what Metatron keeps about
-> you, and it is no longer used for anything. Copies may still hold it for a while: safety
+> you, and it is no longer used for anything. Copies may still hold it: safety
 > copies, dated, made before a big change to Metatron; the regular backups, which replace
 > themselves over time; and working copies used to build and test Metatron, such as past
 > messages replayed to try a new version, samples checked by hand, and the developer's own
@@ -60,7 +73,7 @@ plain.
  - **The developer can read everything.** Mike built and runs Metatron. He can read everything
    you tell it and everything it keeps about you.
 +- **When you delete something.** Deleting something removes it from what Metatron keeps about
-+  you, and it is no longer used for anything. Copies may still hold it for a while: safety
++  you, and it is no longer used for anything. Copies may still hold it: safety
 +  copies, dated, made before a big change to Metatron; the regular backups, which replace
 +  themselves over time; and working copies used to build and test Metatron, such as past
 +  messages replayed to try a new version, samples checked by hand, and the developer's own
@@ -84,7 +97,7 @@ plain.
 
 -You can turn it off at any time. Turning it off also deletes what it has learned.
 +You can turn it off at any time. Turning it off also deletes what it has learned, and it is no
-+longer used for anything. Copies may still hold it for a while — the dated safety copies, the
++longer used for anything. Copies may still hold it — the dated safety copies, the
 +regular backups and the working copies used to build and test Metatron — but they are never
 +used to answer you, and if a safety copy is ever put back, what you deleted stays deleted.
 ```
@@ -105,7 +118,7 @@ plain.
  reach it. Disconnecting deletes it.
 
 +If you delete something Metatron took from your calendar or mail, it is removed from what
-+Metatron keeps and no longer used. Copies may still hold it for a while — the dated safety
++Metatron keeps and no longer used. Copies may still hold it — the dated safety
 +copies, the regular backups and the working copies used to build and test Metatron — but they
 +are never used to answer you, and if a safety copy is ever put back, what you deleted stays
 +deleted. Your app password is never in any of these copies.

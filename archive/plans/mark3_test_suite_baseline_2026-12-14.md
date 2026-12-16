@@ -7,6 +7,9 @@ fixed. Run as one pytest process, it shows **405 failures, and almost all of the
 The files patch shared module state and never restore it, so one file breaks the next. Run
 alone, 59 of the 61 files that failed in one process pass.
 
+**Mike, 12-16 (as recommended): all four failures wait for phase 1.2's suite work,** which starts
+from this baseline. Mark 1's live code is not patched for them now, including the leak filter.
+
 ## The command
 
 ```bash
