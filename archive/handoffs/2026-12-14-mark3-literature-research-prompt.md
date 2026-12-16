@@ -8,6 +8,27 @@ request may carry anything personal or about the project** — never Mike's name
 project's name, its code, its data, or a description of the product. Generic questions only. No
 Artifact publishing. No code, config or agent-file edits.
 
+## The web lift — check it first, restore it last
+**How it is lifted:** Mike deletes `"WebFetch"` and `"WebSearch"` from the `deny` list in
+`.claude/settings.json` by hand before this session starts (`"Artifact"` stays denied). A session
+cannot lift its own deny — auto mode's permission check refuses it (12-14, as on 08-20).
+
+**Before anything else:**
+1. `python3 -m json.tool .claude/settings.json > /dev/null` — the file still parses.
+2. `git diff .claude/settings.json` — the **only** change is those two deleted lines (and the comma
+   after `"Artifact"`). Anything else in the diff: stop and ask Mike.
+3. Confirm `WebSearch` and `WebFetch` are actually available. If not, stop and tell Mike — do not
+   reach the web any other way (no `curl`, no other model as a stand-in for the literature).
+
+**Restore before `/archive`, not after** — `/archive` commits, and the lift must never be committed:
+1. Restore with `git checkout -- .claude/settings.json` (re-adding a deny tightens permissions, so
+   it should be allowed). If the session is refused, stop and give Mike the exact two lines to put
+   back, then wait.
+2. Verify: `git diff --quiet .claude/settings.json && echo restored` prints `restored`, and the
+   `deny` list again ends `"Artifact"`, `"WebFetch"`, `"WebSearch"`.
+3. Say in the closing message, in its first lines, that the lift is restored and verified — or,
+   plainly, that it is not and what Mike must do.
+
 ## Read first
 1. `archive/plans/metatron_flow_chart_2026-12-13.md` — the Mark 3 design from the 12-13/14
    discussion: § 10 (decisions 1–44), § 11 (the topics below, as first listed), § 12 (units of
@@ -89,4 +110,4 @@ Write under `docs/research/` (outside `archive/`, which the reset takes out of r
 5. `docs/research/summary_for_mike_<YYYY-MM-DD>.md` — one page: decision by decision, confirmed,
    changed (with the recommended change) or still open.
 
-Close the session with `/archive`.
+Close the session by restoring the web deny (§ The web lift, above), then `/archive`.

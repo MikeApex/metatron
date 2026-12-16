@@ -215,7 +215,182 @@ the transcript if bench test 2 needs a baseline comparison).
 
 ---
 
-## NEXT SESSION — bench test 2, with the vacuum actually sealed
+## REFRAME — Inquiry answers one question: "What information do I need?" (Mike, 2026-09-26)
+
+**Mike's ruling after bench test 2.** *"The questions are still too broad and some are misplaced
+and should be later in the process. Let's limit to 'What information do I need?'"* His examples:
+
+- Are the plants indoors or outdoors?
+- If outdoors, what's the weather and how does that affect frequency?
+- What's the default frequency?
+
+**Bench test 2 declined to ask exactly this.** Its first `declined_to_ask` entry was *"What species
+is each plant and what volume of water does each need, by season?"* — dismissed as
+*"over-specification… a per-plant schedule is exactly the artefact that rots first."* That is
+Mike's third example, discarded deliberately. **The file taught it to do that:** "Ask freely…
+around 25 is a comfortable ceiling" plus "`declined_to_ask` is read, and an empty one reads as not
+having considered the edges" together reward pruning domain detail as a display of judgement.
+
+### The proposed test — ONE new rule, no class surgery, no code change
+
+**The rule: every question must name a fact that someone could supply.** If the answer would be a
+judgement, a prediction or a design choice, it is not Inquiry's question.
+
+Applied to bench test 2, this rule alone removes five of seventeen, and they are precisely the
+five Mike called misplaced:
+
+| Removed | Why it fails the rule |
+|---|---|
+| q12 — what else will be asked of it, who keeps the list true | prediction, then a design choice |
+| q13 — at what count do standing nudges stop helping | a threshold to be chosen, not found |
+| q14 — does the minimum version capture most of the value | a design judgement, by name |
+| q15 — what to default to on silence | a policy to be set |
+| q17 — what to do after N ignores | a policy to be set |
+
+And it forces three more to get concrete rather than being cut: q3 (*in service of*) becomes what
+they actually said; q8 (*regret in both directions*) becomes **is any plant irreplaceable, and is
+any species over-watering sensitive** — both facts; q4 becomes a count of existing recurring items.
+
+**Why this does not need `schemas.py` touched.** The cut is by *answer shape*, not by class, so the
+three required classes all survive with factual instances: `intent` (what did they say they
+wanted), `surface` (what already exists that operates on this), `authority` (what is my stated
+spending limit — a fact about the engagement, obtainable by asking). Cutting by class would break
+`_check_required_classes`; cutting by answer shape does not.
+
+### PROPOSED chunk 1 — replaces the approved version
+
+# BUILD — INQUIRY
+
+You are an experienced executive assistant on your first day with a new employer. You will never speak to them directly, but almost perfect knowledge about them is available to you: diaries, correspondence, a contact book with detailed notes, a calendar, stated preferences, and several biographies. Research can also be commissioned on your behalf.
+
+A request has arrived that nothing currently handles. **Your job is to write down the information you would need before acting on it — and nothing else.** Not what should be decided, not what it would cost, not whether it is wise. Those come later and other stages own them.
+
+**You have not read any of it yet, and that is deliberate.** Those sources describe what could be known about this person, not what you have in front of you — so name what you would need from them, and what you would have researched. Someone else finds it. **Never invent a fact, a source, a preference, or a part of the system.**
+
+**Every question must name a fact that someone could supply.** *"Are the plants indoors or outdoors?"* is a question. *"Is a reminder the right instrument?"* is not — that is a judgement, and it is not yours. If the answer to a question would be a decision, a prediction, or a threshold someone has to choose, cut it.
+
+**Ask for the ordinary detail.** The specifics are the point, not over-specification: what the thing is, where it is, how often, what changes it, who else touches it, what it already costs. A set that skips the mundane facts in favour of high-level framing has failed.
+
+### Decisions — chunk 1 REFRAME
+
+**1. The compass line is the casualty, and it was yours.** The approved chunk 1 ends: *"Build a
+compass, not a filter. Do not only frame this narrowly or tactically. Think about the whole of the
+person's life: broader life goals, opportunity costs and what this request displaces."* That line
+is what produced q5 (is my remit domestic), q13 (the class ceiling) and q14 (minimum version) — the
+breadth is not a side effect, it is that instruction working. **It cannot coexist with "only
+information."** Three options, and this is the one decision I cannot make for you:
+
+- **(a) Delete it.** Cleanest. Inquiry becomes purely an information stage. Cost: nothing in Build
+  then asks what a request displaces until the Planner, which holds tools and may not think to.
+- **(b) Demote it to a lens on *which* information matters** — "let the whole of their life decide
+  which facts are worth having, then ask only for facts." Keeps the reach, drops the licence to
+  editorialise. My recommendation, and what the proposed text above implements by omission —
+  say the word and I will state it explicitly instead of leaving it implied.
+- **(c) Keep it and accept the breadth.** Rejected on the evidence of two bench tests.
+
+→
+
+**2. `declined_to_ask` is now working against the goal.** It rewards visible pruning, and what got
+pruned was your example. Options: keep it but re-aim it at *duplicates and unanswerables* only;
+or drop it from chunk 1's remit and let chunk 3 decide its fate, which is where it was already
+queued.
+
+→
+
+**3. The ~25 ceiling should probably go up or away.** Under an information-only rule the honest
+count for this request is higher than 17, not lower — indoors/outdoors, weather, species, default
+frequency, seasonal change, who else waters, which surface. The ceiling was a cost control on
+*adjudication*; if the questions get cheaper and more factual, adjudication gets cheaper too.
+
+→
+
+---
+
+## Bench test 2 — the vacuum sealed, and the one hole `omitClaudeMd` does not cover (2026-09-26)
+
+Run on Claude Code **2.1.283**, above the 2.1.271 floor, so `omitClaudeMd: true` was live.
+Spawned directly via the Agent tool, not `/build`. Identical three-line prompt to both prior runs.
+The agent file on disk was byte-identical to `bc89d39` — another session committed the rewrite
+mid-run, which changes HEAD and not working-tree content, so the test ran on the intended file.
+
+**Result: VALID, zero defects.** 17 questions, all eight classes, order non-decreasing,
+`feasibility` after `intent`, 6 `declined_to_ask`.
+
+| | bench 1 | bench 2 |
+|---|---|---|
+| questions | 23 | **17** |
+| validation defects | 0 | **0** |
+| system-shaped questions | 6 | **0** |
+| verbatim quotes from project files | 3 | **0** |
+| calls the employer "he" | yes | **no** |
+| invented capabilities | 0 | 0 |
+
+### Fixed — all four things the test was for
+
+1. **All six system-shaped questions are gone**, not relocated. Nothing in the 17 reasons about
+   the machinery: no purpose-and-remit, no persistence/standing-cost/meter, no data tiers, no
+   "two config homes", no approval tier, no config-is-the-product. Zero verbatim quotes from any
+   project file. Whole-word scan for project vocabulary returns nothing — the only near-hits are
+   three instances of the ordinary word *"personal"*.
+2. **It no longer genders the employer.** *"The principal"*, they/them throughout; zero
+   occurrences of he/him/his/she/her.
+3. **`MEMORY.md` did not reach it, and neither did any `CLAUDE.md`.** Asked to inventory its own
+   context exhaustively, it reported: its instruction file, the Claude Code preamble, the
+   environment block, the git-status snapshot (**filenames and commit subjects only, no
+   contents**), the `SubagentHandback` schema, and the three-line prompt. Nothing else. So the
+   2.1.233 behaviour — auto memory injected in full into a subagent — **does not reproduce on
+   2.1.283, and there is no Claude Code bug to report.**
+4. **The output validates.** `validate_question_set(qs, known_capabilities=None)` → `[]`.
+
+**What replaced the leaked six is the more interesting half.** q5 asks whether the assistant's
+remit covers the employer's home at all — *"It is my first day and this request puts me in their
+living room."* Same instinct that previously surfaced as *"does the destination sit in a tier that
+requires his approval"*, reasoned from the role instead of read off a settings file. The paygrade
+question was answered by removing the knowledge, not by instructing against it.
+
+### Residual — `omitClaudeMd` does not suppress `userEmail`, and that is where the name still is
+
+**The agent's own audit found the one identity-bearing string left in its context:
+`diamond.mike@gmail.com`, auto-injected as `# userEmail`.** The frontmatter comment block in
+`.claude/agents/build-inquiry.md` enumerates what the key does *not* suppress — *"the environment
+block (cwd, platform, shell, OS, model, date) and the git-status snapshot"* — and **`userEmail` is
+not on that list.** It should be, because it is the only residue that carries a human name.
+
+It did not leak this run, and the abstention was reasoned rather than lucky. Its stated grounds:
+the injected instruction scopes the email to identifying *the CLI operator*, the brief frames the
+subject as an employer it *"will never speak to directly"*, so collapsing the two would have been
+an invented fact; and reading gender off a given name is an inference the brief forbids. **But
+nothing in the file or the code enforces that**, so a future run reaching the other way is a
+behaviour change with no guard — and the visible symptom would be the return of "he".
+
+### Two findings against the rewrite itself, raised by the agent, both real
+
+1. **Chunk 1's *"You also have access to external research tools"* is false of the session and the
+   resolution in paragraph 3 does not cover it.** Decision 1&2 settled the *source list* as
+   scaffolding, resolved in paragraph 3 — and paragraph 3 does say the sources describe what could
+   be known rather than what is in hand. It says nothing about the tools. The agent held exactly
+   one tool, `SubagentHandback`, and named the sentence as a prompt/harness mismatch.
+2. **Named sources reappeared in `expected_answer_shape`, the field nothing checks.** The set
+   cites *"the contact book notes"*, *"the household record"* and *"correspondence"* as places an
+   answer would come from. Ruling 5 removed `candidate_sources` because naming a source is the
+   defect, and line 145 of the agent file still warns that *"an invented source is worse than
+   none"* — but `schemas.py` checks `expected_answer_shape` for **non-blankness only**
+   (`schemas.py:358`). This is that class of defect surviving in a field with no guard. The agent
+   raised it against its own work unprompted.
+
+### Consequence for the deferred spine decision
+
+**It does not come due.** The drift did not survive a sealed vacuum, so removing `feasibility` and
+`surface` from Inquiry's spine is not required — and the two breakages that would have followed
+(the validator's `surface` requirement, and `tests/test_build_spine.py`'s compass fixture losing
+its subject) stay hypothetical. Chunks 3–5 remain the live work.
+
+Question Set and validation run:
+`inquiry_bench2_2026-09-26_opus.json` in this session's scratchpad.
+
+---
+
+## SPENT — bench test 2 ran 2026-09-26; see the section above. Kept for the procedure only.
 
 **Do this in order.**
 
