@@ -13,19 +13,19 @@ decisions (C3–C19) are pending on their plan rows, each put to Mike before its
 written.** **Step 0's input journal is built, Fable-reviewed, undeployed (`9a27d50`, `4a12883`).
 Next: the save-point window (W2, walkthrough), prompt ready:**
 [2026-12-16-mark3-w2-save-point-walkthrough-prompt.md](archive/handoffs/2026-12-16-mark3-w2-save-point-walkthrough-prompt.md)
-— **don't deploy before it** (the journal goes live only after the copy and tag). Billing
-caps are $150/$225 until both users are cut over. **AGENT LAYER FROZEN until Mike's go; after it,
-only for edits the plan names.** Plan, D47–65:
-[mark3_plan](archive/plans/mark3_plan_2026-12-14.md). Data objects phase 4 HELD. **VM at
-`522d195` (Mike, 12-11).***
+— **don't deploy before it** (the journal goes live only after the copy and tag). **Done ahead,
+unmerged (log § 12-16 fifth):** the test suite (branch `mark3-1.2-test-suite`; any time), the
+backup hardening (`mark3-1.7-backup-snapshot`; **after W2**), reset steps 7–8 proposals, and the
+2.4a protections map; the persona write-gate fix is on main and ships in W2. D66 defers the
+safety items past cut-over; D67 streams replies. Caps $150/$225 until both cut over. **AGENT LAYER
+FROZEN until Mike's go; then only plan-named edits.** Plan, D47–67:
+[mark3_plan](archive/plans/mark3_plan_2026-12-14.md). Data objects phase 4 HELD. **VM `522d195`.***
 
 **Owed — close-outs only (Mike, 12-11):**
-1. **WhatsApp — BACK-BURNERED (Mike, 12-16).** The link is on for `mike`; open Metatron once a day,
-   because the nightly job doesn't start on its own. The five phone-side fixes are carried in plan § 5 step 3.
-2. **VM Python upgrade** after step 0's save point, before phase 1 deploys (plan § 5 step 3; hours
+1. **VM Python upgrade** after step 0's save point, before phase 1 deploys (plan § 5 step 3; hours
    decision C16 first). **Iva's answers to her two setup questions (asked 12-15 20:45)**: read on
    the VM (log § 12-15 third).
-3. **Everything else live — the 01-01 price check `[DB-0901-02]`, the 12-31 ranking review, the
+2. **Everything else live (WhatsApp, back-burnered: see Current state) — the 01-01 price check `[DB-0901-02]`, the 12-31 ranking review, the
    items held under the freeze — is in [plan § 5 step 3](archive/plans/mark3_plan_2026-12-14.md)'s
    proposed carried and closed list**, for Mike to confirm at the reset.
 
