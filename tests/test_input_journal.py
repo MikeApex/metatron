@@ -899,3 +899,15 @@ def test_deletions_made_in_conversation_are_control_entries():
         SCH.delete_schedule("plant check")
     c = _entries(channel="control", kind="schedule_deleted")
     assert c and c[0]["data"]["name"]
+
+
+def test_counts_never_show_content():
+    J.chat(PERSONA, "a private sentence")
+    J.whatsapp(PERSONA, "fact", "abcabcabcabcabca", fact="dinner from Anna", time="2026-12-16T10:00:00")
+    J.tombstone(PERSONA, reason="user_forget", channel="chat", text="private")
+    out = J.counts(PERSONA)
+    assert out["channels"]["chat/message"] == {"live": 0, "redacted": 1,
+                                               "latest": out["channels"]["chat/message"]["latest"]}
+    assert out["channels"]["whatsapp/fact"]["live"] == 1
+    blob = json.dumps(out)
+    assert "private" not in blob and "dinner" not in blob and "Anna" not in blob

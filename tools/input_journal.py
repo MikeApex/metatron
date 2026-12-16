@@ -680,3 +680,38 @@ def token_fingerprint(token: str) -> str:
     """An approval token is a live secret until it is spent; the journal keeps 12 hex of its
     hash, enough to tie a card answer to its pending record, never the token itself."""
     return hashlib.sha256(str(token or "").encode("utf-8")).hexdigest()[:12]
+
+
+# ---------------------------------------------------------------------------
+# Counts only — how a session checks the journal without reading it (W2 row 8)
+# ---------------------------------------------------------------------------
+
+def counts(persona: str | None, since: str = "") -> dict:
+    """Per channel and kind: live entries, redacted entries and the newest timestamp. Never a
+    word of any entry — the WhatsApp clean room binds every session that runs this."""
+    out: dict = {}
+    for e in read_entries(persona, since=since):
+        row = out.setdefault(f"{e.get('channel')}/{e.get('kind')}",
+                             {"live": 0, "redacted": 0, "latest": ""})
+        row["redacted" if e.get("redacted") else "live"] += 1
+        row["latest"] = max(row["latest"], str(e.get("ts") or ""))
+    return {"since": since, "skipped_lines": skipped_lines, "channels": dict(sorted(out.items()))}
+
+
+def _main(argv: list[str] | None = None) -> int:
+    """`python -m tools.input_journal --counts --persona p [--since ISO]` — counts only."""
+    import argparse
+    from core.persona import persona_scope, validate_persona_name
+    ap = argparse.ArgumentParser(prog="python -m tools.input_journal")
+    ap.add_argument("--counts", action="store_true", required=True)
+    ap.add_argument("--persona", required=True)
+    ap.add_argument("--since", default="", help="UTC ISO stamp, e.g. 2026-12-20T09:00")
+    args = ap.parse_args(argv)
+    persona = validate_persona_name(args.persona)
+    with persona_scope(persona):
+        print(json.dumps(counts(persona, since=args.since), indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(_main())
