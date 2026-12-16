@@ -212,8 +212,18 @@ def test_the_2026_08_18_duplicate_is_still_refused_at_the_template():
         result = fx.write(pref)
         _refused_citing(result, "config/templates/scheduler.yaml", "Good morning.")
         assert "config/templates/scheduler.yaml:34 " in result, result
-        # The sentence it restates is quoted too, since it sits past the quoted opening.
-        assert "Name it specifically" in result, result
+        best = RC.best_restated_rule(pref, RC.shared_rules(None))
+        assert best[2].startswith("Open with whatever is most time-sensitive"), best[2]
+
+
+def test_a_matched_sentence_past_the_quoted_opening_is_quoted_too():
+    # The refusal quotes the rule's first 180 characters; a later sentence is appended.
+    tail = ("Good morning. " + "Padding sentence number one here. " * 6
+            + "Always open with the weather forecast for the day.")
+    with _fixture(template=tail) as fx:
+        result = fx.write("Always open with the weather forecast for the day.")
+        _refused_citing(result, "config/templates/scheduler.yaml", "Good morning.")
+        assert '… "Always open with the weather forecast' in result, result
 
 
 def test_a_preference_one_sentence_of_a_prompt_does_not_cover_is_written():
@@ -335,6 +345,78 @@ def test_a_contrastive_tail_does_not_negate_the_rule():
     assert RC._negated("Make sure I get enough sleep.") is False
 
 
+# ---------------------------------------------------------------------------
+# 1c. The re-review of 7767693 (2026-12-16) — items 7-12
+# ---------------------------------------------------------------------------
+
+_PATTERN_PROMPT = ("Run a full pattern analysis for this week, the past 30 days, and the past "
+                   "90 days.")
+_EXPLAIN = ("**Explain a recommendation the first time, not every time.** When you first make "
+            "a call, give the reason. If the same call comes up again, make it without the "
+            "reasoning.")
+_SURFACING = ("**Surfacing opportunities.** Logistics has a distinct form of intelligence: it "
+              "sees where needs from different domains can be satisfied together — by "
+              "proximity, timing, shared infrastructure, or context.")
+
+
+def test_two_shared_words_of_five_are_not_a_restatement():
+    # Item 7: refused at the pattern-analysis prompt on {day, run}, 0.40.
+    with _fixture(template=_PATTERN_PROMPT) as fx:
+        assert "Persona updated" in fx.write("Plan my day around the school run."), fx.text()
+    # Item 9: refused at the explain rule on {explain, first}, 0.67.
+    corpus = dict(_CORPUS, **{"synthesizer.md": _CORPUS["synthesizer.md"] + [_EXPLAIN]})
+    with _fixture(corpus=corpus) as fx:
+        assert "Persona updated" in fx.write("Explain your reasoning first.")
+    # ... while the rule itself, restated, is still refused.
+    with _fixture(corpus=corpus) as fx:
+        _refused_citing(fx.write("Explain a recommendation the first time."),
+                        "config/agents/synthesizer.md", "Explain a recommendation the first time")
+
+
+def test_a_specific_question_is_not_the_rule_against_a_general_one():
+    # Item 8: refused at the morning prompt, 0.50, on {ask, question}.
+    with _fixture() as fx:
+        assert "Persona updated" in fx.write("Ask me a specific question each morning.")
+
+
+def test_a_gerund_heading_ending_in_a_full_stop_states_nothing():
+    # Item 10: "Surfacing opportunities." is a heading, so "Surface opportunities weekly."
+    # was refused against a topic name.
+    corpus = dict(_CORPUS, **{"logistics.md": _CORPUS["logistics.md"] + [_SURFACING]})
+    with _fixture(corpus=corpus) as fx:
+        assert "Persona updated" in fx.write("Surface opportunities weekly.")
+    heads = [RC._is_heading(h) for h in ("Surfacing opportunities.", "The evening close.",
+                                         "Financial category", "The morning brief:")]
+    assert all(heads), heads
+    # Short imperatives stay statements.
+    stays = [RC._is_heading(h) for h in ("Soften early flags.", "Keep it tight.",
+                                         "Never mention it.", "Bring it up.",
+                                         "Report figures, not verdicts.")]
+    assert not any(stays), stays
+
+
+def test_what_a_rule_is_against_is_not_what_it_states():
+    # Item 11: "Ask general questions" was refused at 1.0 against "Name it specifically
+    # rather than asking a general question" — the rule that forbids it.
+    with _fixture() as fx:
+        result = fx.write("Ask general questions.")
+        assert "Persona updated" in result, result
+    assert RC._gist("Name it specifically rather than asking a general question.") == \
+        "Name it specifically."
+    # The same for a comma tail: the opposite of "Report figures, not verdicts." is written.
+    with _fixture() as fx:
+        assert "Persona updated" in fx.write("Report verdicts, not figures.")
+
+
+def test_a_question_asking_for_it_is_not_a_negation():
+    # Item 12: "Won't you tell me to enjoy things?" asks for it; it was refused at 1.0.
+    assert RC._negated("Won't you tell me to enjoy things?") is False
+    assert RC._negated("Can't you tell me to enjoy things?") is False
+    assert RC._negated("Won't tell me to enjoy things.") is True
+    with _fixture() as fx:
+        assert "Persona updated" in fx.write("Won't you tell me to enjoy things?")
+
+
 def test_the_audit_polarity_regex_is_untouched():
     # The gate's wider negator list must not relabel the daily audit's findings.
     assert not RC.NEGATIVE.search("Nobody should tell me to enjoy things.")
@@ -372,6 +454,29 @@ def test_live_no_single_common_word_is_refused():
     for pref in ("Be brief.", "Please be brief."):
         best = RC.best_restated_rule(pref, shared)
         assert best is None or best[0] < NEAR_DUPLICATE, (pref, best)
+
+
+def test_live_every_short_real_rule_retyped_with_please_is_refused():
+    # The re-review's sample, taken whole: every statement of eight words or fewer with at
+    # least two content words (81 on 2026-12-16), re-typed as "Please …", is still caught.
+    shared = RC.shared_rules(None)
+    stmts = [st for r in shared for st in RC.rule_statements(r)
+             if len(st.split()) <= 8 and len(RC.restatement_words(RC._gist(st))) >= 2]
+    assert len(stmts) >= 40, len(stmts)
+    missed = [st for st in stmts
+              if not ((b := RC.best_restated_rule("Please " + st[0].lower() + st[1:], shared))
+                      and b[0] >= NEAR_DUPLICATE)]
+    assert missed == [], missed
+
+
+def test_live_re_review_items_are_written():
+    shared = RC.shared_rules(None)
+    for pref in ("Plan my day around the school run.", "Ask me a specific question each morning.",
+                 "Explain your reasoning first.", "Surface opportunities weekly.",
+                 "Ask general questions.", "Won't you tell me to enjoy things?"):
+        best = RC.best_restated_rule(pref, shared)
+        assert best is None or best[0] < NEAR_DUPLICATE, (
+            pref, f"{best[1].source}:{best[1].line} {best[0]:.2f} {best[2]!r}")
 
 
 def test_live_enjoy_variants_cite_the_enjoy_rule():

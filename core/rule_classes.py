@@ -264,17 +264,62 @@ _RESTATEMENT_NEGATIVE = re.compile(
     r"nothing|cannot|can't|won't|quit|cease|enough with)\b", re.I
 )
 
-# A contrastive tail — "Explain a recommendation the first time, not every time." The
-# tail qualifies the instruction; it does not negate it, so polarity is read before it.
-_CONTRAST_TAIL = re.compile(r"\s*[,;:—–]\s*(not|never|rather than)\b.*$", re.I | re.S)
+# A contrastive tail — "Explain a recommendation the first time, not every time", "Name
+# it specifically rather than asking a general question". The tail names what the rule
+# is *against*, so it is neither the rule's polarity nor its subject: reading its words
+# made "Ask general questions" a perfect restatement of the rule that forbids them
+# (re-review of 7767693). Stops at the end of its sentence. "rather than" needs no comma.
+_CONTRAST_TAIL = re.compile(
+    r"\s*[,;:—–]\s*(?:not|never|rather than)\b[^.!?]*|\s+rather than\b[^.!?]*", re.I)
+
+# "Won't you tell me…?" asks for the thing; it does not forbid it.
+_ASKING = re.compile(r"\b(?:won't|can't|cannot)\s+you\b", re.I)
 
 # One shared word is the question "is this common word present", which is what made a
 # one-word rule a perfect match for everything on 2026-09-05. A heading-style bold lead
 # ("The morning brief:", "Shape of the day") made it so again for every one-word
-# preference: "Be brief." was refused as already in force (same review). Two shared
-# words, not a three-word statement floor: "Do not tell the user to enjoy things" is
-# itself only two words, {tell, enjoy}, and is the rule this gate most needs to find.
+# preference: "Be brief." was refused as already in force (review of b8c5aa2). Two
+# shared words is the floor, not a three-word statement floor: "Do not tell the user to
+# enjoy things" is itself only two words, {tell, enjoy}, and is the rule this gate most
+# needs to find.
+#
+# Above the floor, the shared words must be three, or all of the shorter side if it has
+# fewer (re-review of 7767693). Two shared words of five cleared the 0.40 bar: "Plan my
+# day around the school run" was refused at a pattern-analysis prompt on {day, run}, and
+# "Explain your reasoning first" at "Explain a recommendation the first time".
 _RESTATEMENT_MIN_SHARED = 2
+_RESTATEMENT_FULL_SHARED = 3
+
+
+def _gist(text: str) -> str:
+    """The instruction without its contrastive tail, if anything is left without it.
+
+    The tail is kept when dropping it leaves no content words, so "Please, never tell
+    me…" is not reduced to "Please".
+    """
+    text = _straight_quotes(text)
+    head = _CONTRAST_TAIL.sub("", text)
+    return head if head != text and restatement_words(head) else text
+
+
+def _is_heading(lead: str) -> bool:
+    """A bold lead that names a topic rather than stating an instruction.
+
+    A colon always ("The morning brief:"). Otherwise only a lead of three words or fewer,
+    and then if it has no closing full stop ("Shape of the day"), opens with an article
+    ("The evening close."), or opens with a long -ing word ("Surfacing opportunities.").
+    A heuristic, not a parser: a short noun phrase with a full stop ("Research access.")
+    is still read as a statement, which can only make the gate refuse less often.
+    """
+    if lead.endswith(":"):
+        return True
+    words = lead.split()
+    if len(words) > 3:
+        return False
+    first = words[0].lower().strip("`*_")
+    return (not lead.rstrip().endswith((".", "!", "?"))
+            or first in {"the", "a", "an"}
+            or (first.endswith("ing") and len(first) >= 6))
 
 _BOLD_LEAD = re.compile(r"^\*\*([^*]{6,}?)\*\*")
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
@@ -290,15 +335,13 @@ def _straight_quotes(text: str) -> str:
 
 
 def _negated(text: str) -> bool:
-    """Polarity of the instruction itself, read before any contrastive tail.
+    """Polarity of the instruction itself, read before any contrastive tail (`_gist`).
 
-    The tail is dropped only when what precedes it still says something, so "Please,
-    never tell me…" is not reduced to "Please" and read as positive.
+    A question asking for something ("Won't you tell me…?") is not a negation.
     """
-    text = _straight_quotes(text)
-    head = _CONTRAST_TAIL.sub("", text)
-    if head != text and restatement_words(head):
-        text = head
+    text = _gist(text)
+    if text.rstrip().endswith("?"):
+        text = _ASKING.sub(" ", text)
     return bool(_RESTATEMENT_NEGATIVE.search(text))
 
 
@@ -356,13 +399,13 @@ def rule_statements(rule: Rule) -> list[str]:
     bold span is the rule. A rule with no bold lead — a scheduler `prompt:` — is several
     instructions in a row, so each sentence is one statement.
 
-    A bold lead ending in a colon is a heading ("The morning brief:", "Work & Vocation
-    owns:"), not an instruction, so the rule states nothing a preference can restate.
+    A bold lead that is a heading (`_is_heading`: "The morning brief:", "Surfacing
+    opportunities.") is not an instruction, so the rule states nothing to restate.
     """
     m = _BOLD_LEAD.match(rule.text.strip())
     if m:
         lead = m.group(1).strip()
-        return [] if lead.endswith(":") else [lead]
+        return [] if _is_heading(lead) else [lead]
     return [s.strip() for s in _SENTENCE_END.split(rule.text) if s.strip()]
 
 
@@ -373,12 +416,14 @@ def best_restated_rule(text: str, rules: list[Rule]) -> tuple[float, Rule, str] 
     words) over `restatement_words()` of the preference and of each statement of each
     rule. Ties go to the higher Jaccard, so the statement nearest in length wins rather
     than whichever file sorts first. A statement whose polarity differs from the
-    preference's is skipped: that is a contradiction, not a restatement. A statement
-    sharing fewer than `_RESTATEMENT_MIN_SHARED` words is not a candidate at all.
+    preference's is skipped: that is a contradiction, not a restatement. Both sides are
+    read without a contrastive tail (`_gist`). A statement is a candidate only when it
+    shares at least `_RESTATEMENT_MIN_SHARED` words, and `_RESTATEMENT_FULL_SHARED` or
+    every word of the shorter side, whichever is fewer.
 
     None when no statement qualifies. The caller applies its own bar.
     """
-    words = restatement_words(text)
+    words = restatement_words(_gist(text))
     if len(words) < _RESTATEMENT_MIN_SHARED:
         return None
     negated = _negated(text)
@@ -387,8 +432,11 @@ def best_restated_rule(text: str, rules: list[Rule]) -> tuple[float, Rule, str] 
         for statement in rule_statements(rule):
             if _negated(statement) != negated:
                 continue
-            theirs = restatement_words(statement)
-            if len(words & theirs) < _RESTATEMENT_MIN_SHARED:
+            theirs = restatement_words(_gist(statement))
+            shared = len(words & theirs)
+            need = max(_RESTATEMENT_MIN_SHARED,
+                       min(_RESTATEMENT_FULL_SHARED, len(words), len(theirs)))
+            if shared < need:
                 continue
             key = (_overlap(words, theirs), len(words & theirs) / len(words | theirs))
             if best is None or key > best[0]:

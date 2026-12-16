@@ -133,8 +133,8 @@ def _existing_home(added: list[str]) -> str:
     lower lexical agreement is not refused — a persona layer is allowed to hold a
     personal refinement of a universal rule — and still reaches `_redundancy_warning()`.
 
-    The 2026-08-18 line scores 1.00 here against the sentence of the template prompt it
-    restates ("Name it specifically rather than asking a general question.").
+    The 2026-08-18 line scores 0.73 here against the sentence of the template prompt it
+    restates ("Open with whatever is most time-sensitive today — …").
 
     **It compares against what each rule states, not the paragraph** —
     `best_restated_rule()`: the bolded lead sentence, or each sentence of a scheduler
