@@ -74,6 +74,9 @@ back-tagging the rest is `[DB-0815-10]`.
 > fixed it**. They were removed on 2026-08-18. Confirm the count *and* compare the evidence date
 > against `git log` before promoting anything from here.
 *(empty — last triaged 2026-12-01; evidence in `archive/backlog_closed_2026-12.md`)*
+- **[needs building]** From the user's App development backlog list: AI/LLM SEO to the Apex project add as a separate item, equally weighted as GMASS, for the New Year  
+  `2026-12-16T14:45:28.292572Z`
+
 - **[instruction change]** User objected to focus block scheduled at 5 PM when caring for Ben all day; system violated standing rules by previewing tomorrow before evening close and scheduling deep focus during active childcare instead of nap times.  
   `2026-12-14T13:41:39.246990Z`
 
@@ -123,7 +126,6 @@ back-tagging the rest is `[DB-0815-10]`.
   `2026-12-01T21:44:04.407136Z`
 - **[bug]** First interview: the interviewer sent blank replies on 3 of 6 turns, then a raw JSON confirmation instead of a reply — so a new user sees an empty message and their answers go unsaved until a later turn catches up. Raised by Mike, 2026-12-11 (filed from the live check of the progress tracker, `522d195`; log § 12-11 second). Seen on the Mac only, cloud routing, a throwaway persona: replies 3–5 (`models/gemini-3.8-flash`) each spent 28–77 s and 120–379 output tokens, yet the trace holds no text, no tool call and an empty finish reason — the stream ended without either, so the answer was lost in reading it back (streaming loop around `core/orchestrator.py:5340`), not refused. Reply 6 then ran 372 s and ~117k input tokens over several rounds, did every missed save, and returned the `write_contact` PENDING_CONFIRMATION JSON as the reply text. Possibly kin to the machine log's "reply reached the 4-round tool limit". **Open question first: does it happen on the VM?** Close test: after deploy, five turns of a first interview on a test account in the app — no blank reply, no JSON, and turn 5 opens with the progress line. Code fix, outside the 12-11 agent-layer freeze. Test script: scratchpad `live_progress_test.py` (temp persona, real model, ≈ $0.25 a run).
 - **[discussion]** Define Metatron's ideal customer profiles (ICPs) in a fresh chat — pre-alpha is personal use and alpha or soft alpha is friends and family; beyond that the ICPs need research and definition. The ICP does not set design priorities (the design is for the big picture) but may set the order of build-out. Not a blocker. Raised by Mike in the Mark 3 architecture discussion, 2026-12-14; recorded in `archive/plans/metatron_flow_chart_2026-12-13.md` § 10 and in its research list (§ 11, topic 13).
-
 ## Now
 
 **Ranked — position is priority.** Capped at ~10, so something enters by displacing something.
@@ -1460,6 +1462,48 @@ not a blackhole. Swept during `/backlog deep`.*
 > is not a routine operation. If it is ever needed again, expect to re-prune afterwards.
 
 *(swept 2026-12-01 by the backlog sweep — **all 23 ⚠ signatures deleted.**
+- **[user corrected a prior turn]** User corrected the preauthorization status for the podiatrist SGAIT analysis: 'Update on "Complete preauthorization for podiatrist SGAIT analysis": Submitted. Waiting on response from Bupa (Health insurance company)'  
+  `2026-12-16T12:19:05.976424Z`
+
+- **[a specialist missed a signal it should have caught]** User stated 'Tax loss harvesting action item is completed. No further action needed - there was no loss to take advantage of.' but no specialist covers tax loss harvesting or financial portfolio management directly, though Finance owns general financial matters. Routing to Finance and Diarist.  
+  `2026-12-16T12:17:14.636629Z`
+
+- **[a specialist missed a signal it should have caught]** User provided two new tasks: creating the seance agent (S-E-A-M-C-E) and doing book-show research on succession planning after Warren Buffett's ownership. Neither task class has an existing specialist owner.  
+  `2026-12-16T11:09:22.404913Z`
+
+- **[a specialist missed a signal it should have caught]** User requested public transit directions from Shadwell to Alpha Daycare without using the DLR, missing specialist execution because Logistics or Research should have handled public transit routing constraints.  
+  `2026-12-16T10:30:35.536063Z`
+
+- **[THINKING_CAP_HIT]** reply cut at the 8192-token output ceiling (thinking 7861 + reply 281, turn 1). Thinking overshoots its 4096 budget on this model; check whether the reply arrived whole.  
+  `2026-12-16T10:01:48.931540Z`
+
+- **[THINKING_CAP_HIT]** reply cut at the 8192-token output ceiling (thinking 7863 + reply 325, turn 1). Thinking overshoots its 4096 budget on this model; check whether the reply arrived whole.  
+  `2026-12-16T07:32:48.342995Z`
+
+- **[possible duplicate calendar entries]** Possible duplicate calendar entries: 'Travel to Cheder' (2027-02-14T09:00:00, uid=0526e964-9d01-45fe-8bc4-70fad65cce9d@ai-life-manager) and 'Cheder' (2027-02-14T10:00:00, uid=e49a6358-e1ee-48e8-b85e-a9f0a8df7fe6@ai-life-manager). title_similarity=0.55, shared_attendees=[], shared_words=['cheder']. Resolve with update_calendar_event (keep one, correct it) or delete_calendar_event (remove the extra) once confirmed — this is evidence, not a verdict; check both events before acting.  
+  `2026-12-16T05:35:16.419222Z`
+
+- **[possible duplicate calendar entries]** Possible duplicate calendar entries: 'Cheder' (2027-02-14T00:00:00, uid=e0609f43-60c9-4297-aba8-8c46863fa1d6@ai-life-manager) and 'Travel from Cheder' (2027-02-14T12:30:00, uid=ddaaad46-34b1-4fbd-86a5-84dc4b4672d6@ai-life-manager). title_similarity=0.5, shared_attendees=[], shared_words=['cheder']. Resolve with update_calendar_event (keep one, correct it) or delete_calendar_event (remove the extra) once confirmed — this is evidence, not a verdict; check both events before acting.  
+  `2026-12-16T05:35:16.419043Z`
+
+- **[possible duplicate calendar entries]** Possible duplicate calendar entries: 'Cheder' (2027-02-14T00:00:00, uid=e0609f43-60c9-4297-aba8-8c46863fa1d6@ai-life-manager) and 'Cheder' (2027-02-14T10:00:00, uid=e49a6358-e1ee-48e8-b85e-a9f0a8df7fe6@ai-life-manager). title_similarity=1.0, shared_attendees=[], shared_words=['cheder']. Resolve with update_calendar_event (keep one, correct it) or delete_calendar_event (remove the extra) once confirmed — this is evidence, not a verdict; check both events before acting.  
+  `2026-12-16T05:35:16.418665Z`
+
+- **[possible duplicate calendar entries]** Possible duplicate calendar entries: 'Cheder' (2027-02-14T00:00:00, uid=e0609f43-60c9-4297-aba8-8c46863fa1d6@ai-life-manager) and 'Travel to Cheder' (2027-02-14T09:00:00, uid=0526e964-9d01-45fe-8bc4-70fad65cce9d@ai-life-manager). title_similarity=0.55, shared_attendees=[], shared_words=['cheder']. Resolve with update_calendar_event (keep one, correct it) or delete_calendar_event (remove the extra) once confirmed — this is evidence, not a verdict; check both events before acting.  
+  `2026-12-16T05:35:16.374714Z`
+
+- **[a specialist missed a signal it should have caught]** Coordinator attempted to route creation of Scotch list to existing Music data object instead of creating a new list  
+  `2026-12-15T20:59:34.300619Z`
+
+- **[THINKING_CAP_HIT]** reply cut at the 8192-token output ceiling (thinking 7862 + reply 326, turn 1). Thinking overshoots its 4096 budget on this model; check whether the reply arrived whole.  
+  `2026-12-15T20:06:28.866849Z`
+
+- **[user corrected a prior turn]** User correction applied: user noted 'Michael' was misheard/meant someone else or corrected it, but in context name note indicated Michael sounds like Michelle Brooks-Evans or Mikkel Shiffman Borggren. Handled via routing and package.  
+  `2026-12-15T19:50:07.375150Z`
+
+- **[a specialist missed a signal it should have caught]** user corrected a misheard name or similar in a previous turn or this is a routing pass  
+  `2026-12-15T14:15:00.454176Z`
+
 - **[user corrected a prior turn]** User corrected exercise goal rename and 15 minute twice a day stretching goal configuration in the previous turn  ×2  
   `2026-12-15T11:19:59.324513Z`
 
@@ -2447,8 +2491,8 @@ entry is a symptom, never a diagnosis.)*
 - **[a specialist missed a signal it should have caught]** The prior assistant turn responded to a scheduled session prompt rather than routing the scheduled prompt to the coordinator pipeline correctly.  
   `2026-11-13T20:00:20.264509Z`
 
-- **[user corrected a prior turn]** MISHEARD: "Ben" -> Benny  
-  `2026-11-13T19:10:35.839795Z`
+- **[user corrected a prior turn]** User corrected the name Ben to Benny in the message text.  ×2  
+  `2026-12-16T12:21:55.596439Z`
 
 - **[a specialist missed a signal it should have caught]** The prior assistant turn responded to a movie title suggestion directly without calling any specialists or logging to the Diarist, missing the Diarist logging requirement for user statements.  
   `2026-11-13T19:10:33.620229Z`

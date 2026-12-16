@@ -19,8 +19,8 @@ LAYER FROZEN until Mike's go; after it, only for edits the plan names.** Plan, D
 `522d195` (Mike, 12-11).***
 
 **Owed — close-outs only (Mike, 12-11):**
-1. **WhatsApp Phase 2 walkthrough** — 4b (morning dry run after 03:00), then step 5/M4:
-   `archive/handoffs/2026-11-23-whatsapp-phase-2-walkthrough-prompt.md`.
+1. **WhatsApp — BACK-BURNERED (Mike, 12-16).** The link is on for `mike`; open Metatron once a day,
+   because the nightly job doesn't start on its own. The five phone-side fixes are carried in plan § 5 step 3.
 2. **VM Python upgrade** after step 0's save point, before phase 1 deploys (plan § 5 step 3).
    **Iva's assistant asks her two setup questions 12-15 20:45**: read her answers on the VM (log
    § 12-15 third, which also closed the goal misses and her onboarding).
@@ -128,10 +128,9 @@ day's plan; native push (Firebase project `metatron-push`) with Done / Not yet /
 `owns_checkins` off restores fixed check-ins. Plan: [day_planner_plan_2026-10-24.md](archive/plans/day_planner_plan_2026-10-24.md);
 log §§ 10-27, 10-29.
 
-**WHATSAPP INPUT — Phase 1 (VM) and Phase 2 (phone, `debug` `7e512fa2`) deployed; the channel is
-OFF for every user; walkthrough steps 1–4a passed 11-25** — next is Owed 1. Detail:
-[whatsapp_phase1_build_plan_2026-11-23.md](archive/plans/whatsapp_phase1_build_plan_2026-11-23.md);
-log §§ 11-23 eighth, 11-25 second. **Clean room still binds:** no transcripts; WhatsApp log entries
+**WHATSAPP INPUT — ON for `mike` since 12-15 (4 chats, live and backup); off for Iva, who has no in-app
+`whatsapp` consent text yet; walkthrough closed 12-16; BACK-BURNERED.** The nightly job doesn't start on its own and "should have come up" can't be used: one fix session, carried in [plan § 5 step 3](archive/plans/mark3_plan_2026-12-14.md).
+Log §§ 11-23 eighth, 11-25 second, 12-16 first. Revert: `whatsapp: false` in `mike`'s `intake.yaml` on the VM. **Clean room still binds:** no transcripts; WhatsApp log entries
 only 10-30-02 and fragments titled "clean-room"; never the other phrase in a clean-room fragment's
 first heading (the write-time briefing fails closed).
 
