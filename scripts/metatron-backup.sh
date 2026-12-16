@@ -88,19 +88,56 @@ fi
 #                        backed up; later accounts' recordings are not. The transcripts
 #                        are in their conversation history either way.
 AUDIO_BACKUP_PERSONAS="mike iva"
+
+# Each data/personas/<p>/record.db is a live SQLite file, and a tar of a file being
+# written can be torn (a copy of a mid-write page set that no longer opens). So on the
+# VM every record.db is snapshotted with SQLite's online-backup API into a staging
+# directory, the snapshot is checked with PRAGMA integrity_check, and tar carries the
+# snapshot under the live file's own path while the live file (and its -wal/-shm/
+# -journal) is excluded. Any result other than 'ok', or any failure to snapshot, makes
+# the remote command exit non-zero, so the pull fails loudly below. Python's sqlite3
+# is used, not the sqlite3 CLI: the VM runs this project in Python 3.11+, so python3 is
+# guaranteed there and the CLI is not. With no record.db present (before phase 1.4)
+# nothing is staged and the tar arguments are exactly what they were before.
+SNAP_PY='import sqlite3, sys
+src, dst = sys.argv[1], sys.argv[2]
+s = sqlite3.connect(src)
+d = sqlite3.connect(dst)
+s.backup(d)
+s.close()
+d.close()
+c = sqlite3.connect(dst)
+r = c.execute("PRAGMA integrity_check").fetchall()
+c.close()
+if r != [("ok",)]:
+    sys.stderr.write("integrity_check failed for %s: %r\n" % (src, [x[0][:200] for x in r[:2]]))
+    sys.exit(1)'
+SNAP_PY_B64="$(printf '%s' "$SNAP_PY" | base64 | tr -d '\n')"   # base64 sidesteps nested quoting
+
 log "Pulling data from $VM ..."
 if ! "$GCLOUD" compute ssh "$VM" --zone="$ZONE" --project="$PROJECT" --tunnel-through-iap \
         --command "cd ~/$REMOTE_ROOT && AUDIO_EXCLUDES=\$(for d in data/personas/*/audio; do \
                 p=\${d#data/personas/}; p=\${p%/audio}; \
                 [[ ' $AUDIO_BACKUP_PERSONAS ' == *\" \$p \"* ]] || printf -- '--exclude=%s ' \"\$d\"; \
-            done) && ACCOUNTS_DIR=\$([ -d data/accounts ] && echo data/accounts || true) && tar -czf - \
+            done) && ACCOUNTS_DIR=\$([ -d data/accounts ] && echo data/accounts || true) \
+            && STAGE=\$(mktemp -d) && trap 'rm -rf \"\$STAGE\"' EXIT \
+            && for f in data/personas/*/record.db; do [ -f \"\$f\" ] || continue; \
+                p=\${f#data/personas/}; p=\${p%/record.db}; mkdir -p \"\$STAGE/snap/\$p\" || exit 1; \
+                python3 -c \"\$(echo $SNAP_PY_B64 | base64 -d)\" \"\$f\" \"\$STAGE/snap/\$p/record.db\" || exit 1; \
+            done \
+            && SNAP_ARGS=\$([ -d \"\$STAGE/snap\" ] && echo \"--transform=s,^snap/,data/personas/, -C \$STAGE snap\" || true) \
+            && tar -czf - \
             --exclude='*/__pycache__' \
+            --exclude='data/personas/*/record.db' \
+            --exclude='data/personas/*/record.db-wal' \
+            --exclude='data/personas/*/record.db-shm' \
+            --exclude='data/personas/*/record.db-journal' \
             --exclude='*.pyc' \
             --exclude='*.faiss' \
             --exclude='*/credentials.yaml' \
             \$AUDIO_EXCLUDES \
             data/personas config/personas data/baselines \$ACCOUNTS_DIR \
-            data/conversations/metatron.db 2>/dev/null" \
+            data/conversations/metatron.db \$SNAP_ARGS 2>/dev/null" \
         > "$OUTFILE" 2>"$ERRLOG"; then
     rm -f "$OUTFILE"
     die "pull failed — see $ERRLOG"
