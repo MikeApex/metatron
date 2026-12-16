@@ -11,7 +11,7 @@ moves to phase 6. **Mike's time is screened before it is asked for** (global CLA
 Developer's Time; here [.claude/rules/mike-time.md](.claude/rules/mike-time.md), D65). **17 hours
 decisions (C3–C19) are pending on their plan rows, each put to Mike before its walkthrough is
 written.** **Step 0's input journal is built, Fable-reviewed, undeployed (`9a27d50`, `4a12883`).
-Next: W2, C3 first** (v2 registered by `seed-consent --text-version v2` after its deploy; row 8 by
+Next: W2 (C3 ruled 12-16: split by kind of command, Mike present)** (v2 registered by `seed-consent --text-version v2` after its deploy; row 8 by
 `python -m tools.input_journal --counts`, not `vm_read.py`; log § 12-16 third). Billing
 caps are $150/$225 until both users are cut over. **AGENT LAYER FROZEN until Mike's go; after it,
 only for edits the plan names.** Plan, D47–65:
