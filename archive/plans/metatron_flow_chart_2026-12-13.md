@@ -1038,6 +1038,11 @@ judged in `archive/plans/mark3_plan_rereview_reconcile_2026-12-14.md`:
     Mike accepted this for both users: neither is affected before cut-over, and Mark 1's
     switch-back stays available throughout. It does not cover the leak filter or the reply-check
     question (2.4a decision 3); those stay with 2.2.
+67. **Replies stream and are corrected openly when a check fails (Mike, 12-16; for now).** The
+    leak filter and the false-claim checks run after a streamed reply. When one fails, a visible
+    correction follows. One quick check before release catches a claim that something was done.
+    Holding every reply until it is checked whole was rejected for now, because it gives up
+    streaming's fast first words. **Revisit before production** (phase 7).
 
 ## 11. Research owed — topics collected for the research prompt
 
