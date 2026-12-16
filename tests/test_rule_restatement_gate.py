@@ -268,6 +268,79 @@ def test_a_rule_with_no_bold_lead_is_split_into_sentences():
 
 
 # ---------------------------------------------------------------------------
+# 1b. The Sonnet review of b8c5aa2 (2026-12-16) — each finding it confirmed
+# ---------------------------------------------------------------------------
+
+_HEADINGS = {
+    # Heading-style bold leads, verbatim from the live corpus that day.
+    "synthesizer_day_plan.md": ["**The morning brief:** now, next, and whatever under "
+                                "Important matters today. Invite pushback."],
+    "finance.md": ["**Work & Vocation owns:** employment income, salary negotiation, career "
+                   "earnings trajectory."],
+    "goals_interviewer.md": ["**Shape of the day** — what a typical weekday and weekend look "
+                             "like, start to finish."],
+}
+
+
+def test_a_one_word_preference_is_never_refused_against_a_heading():
+    # Finding 1: "Be brief." was refused at "The morning brief:" (Jaccard 0.5 on {brief}).
+    corpus = dict(_CORPUS, **{"synthesizer_day_plan.md": _HEADINGS["synthesizer_day_plan.md"],
+                              "finance.md": _HEADINGS["finance.md"]})
+    corpus["goals_interviewer.md"] = _CORPUS["goals_interviewer.md"] + _HEADINGS["goals_interviewer.md"]
+    for pref in ("Be brief.", "Please be brief.", "Day.", "Work."):
+        with _fixture(corpus=corpus) as fx:
+            result = fx.write(pref)
+            assert "Persona updated" in result, (pref, result)
+
+
+def test_a_heading_bold_lead_states_nothing():
+    rule = RC.Rule(_HEADINGS["synthesizer_day_plan.md"][0], "x.md", "agent", 7)
+    assert RC.rule_statements(rule) == []
+
+
+def test_a_curly_apostrophe_reads_as_a_straight_one():
+    # Finding 2: an iPhone keyboard types "Don’t"; it read as positive and was saved.
+    with _fixture() as fx:
+        _refused_citing(fx.write("Don’t tell me to enjoy things."),
+                        "config/agents/synthesizer.md", "Do not tell the user to enjoy things.")
+        assert fx.text() == _SEED
+
+
+def test_negators_the_audit_regex_lacks_still_mark_a_restatement():
+    # Finding 3a: these read as positive, so the enjoy rule was skipped and a duplicate saved.
+    for pref in ("Nobody should tell me to enjoy things.",
+                 "I don't want to be told to enjoy things.",
+                 "Cease telling me to enjoy things.",
+                 "Enough with telling me to enjoy things."):
+        with _fixture() as fx:
+            _refused_citing(fx.write(pref), "config/agents/synthesizer.md",
+                            "Do not tell the user to enjoy things.")
+
+
+def test_a_contrastive_tail_does_not_negate_the_rule():
+    # Finding 3b: ", not every time" marked the whole rule negated, so the plain
+    # restatement was skipped. Rule verbatim from config/agents/synthesizer.md:99.
+    explain = ("**Explain a recommendation the first time, not every time.** When you first "
+               "make a call, give the reason. If the same call comes up again, make it without "
+               "the reasoning.")
+    corpus = dict(_CORPUS, **{"synthesizer.md": _CORPUS["synthesizer.md"] + [explain]})
+    with _fixture(corpus=corpus) as fx:
+        _refused_citing(fx.write("Explain a recommendation the first time."),
+                        "config/agents/synthesizer.md", "Explain a recommendation the first time")
+    # ... while a leading negation is still read, even after a comma.
+    with _fixture() as fx:
+        _refused_citing(fx.write("Please, never tell me to enjoy anything."),
+                        "config/agents/synthesizer.md", "Do not tell the user to enjoy things.")
+    assert RC._negated("Report figures, not verdicts.") is False
+    assert RC._negated("Make sure I get enough sleep.") is False
+
+
+def test_the_audit_polarity_regex_is_untouched():
+    # The gate's wider negator list must not relabel the daily audit's findings.
+    assert not RC.NEGATIVE.search("Nobody should tell me to enjoy things.")
+
+
+# ---------------------------------------------------------------------------
 # 2. The same rows against the live corpus — what a user sees today
 # ---------------------------------------------------------------------------
 
@@ -282,9 +355,30 @@ def test_live_genuine_short_preferences_are_not_refused():
             assert "Persona updated" in fx.write(pref), pref
 
 
+def test_live_no_single_common_word_is_refused():
+    # The review found 50 of the 150 commonest statement words, typed alone, refused.
+    import collections
+    import re
+    shared = RC.shared_rules(None)
+    raw = collections.Counter()
+    for r in shared:
+        m = RC._BOLD_LEAD.match(r.text.strip())
+        for st in ([m.group(1)] if m else RC._SENTENCE_END.split(r.text)):
+            raw.update(w for w in re.findall(r"[a-z']{3,}", st.lower()) if w not in RC.STOPWORDS)
+    refused = [w for w, _ in raw.most_common(150)
+               if (b := RC.best_restated_rule(w.capitalize() + ".", shared))
+               and b[0] >= NEAR_DUPLICATE]
+    assert refused == [], refused
+    for pref in ("Be brief.", "Please be brief."):
+        best = RC.best_restated_rule(pref, shared)
+        assert best is None or best[0] < NEAR_DUPLICATE, (pref, best)
+
+
 def test_live_enjoy_variants_cite_the_enjoy_rule():
     shared = RC.shared_rules(None)
-    for pref in _ENJOY_VARIANTS:
+    for pref in _ENJOY_VARIANTS + ["Don’t tell me to enjoy things.",
+                                   "Nobody should tell me to enjoy things.",
+                                   "I don't want to be told to enjoy things."]:
         best = RC.best_restated_rule(pref, shared)
         assert best is not None and best[0] >= NEAR_DUPLICATE, (pref, best)
         assert best[2] == "Do not tell the user to enjoy things.", (

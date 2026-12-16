@@ -236,7 +236,7 @@ def contradicts(a: Rule, b: Rule) -> bool:
 # So the gate compares against what a rule *states* — its bolded lead sentence, or for
 # a rule without one (scheduler prompts) each of its sentences — with polarity and
 # politeness words removed and simple inflections folded. Polarity is then judged on
-# its own (`contradicts()`): a preference that negates what a rule asserts is a personal
+# its own (`_negated()`): a preference that negates what a rule asserts is a personal
 # override, not a restatement, and must never be told it is "already in force".
 # ---------------------------------------------------------------------------
 
@@ -246,11 +246,60 @@ def contradicts(a: Rule, b: Rule) -> bool:
 # checked separately in best_restated_rule().
 _RESTATEMENT_DROP = {
     "never", "not", "no", "don't", "dont", "stop", "avoid", "drop", "without", "refrain",
-    "skip", "something", "anything", "please", "me",
+    "skip", "nobody", "nothing", "cannot", "can't", "won't", "quit", "cease", "enough",
+    "something", "anything", "please", "me", "want",
 }
+
+# Irregular forms the suffix fold cannot reach, mapped to the form it produces for the base
+# word ("tell" folds to "tel"), so "I don't want to be told…" meets "Do not tell…".
+_IRREGULAR = {"told": "tel"}
+
+# The gate's polarity test. Wider than `NEGATIVE`, which is deliberately left alone: the
+# daily audit labels contradictions with it, and widening it would relabel findings there.
+# A negator `NEGATIVE` lacks made a restatement read as the opposite of the rule, so it
+# was skipped and written as a duplicate (Sonnet review of b8c5aa2, 2026-12-16).
+# "enough" only as "enough with": bare, it is ordinary ("enough sleep").
+_RESTATEMENT_NEGATIVE = re.compile(
+    r"\b(never|not|no|don't|dont|do not|stop|avoid|drop|without|refrain|skip|nobody|"
+    r"nothing|cannot|can't|won't|quit|cease|enough with)\b", re.I
+)
+
+# A contrastive tail — "Explain a recommendation the first time, not every time." The
+# tail qualifies the instruction; it does not negate it, so polarity is read before it.
+_CONTRAST_TAIL = re.compile(r"\s*[,;:—–]\s*(not|never|rather than)\b.*$", re.I | re.S)
+
+# One shared word is the question "is this common word present", which is what made a
+# one-word rule a perfect match for everything on 2026-09-05. A heading-style bold lead
+# ("The morning brief:", "Shape of the day") made it so again for every one-word
+# preference: "Be brief." was refused as already in force (same review). Two shared
+# words, not a three-word statement floor: "Do not tell the user to enjoy things" is
+# itself only two words, {tell, enjoy}, and is the rule this gate most needs to find.
+_RESTATEMENT_MIN_SHARED = 2
 
 _BOLD_LEAD = re.compile(r"^\*\*([^*]{6,}?)\*\*")
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
+
+
+def _straight_quotes(text: str) -> str:
+    """Curly apostrophes (an iPhone keyboard's default) read as straight ones.
+
+    Otherwise "Don’t" matches no negator and tokenises to "don", so a restatement typed
+    on a phone read as the opposite of the rule and was written as a duplicate.
+    """
+    return text.replace("’", "'").replace("‘", "'")
+
+
+def _negated(text: str) -> bool:
+    """Polarity of the instruction itself, read before any contrastive tail.
+
+    The tail is dropped only when what precedes it still says something, so "Please,
+    never tell me…" is not reduced to "Please" and read as positive.
+    """
+    text = _straight_quotes(text)
+    head = _CONTRAST_TAIL.sub("", text)
+    if head != text and restatement_words(head):
+        text = head
+    return bool(_RESTATEMENT_NEGATIVE.search(text))
 
 
 def _fold(word: str) -> str:
@@ -262,6 +311,8 @@ def _fold(word: str) -> str:
     "stopping"/"stop" meet. Every step keeps at least three letters.
     """
     w = word.strip("'")
+    if w in _IRREGULAR:
+        return _IRREGULAR[w]
     if w.endswith("'s"):
         w = w[:-2]
     if w.endswith("ies") and len(w) >= 6:
@@ -279,7 +330,12 @@ def _fold(word: str) -> str:
 
 
 def restatement_words(text: str) -> set[str]:
-    """`content_words()`, minus polarity and filler, with inflections folded."""
+    """`content_words()`, minus polarity and filler, with inflections folded.
+
+    Curly apostrophes are straightened here and not in `content_words()`: there it would
+    turn "user’s" into a new content word "user's" and move the daily audit's scores.
+    """
+    text = _straight_quotes(text)
     text = re.sub(r"`[^`]*`", " ", text)
     text = re.sub(r"\*+|_+|#+|>|\[|\]", " ", text)
     out = set()
@@ -299,10 +355,14 @@ def rule_statements(rule: Rule) -> list[str]:
     An agent or module rule is a paragraph opening with a **bolded imperative**; the
     bold span is the rule. A rule with no bold lead — a scheduler `prompt:` — is several
     instructions in a row, so each sentence is one statement.
+
+    A bold lead ending in a colon is a heading ("The morning brief:", "Work & Vocation
+    owns:"), not an instruction, so the rule states nothing a preference can restate.
     """
     m = _BOLD_LEAD.match(rule.text.strip())
     if m:
-        return [m.group(1).strip()]
+        lead = m.group(1).strip()
+        return [] if lead.endswith(":") else [lead]
     return [s.strip() for s in _SENTENCE_END.split(rule.text) if s.strip()]
 
 
@@ -313,21 +373,22 @@ def best_restated_rule(text: str, rules: list[Rule]) -> tuple[float, Rule, str] 
     words) over `restatement_words()` of the preference and of each statement of each
     rule. Ties go to the higher Jaccard, so the statement nearest in length wins rather
     than whichever file sorts first. A statement whose polarity differs from the
-    preference's is skipped: that is a contradiction, not a restatement.
+    preference's is skipped: that is a contradiction, not a restatement. A statement
+    sharing fewer than `_RESTATEMENT_MIN_SHARED` words is not a candidate at all.
 
-    None when nothing shares a word. The caller applies its own bar.
+    None when no statement qualifies. The caller applies its own bar.
     """
     words = restatement_words(text)
-    if not words:
+    if len(words) < _RESTATEMENT_MIN_SHARED:
         return None
-    negated = bool(NEGATIVE.search(text))
+    negated = _negated(text)
     best: tuple[tuple[float, float], Rule, str] | None = None
     for rule in rules:
         for statement in rule_statements(rule):
-            if bool(NEGATIVE.search(statement)) != negated:
+            if _negated(statement) != negated:
                 continue
             theirs = restatement_words(statement)
-            if not (words & theirs):
+            if len(words & theirs) < _RESTATEMENT_MIN_SHARED:
                 continue
             key = (_overlap(words, theirs), len(words & theirs) / len(words | theirs))
             if best is None or key > best[0]:
