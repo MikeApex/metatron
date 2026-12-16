@@ -32,18 +32,22 @@ mk() {
   for i in 1 2 3 4 5 6; do echo $i > "$R/data/personas/mike/a/f$i.txt"; done
   echo x > "$R/data/personas/mike/credentials.yaml"; echo y > "$R/data/personas/iva/n.txt"
   echo c > "$R/config/personas/mike/c.md"; echo b > "$R/data/baselines/b.json"
-  echo m > "$R/data/conversations/metatron.db"
+  sqlite3 "$R/data/conversations/metatron.db" "create table m(x); insert into m values(1),(2),(3),(4);"
 }
-mk nodb; mk good; mk bad
+mk nodb; mk good; mk bad; mk badconv
 sqlite3 "$T/home_good/multi-model-mcp/data/personas/mike/record.db" "create table t(x); insert into t values(1),(2);"
 sqlite3 "$T/home_good/multi-model-mcp/data/personas/mike/record.db" "pragma journal_mode=wal; insert into t values(3);" >/dev/null
 BADDB="$T/home_bad/multi-model-mcp/data/personas/mike/record.db"
 sqlite3 "$BADDB" "create table t(x); with recursive c(n) as (select 1 union all select n+1 from c where n<5000) insert into t select n from c;"
-python3 - "$BADDB" <<'EOF'
+BADCONV="$T/home_badconv/multi-model-mcp/data/conversations/metatron.db"
+rm -f "$BADCONV"
+sqlite3 "$BADCONV" "create table t(x); with recursive c(n) as (select 1 union all select n+1 from c where n<5000) insert into t select n from c;"
+python3 - "$BADDB" "$BADCONV" <<'EOF'
 import sys
-p = sys.argv[1]; b = bytearray(open(p, 'rb').read())
-for i in range(4096 * 2, len(b) - 1, 7): b[i] = 0xFF
-open(p, 'wb').write(b)
+for p in sys.argv[1:]:
+    b = bytearray(open(p, 'rb').read())
+    for i in range(4096 * 2, len(b) - 1, 7): b[i] = 0xFF
+    open(p, 'wb').write(b)
 EOF
 
 fail=0
@@ -56,10 +60,14 @@ if [[ $rc == 0 && "$l" != *record.db* && "$l" == *iva/n.txt* && "$l" != *credent
 rc=$(run good)
 X="$T/x"; mkdir -p "$X"; tar -xzf "$(LATEST good)" -C "$X" 2>/dev/null
 n="$(sqlite3 "$X/data/personas/mike/record.db" 'select count(*) from t; pragma integrity_check;' 2>&1 | tr '\n' ' ')"
-if [[ $rc == 0 && "$n" == "3 ok " && ! -e "$X/data/personas/mike/credentials.yaml" ]]; then echo "PASS good db: exit 0, snapshot in archive opens, 3 rows, integrity ok"; else echo "FAIL good rc=$rc n=$n"; cat "$T/out_good.txt"; fail=1; fi
+cn="$(sqlite3 "$X/data/conversations/metatron.db" 'select count(*) from m; pragma integrity_check;' 2>&1 | tr '\n' ' ')"
+if [[ $rc == 0 && "$n" == "3 ok " && "$cn" == "4 ok " && ! -e "$X/data/personas/mike/credentials.yaml" ]]; then echo "PASS good db: exit 0, record.db and metatron.db snapshots open, integrity ok"; else echo "FAIL good rc=$rc n=$n cn=$cn"; cat "$T/out_good.txt"; fail=1; fi
 
 rc=$(run bad)
 if [[ $rc != 0 && ! -e "$(LATEST bad)" ]] && grep -qi "pull failed" "$T/out_bad.txt"; then echo "PASS corrupt db: loud failure (exit $rc, no archive kept)"; else echo "FAIL corrupt rc=$rc"; cat "$T/out_bad.txt"; fail=1; fi
+rc=$(run badconv)
+if [[ $rc != 0 && ! -e "$(LATEST badconv)" ]] && grep -qi "pull failed" "$T/out_badconv.txt" \
+   && grep -q "metatron.db" "$T/home_badconv/Desktop/multi-model-mcp/backups/vm/.last-run-stderr.log"; then echo "PASS corrupt metatron.db: loud failure (exit $rc, no archive kept)"; else echo "FAIL corrupt metatron.db rc=$rc"; cat "$T/out_badconv.txt"; fail=1; fi
 cat "$T/home_bad/Desktop/multi-model-mcp/backups/vm/.last-run-stderr.log" 2>/dev/null | head -3
 [[ $fail != 0 && -n "${KEEP:-}" ]] || rm -rf "$T"
 exit $fail

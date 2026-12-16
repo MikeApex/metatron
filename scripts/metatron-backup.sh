@@ -89,9 +89,10 @@ fi
 #                        are in their conversation history either way.
 AUDIO_BACKUP_PERSONAS="mike iva"
 
-# Each data/personas/<p>/record.db is a live SQLite file, and a tar of a file being
+# Each data/personas/<p>/record.db — and data/conversations/metatron.db, the Android
+# chat history, written every turn — is a live SQLite file, and a tar of a file being
 # written can be torn (a copy of a mid-write page set that no longer opens). So on the
-# VM every record.db is snapshotted with SQLite's online-backup API into a staging
+# VM every such database is snapshotted with SQLite's online-backup API into a staging
 # directory, the snapshot is checked with PRAGMA integrity_check, and tar carries the
 # snapshot under the live file's own path while the live file (and its -wal/-shm/
 # -journal) is excluded. Any result other than 'ok', or any failure to snapshot, makes
@@ -122,22 +123,29 @@ if ! "$GCLOUD" compute ssh "$VM" --zone="$ZONE" --project="$PROJECT" --tunnel-th
             done) && ACCOUNTS_DIR=\$([ -d data/accounts ] && echo data/accounts || true) \
             && STAGE=\$(mktemp -d) && trap 'rm -rf \"\$STAGE\"' EXIT \
             && for f in data/personas/*/record.db; do [ -f \"\$f\" ] || continue; \
-                p=\${f#data/personas/}; p=\${p%/record.db}; mkdir -p \"\$STAGE/snap/\$p\" || exit 1; \
-                python3 -c \"\$(echo $SNAP_PY_B64 | base64 -d)\" \"\$f\" \"\$STAGE/snap/\$p/record.db\" || exit 1; \
+                p=\${f#data/personas/}; p=\${p%/record.db}; mkdir -p \"\$STAGE/snap/personas/\$p\" || exit 1; \
+                python3 -c \"\$(echo $SNAP_PY_B64 | base64 -d)\" \"\$f\" \"\$STAGE/snap/personas/\$p/record.db\" || exit 1; \
             done \
-            && SNAP_ARGS=\$([ -d \"\$STAGE/snap\" ] && echo \"--transform=s,^snap/,data/personas/, -C \$STAGE snap\" || true) \
+            && if [ -f data/conversations/metatron.db ]; then mkdir -p \"\$STAGE/snap/conversations\" || exit 1; \
+                python3 -c \"\$(echo $SNAP_PY_B64 | base64 -d)\" data/conversations/metatron.db \"\$STAGE/snap/conversations/metatron.db\" || exit 1; fi \
+            && SNAP_ARGS=\$([ -d \"\$STAGE/snap\" ] && echo \"--transform=s,^snap/personas/,data/personas/, --transform=s,^snap/conversations/,data/conversations/, -C \$STAGE snap\" || true) \
+            && CONV_ARG=\$([ -f \"\$STAGE/snap/conversations/metatron.db\" ] || echo data/conversations/metatron.db) \
             && tar -czf - \
             --exclude='*/__pycache__' \
             --exclude='data/personas/*/record.db' \
             --exclude='data/personas/*/record.db-wal' \
             --exclude='data/personas/*/record.db-shm' \
             --exclude='data/personas/*/record.db-journal' \
+            --exclude='data/conversations/metatron.db' \
+            --exclude='data/conversations/metatron.db-wal' \
+            --exclude='data/conversations/metatron.db-shm' \
+            --exclude='data/conversations/metatron.db-journal' \
             --exclude='*.pyc' \
             --exclude='*.faiss' \
             --exclude='*/credentials.yaml' \
             \$AUDIO_EXCLUDES \
             data/personas config/personas data/baselines \$ACCOUNTS_DIR \
-            data/conversations/metatron.db \$SNAP_ARGS 2>/dev/null" \
+            \$CONV_ARG \$SNAP_ARGS 2>/dev/null" \
         > "$OUTFILE" 2>"$ERRLOG"; then
     rm -f "$OUTFILE"
     die "pull failed — see $ERRLOG"
