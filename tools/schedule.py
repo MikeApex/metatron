@@ -399,6 +399,9 @@ def delete_schedule(name: str) -> str:
         return f"No schedule named '{key}'. Existing: {available}."
     removed = data.pop(key)
     _save(data)
+    # The input journal (Mark 3 plan § 4): a deletion made in conversation is a control entry.
+    from tools import input_journal
+    input_journal.control(None, "schedule_deleted", name=key, reason=removed.get("reason"))
     return (f"Deleted '{key}' ({removed.get('reason', 'no reason recorded')}). "
             f"{len(data)} schedule(s) remain.")
 

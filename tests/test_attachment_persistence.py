@@ -184,22 +184,41 @@ def check_newest_first_so_the_cap_drops_the_oldest():
     assert [r["id"] for r in att.carryable(records)] == ["new", "mid"], att.carryable(records)
 
 
-def check_the_sweep_deletes_only_what_is_past_retention():
+def check_attachments_no_longer_expire():
+    # Mark 3 step 0 (plan § 4): the 30-day expiry is removed, because attachments are part of
+    # what the input journal guarantees. A file 400 days old stays.
     _sandbox()
-    keep = att.save("danny_park", PDF, "keep.pdf", "application/pdf")
-    drop = att.save("danny_park", PNG, "drop.png", "image/png")
-
-    # Age the sidecar of one of them past retention — the sweep reads the stored
-    # timestamp, not a process clock, which is why a restart changes nothing.
-    sidecar = Path(drop["path"]).with_suffix(".json")
+    assert att.RETENTION_SECONDS is None
+    old = att.save("danny_park", PNG, "old.png", "image/png")
+    sidecar = Path(old["path"]).with_suffix(".json")
     import json
-    sidecar.write_text(json.dumps(_aged(drop, att.RETENTION_SECONDS + 60)))
+    sidecar.write_text(json.dumps(_aged(old, 400 * 24 * 60 * 60)))
+    assert att.sweep_expired("danny_park") == []
+    assert Path(old["path"]).exists() and sidecar.exists(), "a kept file was deleted"
 
-    removed = att.sweep_expired("danny_park")
-    assert removed == [drop["id"]], removed
-    assert not Path(drop["path"]).exists(), "expired file still on disk"
-    assert not sidecar.exists(), "expired sidecar still on disk"
-    assert Path(keep["path"]).exists(), "the sweep took a file inside retention"
+
+def check_the_sweep_deletes_only_what_is_past_retention():
+    # The sweep is kept for the day a retention is set again; with one set, it still works.
+    _sandbox()
+    saved_retention = att.RETENTION_SECONDS
+    att.RETENTION_SECONDS = 30 * 24 * 60 * 60
+    try:
+        keep = att.save("danny_park", PDF, "keep.pdf", "application/pdf")
+        drop = att.save("danny_park", PNG, "drop.png", "image/png")
+
+        # Age the sidecar of one of them past retention — the sweep reads the stored
+        # timestamp, not a process clock, which is why a restart changes nothing.
+        sidecar = Path(drop["path"]).with_suffix(".json")
+        import json
+        sidecar.write_text(json.dumps(_aged(drop, att.RETENTION_SECONDS + 60)))
+
+        removed = att.sweep_expired("danny_park")
+        assert removed == [drop["id"]], removed
+        assert not Path(drop["path"]).exists(), "expired file still on disk"
+        assert not sidecar.exists(), "expired sidecar still on disk"
+        assert Path(keep["path"]).exists(), "the sweep took a file inside retention"
+    finally:
+        att.RETENTION_SECONDS = saved_retention
 
 
 def check_the_sweep_is_quiet_when_there_is_nothing_to_take():

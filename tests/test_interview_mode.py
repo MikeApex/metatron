@@ -401,7 +401,8 @@ def test_only_the_account_holder_grants_a_permission():
     """Stage 2 review F6: a record that says she tapped cannot be written by an admin token."""
     token = _new_user("zz_grant")
     admin = auth.issue_token(persona="zz_grant", role="admin")
-    body = {"text_version": "v1"}
+    from core.consent import CURRENT_VERSIONS
+    body = {"text_version": CURRENT_VERSIONS["tone_profile"]}
     r = client.post("/consents/tone_profile", json=body, headers={"Authorization": f"Bearer {admin}"})
     assert r.status_code == 403
     r = client.post("/consents/tone_profile", json=body, headers={"Authorization": f"Bearer {token}"})

@@ -1746,6 +1746,13 @@ def delete_calendar_event(uid: str) -> dict:
     except requests.RequestException as e:
         return {"error": f"Failed to delete calendar event: {e}{_auth_hint(e)}"}
 
+    # The input journal (Mark 3 plan § 4): a deletion made in conversation is a control entry —
+    # the event's pointer and its own words — so a revert can leave it out. The message that
+    # asked for it is already a chat entry; 1.5 links the two.
+    from tools import input_journal
+    input_journal.control(None, "calendar_event_deleted", uid=uid,
+                          title=existing.get("summary") or existing.get("title"),
+                          start=existing.get("start"))
     _note_deleted(uid, existing)
     _note_plan_write()
     return {"success": True, "uid": uid}

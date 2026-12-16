@@ -56,14 +56,14 @@ MAX_FILES_PER_MESSAGE = 4
 # long enough for "the PDF I sent this morning", short enough that yesterday's
 # receipt photo is not still riding along on tonight's conversation.
 #
-# RETENTION_SECONDS is how long the bytes stay on disk. Its meter is disk, and
-# the bound is RETENTION_SECONDS x MAX_CARRY_BYTES-ish per conversation. It is
-# deliberately *longer* than the carry TTL: the chat history UI renders past
-# attachments by fetching GET /attachments/{id}, so deleting at 24h would blank
-# images in conversations the user can still scroll back to. Expiring the prompt
-# reuse is the cost control; expiring the file is a separate, later decision.
+# RETENTION_SECONDS was how long the bytes stayed on disk (30 days). It is None —
+# kept, no expiry — since Mark 3 step 0 (plan § 4, D19): an attachment is part of what
+# the input journal guarantees a revert can use, so it may not vanish after a month.
+# Its meter is disk: roughly 1–3 GB per user per year with photos (plan § 17,
+# Ancillary 1), checked against the VM disk at phase 1's exit. The carry TTL above
+# is unchanged — expiring the prompt reuse was always the cost control.
 CARRY_TTL_SECONDS = 24 * 60 * 60
-RETENTION_SECONDS = 30 * 24 * 60 * 60
+RETENTION_SECONDS: int | None = None
 
 # Per-conversation ceiling on bytes revived from the store into one turn. Well
 # under MAX_TOTAL_BYTES so that a carried file can never crowd out a file the
@@ -345,6 +345,10 @@ def sweep_expired(persona: str, now: datetime | None = None) -> list[str]:
     """
     Delete stored files past RETENTION_SECONDS and return the ids that went.
 
+    **Deletes nothing while RETENTION_SECONDS is None** (Mark 3 step 0: no expiry), and the
+    upload path no longer calls it. Kept for the day a retention is set again — which must
+    then tombstone each file's `attachment` journal entry too (tools/input_journal.py).
+
     Opportunistic rather than scheduled: it runs on the next upload for that
     persona, which is the moment the store grows and therefore the only moment
     the sweep has anything new to earn. That means an abandoned persona keeps its
@@ -355,6 +359,8 @@ def sweep_expired(persona: str, now: datetime | None = None) -> list[str]:
     a process that was down for a week deletes on its first upload back, not on a
     clock that reset.
     """
+    if RETENTION_SECONDS is None:
+        return []
     now = now or datetime.now()
     root = persona_data_dir(persona) / "attachments"
     if not root.is_dir():

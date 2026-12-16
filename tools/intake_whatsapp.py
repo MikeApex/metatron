@@ -58,7 +58,7 @@ from pathlib import Path
 
 import yaml
 
-from tools import intake
+from tools import input_journal, intake
 
 logger = logging.getLogger(__name__)
 
@@ -569,6 +569,11 @@ def set_share_list(persona: str | None, payload: dict) -> dict:
         state["share"] = new
         _apply_merges(persona, state, merges)
         _save_state(state, persona)
+    # A control entry (Mark 3 plan § 4): counts only. Each removed chat's facts were tombstoned
+    # by id in purge_chat, which is what a revert needs; no chat id is kept past the store's rule.
+    if removed or merges:
+        input_journal.control(persona, "whatsapp_share_list", shared=len(new),
+                              removed=len(removed), purged_facts=purged, merges=len(merges))
     return {"shared": len(new), "removed": len(removed), "purged_facts": purged}
 
 
@@ -777,6 +782,9 @@ def handle_events(persona: str | None, payload: dict) -> dict:
                 if ev["kind"] == "update" and env_id in index:
                     _drop_fact(persona, env_id)
                     index.pop(env_id, None)
+                # The input journal: that a message was held back, and why — never its text.
+                input_journal.whatsapp(persona, "held_back", env_id, category=category,
+                                       time=_iso(ev["time"]), event=ev["kind"])
                 out["held_back"] += 1
                 continue
 
@@ -794,6 +802,7 @@ def handle_events(persona: str | None, payload: dict) -> dict:
             if ev["kind"] == "update" and env_id in index:
                 result = intake.classify(env, cfg, {})
                 revise(persona, env, result)
+                _journal_fact(persona, "update", env, row)
                 row["resurfaced_at"] = index[env_id].get("resurfaced_at")
                 row["delivered_at"] = index[env_id].get("delivered_at")
                 index[env_id] = row
@@ -807,6 +816,7 @@ def handle_events(persona: str | None, payload: dict) -> dict:
             res = intake.ingest(envelopes, persona, cfg=cfg)
             for env in res["processed"]:
                 index[env.id] = pending[env.id]
+                _journal_fact(persona, "fact", env, pending[env.id])
                 out["accepted"] += 1
                 if res["results"][env.id].category == "action_required":
                     out["action_needed"] = True
@@ -856,6 +866,19 @@ def revise(persona: str | None, env: intake.Envelope, result) -> int:
 
 def _drop_fact(persona, env_id: str) -> None:
     intake._rewrite_records(lambda r: None if r.get("id") == env_id else r, persona)
+    # The store no longer holds the fact (its edit was held back), so neither does the journal.
+    input_journal.tombstone(persona, reason="whatsapp_update_held_back",
+                            envelope_ids={env_id})
+
+
+def _journal_fact(persona, kind: str, env: intake.Envelope, row: dict) -> None:
+    """The input journal's WhatsApp entry (Mark 3 plan § 4, D19): the code-extracted fact the
+    store keeps — the same `subject` string — and its fields. Never the message text, never the
+    chat id (the envelope id is a hash)."""
+    input_journal.whatsapp(persona, kind, env.id, fact=env.subject[:200],
+                           type=row.get("type"), event_time=row.get("event_time"),
+                           kind=row.get("kind"), sender_display=env.sender_display,
+                           awaiting_reply=row.get("awaiting_reply"), time=row.get("time"))
 
 
 # ---------------------------------------------------------------------------
@@ -929,6 +952,7 @@ def record_run(persona: str | None, payload: dict, now: datetime | None = None) 
             state.pop("run_problem_since", None)
             state.pop("run_stale", None)
         _save_state(state, persona)
+    input_journal.phone(persona, "whatsapp_run", report)
     return {"stored": True}
 
 
@@ -1163,6 +1187,10 @@ def record_missed(persona: str | None, payload: dict, now: datetime | None = Non
         rows = _read_jsonl(_missed_path(persona))
         rows.append(row)
         _write_jsonl(_missed_path(persona), rows)
+    # A tap ("should have come up"), journaled on the WhatsApp channel so it expires, un-shares and
+    # deletes with the rest of WhatsApp: its keys name the chat.
+    input_journal.whatsapp(persona, "missed", "", keys=clean, ambiguous=ambiguous,
+                           ambiguous_over=over)
     return {"recorded": len(clean)}
 
 
@@ -1223,7 +1251,7 @@ def _format_missed_report(rep: dict) -> str:
 # V8 purge (W3), the user's opt-in deletion (decision C), V9 expiry (W6)
 # ---------------------------------------------------------------------------
 
-def _forget(persona, ids: set[str]) -> int:
+def _forget(persona, ids: set[str], reason: str = "whatsapp_forget") -> int:
     """Delete these facts everywhere the channel keeps them: records, seen, index, flags, and
     pending WhatsApp cards. Answered cards stay — they record a tap the user made."""
     if not ids:
@@ -1240,6 +1268,9 @@ def _forget(persona, ids: set[str]) -> int:
         drop_pending_proposals(ids, source="whatsapp", persona=persona)
     except Exception as exc:  # noqa: BLE001
         logger.warning(f"[whatsapp] pending cards not removed: {exc}")
+    # The input journal (Mark 3 plan § 4): every path that forgets a fact — un-sharing, the
+    # opt-in deletion, the 90-day expiry — tombstones its journal entries by the same ids.
+    input_journal.tombstone(persona, reason=reason, envelope_ids=ids, count_store=n)
     return n
 
 
@@ -1249,8 +1280,9 @@ def purge_chat(persona: str | None, chat: str, keep_alias: bool = False) -> int:
     hidden id retiring after its merge, whose chat lives on under the id it merged into)."""
     with intake._state_lock(persona):
         ids = {r["id"] for r in _read_jsonl(_index_path(persona)) if r.get("chat") == chat}
-        n = _forget(persona, ids)
+        n = _forget(persona, ids, reason="whatsapp_unshared")
         flags = _read_jsonl(_flags_path(persona))
+        flag_ids = {f.get("id") for f in flags if f.get("chat") == chat and f.get("id")}
         kept = [f for f in flags if f.get("chat") != chat]
         if len(kept) != len(flags):
             _write_jsonl(_flags_path(persona), kept)
@@ -1273,6 +1305,10 @@ def purge_chat(persona: str | None, chat: str, keep_alias: bool = False) -> int:
                     changed = True
         if changed:
             _save_state(state, persona)
+    # Its held-back entries (by id) and its missed flags (their keys name the chat — the deleted
+    # item's own text, the matching rule until 1.5) go from the journal too.
+    input_journal.tombstone(persona, reason="whatsapp_unshared_flags", envelope_ids=flag_ids,
+                            channel="whatsapp", value_startswith=f"{chat}|")
     return n
 
 
@@ -1305,12 +1341,20 @@ def delete_all(persona: str | None) -> dict:
         ids = {r["id"] for r in _read_jsonl(_index_path(persona)) if r.get("id")}
         ids |= {r.get("id") for r in intake.read_records(persona=persona)
                 if r.get("channel") == CHANNEL and r.get("id")}
-        n = _forget(persona, ids)
+        n = _forget(persona, ids, reason="whatsapp_delete_all")
         flags = len(_read_jsonl(_flags_path(persona)))
         for path in (_index_path(persona), _flags_path(persona), _state_path(persona),
                      _missed_path(persona)):
             if path.exists():
                 path.unlink()
+    # The opt-in deletion is a control entry, and every WhatsApp entry the journal holds is
+    # tombstoned — facts, held-back marks and missed flags alike (Mark 3 plan § 4).
+    input_journal.control(persona, "whatsapp_delete_all", deleted_facts=n, deleted_flags=flags)
+    input_journal.tombstone(persona, reason="whatsapp_delete_all", channel="whatsapp",
+                            everything_in_channel=True)
+    # The phone's run reports (counts and a code) go with the store's copy, which was deleted.
+    input_journal.tombstone(persona, reason="whatsapp_delete_all", channel="phone",
+                            kind="whatsapp_run", everything_in_channel=True)
     return {"deleted_facts": n, "deleted_flags": flags}
 
 
@@ -1342,7 +1386,12 @@ def expire(persona: str | None, now: datetime | None = None) -> int:
     if old:
         held = _task_held_ids(persona)
         if "*" not in held:
-            n = _forget(persona, {r["id"] for r in old if r["id"] not in held})
+            n = _forget(persona, {r["id"] for r in old if r["id"] not in held},
+                        reason="whatsapp_90_day_expiry")
+    # The same rule on the journal itself, for entries the store never held (a revised fact's
+    # earlier version, a held-back mark, a missed flag). Skipped when the task lookup failed,
+    # exactly as the store's own expiry is.
+    _expire_journal(persona, now)
     fpath = _flags_path(persona)
     if fpath.exists():
         with intake._state_lock(persona):
@@ -1360,9 +1409,23 @@ def expire(persona: str | None, now: datetime | None = None) -> int:
     return n
 
 
+def _expire_journal(persona, now: datetime | None = None) -> None:
+    """The 90-day rule on the input journal's own WhatsApp entries, and any queued redaction.
+    Skipped when the task lookup failed, exactly as the store's own expiry is."""
+    if not input_journal.has_whatsapp(persona):
+        return
+    held = _task_held_ids(persona)
+    if "*" not in held:
+        input_journal.expire_whatsapp(persona, now=now, held=held, retention_days=RETENTION_DAYS)
+
+
 def hourly(persona: str | None, cfg: dict | None = None) -> None:
     """From intake.sweep(), every hour whatever the switches say: expiry always; the backstop only
-    while the channel is open. Does nothing at all for a user who never had the channel."""
+    while the channel is open. Does nothing at all for a user who never had the channel.
+
+    The journal's own expiry runs first and on its own test: after a delete-all the store's files
+    are gone while a failed journal redaction may still be queued (Fable review, 12-16)."""
+    _expire_journal(persona)
     if not any(p.exists() for p in (_index_path(persona), _flags_path(persona),
                                     _missed_path(persona))):
         return

@@ -56,7 +56,9 @@ client = TestClient(server.app, base_url="https://testserver")
 
 ADMIN_PERSONA = "danny_park"          # tracked synthetic persona — the admin password opens it
 ALICE, BOB = "zz_alice", "zz_bob"     # account users; never real personas
-CONSENT = {"scope": "base_configuration", "text_version": "v1"}
+# The text the sign-up route accepts now (v2 since Mark 3 step 0) — read, never hard-coded.
+from core.consent import CURRENT_VERSIONS  # noqa: E402
+CONSENT = {"scope": "base_configuration", "text_version": CURRENT_VERSIONS["base_configuration"]}
 ALICE_PW = "alice-password-123"
 
 
@@ -131,7 +133,8 @@ BOUND = {
     ("POST", "/interview/pause"): dict(json={"persona": BOB}),
     ("POST", "/interview/resume"): dict(json={"persona": BOB}),
     ("GET", "/consents"): dict(params={"persona": BOB}),
-    ("POST", "/consents/{scope}"): dict(json={"text_version": "v1", "persona": BOB}),
+    ("POST", "/consents/{scope}"): dict(json={"text_version": CURRENT_VERSIONS["tone_profile"],
+                                          "persona": BOB}),
     ("DELETE", "/consents/{scope}"): dict(params={"persona": BOB}),
     ("GET", "/connections"): dict(params={"persona": BOB}),
     ("POST", "/connections/google"): dict(json={"address": "b@gmail.com",
@@ -402,7 +405,7 @@ def test_register_creates_pending_with_its_permission_record():
     entry = accounts.get("zz_signup")
     assert entry["status"] == "pending" and entry["city"] == "London"
     rec = entry["consents"]["base_configuration"]
-    assert rec["text_version"] == "v1" and rec["granted_at"]
+    assert rec["text_version"] == CURRENT_VERSIONS["base_configuration"] and rec["granted_at"]
     assert accounts.verify_password("a-long-password", entry["password_hash"])
     assert "a-long-password" not in accounts.ACCOUNTS_PATH.read_text()
 
@@ -487,8 +490,9 @@ def test_push_reaches_only_its_persona_and_unowned_gets_nothing(monkeypatch=None
 
 def _sandbox() -> Path:
     box = Path(tempfile.mkdtemp(dir=TMP))
+    # tools/input_journal.py since Mark 3 step 0: seed-consent journals each registration.
     for rel in ("core/accounts.py", "core/consent.py", "core/persona.py",
-                "scripts/accounts.py", "scripts/new_persona.sh"):
+                "tools/input_journal.py", "scripts/accounts.py", "scripts/new_persona.sh"):
         (box / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / rel, box / rel)
     shutil.copytree(ROOT / "config" / "templates", box / "config" / "templates")
@@ -520,10 +524,20 @@ def test_approve_provisions_create_only_and_is_idempotent():
     assert "build_tick:\n    enabled: false" in sched
     assert json.loads(store.read_text())["accounts"]["zz_iva"]["status"] == "active"
 
+    # The input journal (Mark 3 step 0): what she gave at sign-up, once her tree exists. Never
+    # the password.
+    def _signups():
+        return [json.loads(x) for f in sorted((p_data / "input_journal").glob("*.jsonl"))
+                for x in f.read_text().splitlines() if '"signed_up"' in x]
+    assert [e["data"]["city"] for e in _signups()] == ["London"]
+    assert "iva-password-123" not in "".join(
+        f.read_text() for f in (p_data / "input_journal").glob("*.jsonl"))
+
     # She starts her interview; a re-run (to finish a failed step) must not reset it.
     (p_data / "interview/state.json").write_text('{"status": "paused"}')
     r = _run(box, "approve", "zz_iva")
     assert r.returncode == 0, r.stdout + r.stderr
+    assert len(_signups()) == 1                     # a re-run is not a second sign-up
     assert json.loads((p_data / "interview/state.json").read_text())["status"] == "paused"
 
     # A pending request cannot be disabled (then enabled unprovisioned) — review F2.

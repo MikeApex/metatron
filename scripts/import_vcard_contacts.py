@@ -90,6 +90,13 @@ def main():
     with persona_scope(args.persona):
         existing = _existing_emails(_load_contacts())
 
+        # The input journal (Mark 3 plan § 4, D19): the imported file, kept whole as a blob —
+        # not on a dry run, which imports nothing.
+        if not args.dry_run:
+            from tools import input_journal
+            input_journal.contacts_file(args.persona, vcf_path.read_bytes(), vcf_path.name,
+                                        source="scripts/import_vcard_contacts.py", fmt="vcard")
+
         with open(vcf_path, encoding="utf-8") as f:
             cards = list(vobject.readComponents(f.read()))
 

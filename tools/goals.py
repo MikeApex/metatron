@@ -927,6 +927,11 @@ def update_goal(
                     bucket.pop(i)
                     _write(data)
                     _end_talk(goal_id, "goal_removed")
+                    # The input journal (Mark 3 plan § 4): a deletion made in conversation is a
+                    # control entry — the goal's id and its own words — so a revert leaves it out.
+                    from tools import input_journal
+                    input_journal.control(None, "goal_removed", goal_id=goal_id, horizon=h,
+                                          title=g.get("title", ""))
                     return (f"Removed {h} goal {goal_id}: {g.get('title', '')}. "
                             f"Use action 'complete' instead when a goal was "
                             f"achieved — that keeps the record.")

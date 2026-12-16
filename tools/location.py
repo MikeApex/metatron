@@ -309,7 +309,11 @@ def record_transition(zone: str, entered_at: str | None = None,
             os.chmod(path, 0o600)
         except OSError:
             pass
-        return {"zone": zone, "entered_at": stamp, "changed": True}
+    # The input journal (Mark 3 plan § 4, D19): location is changes only — this zone change, by
+    # name and time. Never a coordinate; none reaches this function.
+    from tools import input_journal
+    input_journal.location(persona, zone, stamp)
+    return {"zone": zone, "entered_at": stamp, "changed": True}
 
 
 def record_position(lat: float, lon: float, accuracy: float | None = None,

@@ -485,6 +485,16 @@ def import_contacts_file(path: str, source_format: str = "auto") -> str:
     if fmt == "auto":
         fmt = "vcard" if p.suffix.lower() == ".vcf" else "csv"
 
+    # The input journal (Mark 3 plan § 4, D19): an imported contacts file is kept whole, as a
+    # blob, before anything is parsed out of it. A journal fault never stops the import.
+    if fmt in ("vcard", "csv"):
+        try:
+            from tools import input_journal
+            input_journal.contacts_file(None, p.read_bytes(), p.name,
+                                        source="import_contacts_file", fmt=fmt)
+        except OSError:
+            pass   # unreadable: the parse below reports it
+
     if fmt == "vcard":
         raw_contacts = _parse_vcard(p.read_text(encoding="utf-8", errors="replace"))
     elif fmt == "csv":

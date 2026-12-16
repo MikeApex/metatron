@@ -1328,6 +1328,11 @@ def ingest(envelopes: list[Envelope], persona: str | None = None, cfg: dict | No
             if important:
                 row["important"] = True
             _append_record(row, persona)
+            # The input journal (Mark 3 plan § 4, D19): mail is a pointer plus what changed.
+            # A pushed channel (WhatsApp) journals its own extracted fact in its own module.
+            if env.channel not in _PUSH_CHANNELS:
+                from tools import input_journal
+                input_journal.mail(persona, env, result)
             # Correspondence evidence for the task ledger (archive/plans/
             # task_ledger_plan_2026-10-23.md § 6.3): a message answering an open deadline or
             # waiting task parks a proposed close the user approves with a tap. Code, no model.

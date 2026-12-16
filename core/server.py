@@ -19,6 +19,8 @@ Note Android Chrome blocks the mic on plain HTTP — see the cert hint printed a
 
 import argparse
 import asyncio
+import contextlib
+import hashlib
 import json
 import logging
 import os
@@ -50,6 +52,7 @@ from core import interview as interview_mod
 from core import tts_worker
 from core.orchestrator import run_pipeline_session_stream, run_session
 from core.persona import PersonaError, persona_data_dir, persona_scope, validate_persona_name
+from tools import input_journal
 
 EDGE_VOICE = "en-US-JennyNeural"
 
@@ -681,6 +684,57 @@ class ConnectionManager:
 manager = ConnectionManager()
 
 
+async def _journal(writer, *args, **kwargs) -> None:
+    """Write one input-journal entry off the event loop (Mark 3 plan § 4; tools/input_journal.py).
+
+    Awaited before the action it records, so the entry exists before anything acts on the input.
+    Never raises: the writers log a failure loudly and return None, and this catches what the
+    thread hand-off itself could throw — a journal fault never fails the user's turn."""
+    try:
+        await asyncio.to_thread(writer, *args, **kwargs)
+    except Exception:  # noqa: BLE001
+        logger.error("[input_journal] WRITE FAILED — could not hand the write to a thread",
+                     exc_info=True)
+
+
+def _journal_origin(role: str | None) -> str:
+    """A signed-in person ("user" or "admin" role) is the user; anything else is a service."""
+    return "user" if role in ("user", "admin") else "service"
+
+
+@contextlib.asynccontextmanager
+async def _journal_outcome(persona: str, writer, kind: str, fields: dict):
+    """Journal a tap or card answer once its outcome is known — `status` "ok", or "refused: …"
+    with the reason the app was given — so a refused tap never reads as one that took effect
+    (Fable review, 12-16). Written whatever happens, including an unexpected error."""
+    status = "error"
+    try:
+        yield
+        status = "ok"
+    except HTTPException as e:
+        status = f"refused: {e.detail}"
+        raise
+    finally:
+        await _journal(writer, persona, kind, status=status, **fields)
+
+
+def _task_what(task_id: str, proposal_id: str | None) -> dict:
+    """What a tap was on, by its own words: the task's title, or the proposal's. A task id is
+    random and names nothing once the ledger it lived in is lost. Never raises."""
+    try:
+        from tools.obligations import _find, _load, pending_proposals
+        if proposal_id:
+            for p in pending_proposals():
+                if p.get("proposal_id") == proposal_id:
+                    return {"what": p.get("what"), "proposed_for": p.get("task_id")}
+            return {}
+        task = _find(_load(), task_id) if task_id else None
+        return {"what": task.get("what")} if task else {}
+    except Exception:  # noqa: BLE001
+        logger.warning("[input_journal] could not name the tapped task", exc_info=True)
+        return {}
+
+
 def _log_conversation(user_input: str, response: str, agent: str, persona: str | None,
                       proactive: bool = False) -> None:
     """Append a verbatim exchange to the daily conversation log."""
@@ -1036,7 +1090,11 @@ async def _revive_attachments(persona: str, user_input: str,
 
 
 async def _forget_attachments(ids: list[str]) -> None:
-    """Drop index rows for files the disk sweep has already deleted."""
+    """Drop index rows for files the disk sweep has already deleted.
+
+    No caller since Mark 3 step 0 removed the attachment expiry (plan § 4). Kept, not deleted:
+    a deletion path for attachments, when one is built, removes the index row the same way and
+    must tombstone the file's `attachment` journal entry alongside it."""
     if not ids:
         return
     async with aiosqlite.connect(DB_PATH) as db:
@@ -1147,6 +1205,8 @@ async def session(req: SessionRequest, request: Request) -> SessionResponse:
         raise HTTPException(status_code=400, detail="Input is empty.")
     persona = request_persona(request, req.persona)
     _refuse_side_door(request, persona, req.agent)
+    await _journal(input_journal.chat, persona, req.input, via="session",
+                   origin=_journal_origin(request.state.identity.role))
     try:
         agent = req.agent
         history = _session_history.setdefault(persona, []) if agent == "coordinator" else None
@@ -1190,6 +1250,8 @@ async def session_stream(req: SessionRequest, request: Request):
 
     persona = request_persona(request, req.persona)
     _refuse_side_door(request, persona, req.agent)
+    await _journal(input_journal.chat, persona, req.input, via="session_stream",
+                   origin=_journal_origin(request.state.identity.role))
     history = _session_history.setdefault(persona, [])
 
     async def sse_generator():
@@ -1375,7 +1437,10 @@ async def interview_status(request: Request, persona: str | None = None) -> dict
 async def interview_pause(req: InterviewRequest, request: Request) -> dict:
     """*Finish later*: her next message goes to Metatron as usual; nothing is lost."""
     persona = request_persona(request, req.persona)
-    if not interview_mod.pause(persona):
+    paused = interview_mod.pause(persona)
+    await _journal(input_journal.tap, persona, "interview_pause", status="ok" if paused else
+                   "refused: no active interview")
+    if not paused:
         raise HTTPException(status_code=409, detail="There is no active interview to pause.")
     await _broadcast_interview_status(persona)
     return {"status": "paused"}
@@ -1387,7 +1452,10 @@ async def interview_resume(req: InterviewRequest, request: Request,
     """*Continue setting up*: active again, and the interviewer picks up where coverage says
     things stand — it speaks first, so she is not left wondering what to say."""
     persona = request_persona(request, req.persona)
-    if not interview_mod.resume(persona):
+    resumed = interview_mod.resume(persona)
+    await _journal(input_journal.tap, persona, "interview_resume", status="ok" if resumed else
+                   "refused: no paused interview")
+    if not resumed:
         raise HTTPException(status_code=409, detail="There is no paused interview to resume.")
     await _broadcast_interview_status(persona)
     # After the response, not a loose task: the chip answers at once, and the turn is owned
@@ -1445,6 +1513,8 @@ async def consents_grant(scope: str, req: ConsentGrant, request: Request) -> dic
     if req.text_version != consent.CURRENT_VERSIONS[scope]:
         raise HTTPException(status_code=409, detail="That notice has changed — please read it again.")
     rec = await asyncio.to_thread(consent.grant, scope, persona_key, req.text_version)
+    await _journal(input_journal.control, persona_key, "consent_granted", scope=scope,
+                   text_version=req.text_version, granted_at=rec["granted_at"])
     return {"scope": scope, "granted_at": rec["granted_at"]}
 
 
@@ -1461,6 +1531,14 @@ def _withdraw_blocking(scope: str, persona: str) -> dict:
             # Review P2: withdrawal removes what was learned, not just future learning.
             from tools.tone import forget_tone_profiles
             effect["profiles_removed"] = forget_tone_profiles(persona)
+    # The input journal (Mark 3 plan § 4): a withdrawal is a control entry, so a revert leaves
+    # out what she took back. Tone profiles are learned from sent mail the journal never holds,
+    # so the tombstone matches nothing today; it records the deletion a revert must apply.
+    input_journal.control(persona, "consent_withdrawn", scope=scope, **effect)
+    if scope == "tone_profile":
+        input_journal.tombstone(persona, reason="tone_profile_withdrawn", channel="tone",
+                                everything_in_channel=True,
+                                profiles_removed=effect.get("profiles_removed"))
     return effect
 
 
@@ -1504,14 +1582,21 @@ async def connections_google(req: GoogleConnectRequest, request: Request) -> dic
     if not consent.is_granted("correspondence_read", persona_key):
         raise HTTPException(status_code=403,
                             detail="Please read and accept the permission screen first.")
-    return await asyncio.to_thread(connect_google, persona_key, req.address, req.app_password)
+    result = await asyncio.to_thread(connect_google, persona_key, req.address, req.app_password)
+    # The address and the outcome only — never the password (it reaches credentials.yaml alone).
+    await _journal(input_journal.control, persona_key, "google_connect", address=req.address,
+                   ok=bool((result or {}).get("ok")), step=(result or {}).get("step"))
+    return result
 
 
 @app.delete("/connections/google")
 async def connections_google_delete(request: Request, persona: str | None = None) -> dict:
     from core.connections import disconnect_google
     persona_key = request_persona(request, persona)
-    return await asyncio.to_thread(disconnect_google, persona_key)
+    result = await asyncio.to_thread(disconnect_google, persona_key)
+    await _journal(input_journal.control, persona_key, "google_disconnect",
+                   ok=bool((result or {}).get("ok")), step=(result or {}).get("step"))
+    return result
 
 
 # Sockets opened but not yet past their auth frame. Far above what Mike and Iva's devices
@@ -1714,6 +1799,17 @@ async def websocket_endpoint(websocket: WebSocket, persona: str | None = None) -
                 # no chunk broadcast — and a reply of exactly [HOLD] is recorded nowhere.
                 nudge = proactive and bool(data.get("nudge"))
                 source = normalise_turn_source(data.get("source"))
+                # The input journal (Mark 3 plan § 4): the user's own message, verbatim, before
+                # the turn runs. A proactive turn's words are the scheduler's, not the user's —
+                # but only a service token's: `proactive` is the client's own flag, and a user's
+                # client setting it must not keep her words out of the journal (Fable review).
+                # A resend of an answered or in-flight id returned above, so is not re-recorded;
+                # one after a restart is, and the reader de-duplicates on the exchange id.
+                if not (proactive and identity.role == "service"):
+                    await _journal(input_journal.chat, persona_key, user_input,
+                                   exchange_id=exchange_id, source=source,
+                                   attachments=[a["id"] for a in attached], via="ws",
+                                   origin=_journal_origin(identity.role))
                 # Files the user sent in an earlier turn and is now pointing back at.
                 # These go to the model but not to the client or the exchange row:
                 # the user did not attach them to this message, so a chip under it
@@ -1977,8 +2073,18 @@ def _approve_and_execute(token: str, persona: str) -> dict | None:
     wrapping the `to_thread` call instead would leave this thread unscoped.
     """
     from core.persona import persona_scope
-    from tools.confirm import approve, execute
+    from tools.confirm import _load, approve, execute
     with persona_scope(persona):
+        # The input journal, BEFORE it is carried out: what the card said and what it will do —
+        # its arguments, minus any coordinate or secret. An email sent and then a crash still
+        # leaves the approval on record; the outcome follows as `approve_result`.
+        pending = _load(persona).get(token)
+        if pending:
+            input_journal.card(persona, "approve",
+                               token_fp=input_journal.token_fingerprint(token),
+                               action=pending.get("action"),
+                               description=pending.get("description"),
+                               args=input_journal.safe_args(pending.get("args")))
         if not approve(token):
             return None
         return execute(token)
@@ -2009,7 +2115,18 @@ async def confirm_action(req: ConfirmRequest, request: Request) -> dict:
     client rather than anything that can reach the port.
     """
     persona_key = request_persona(request, req.persona)
-    outcome = await asyncio.to_thread(_approve_and_execute, req.token, persona_key)
+    outcome = None
+    try:
+        outcome = await asyncio.to_thread(_approve_and_execute, req.token, persona_key)
+    finally:
+        # The input journal: the tap, what the card said and what happened — journaled even if
+        # carrying it out raised, because the approval itself was recorded before execute().
+        o = outcome or {}
+        await _journal(input_journal.card, persona_key, "approve_result",
+                       token_fp=input_journal.token_fingerprint(req.token),
+                       action=o.get("action"),
+                       status=(o.get("status") if outcome is not None else "unknown_or_failed"),
+                       message=o.get("message"))
     if outcome is None:
         raise HTTPException(status_code=404,
                             detail="No such pending action, or it has expired.")
@@ -2074,6 +2191,12 @@ async def decline_action(req: ConfirmRequest, request: Request) -> dict:
     """
     persona_key = request_persona(request, req.persona)
     record = await asyncio.to_thread(_decline, req.token, persona_key)
+    r = record or {}
+    await _journal(input_journal.card, persona_key, "decline",
+                   token_fp=input_journal.token_fingerprint(req.token), action=r.get("action"),
+                   description=r.get("description"),
+                   args=input_journal.safe_args(r.get("args")),
+                   status="declined" if record is not None else "unknown")
     if record is None:
         raise HTTPException(status_code=404,
                             detail="No such pending action, or it has expired.")
@@ -2264,6 +2387,24 @@ async def tasks_act(req: TaskActRequest, request: Request) -> dict:
     """A tap: done / skipped / dismissed on a task, or accepting a correspondence proposal."""
     from tools.obligations import act_from_app, resolve_proposal
     persona_key = request_persona(request, req.persona)
+    # The input journal: every field the app or the notification sent, verbatim, with what the
+    # tap was on (a task id alone names nothing once the ledger is lost) and whether it took
+    # effect. Accepting a proposal is a card answer; anything else is a tap.
+    what = await asyncio.to_thread(_task_call, persona_key, _task_what, req.task_id,
+                                   req.proposal_id)
+    if req.proposal_id:
+        journal = (input_journal.card, "accept_proposal",
+                   {"proposal_id": req.proposal_id, "task_id": req.task_id, **what})
+    else:
+        journal = (input_journal.tap, "task_act",
+                   {"task_id": req.task_id, "action": req.action, "reason": req.reason,
+                    "followup": req.followup, "confirmed": req.confirmed, **what})
+    async with _journal_outcome(persona_key, *journal):
+        return await _tasks_act_inner(req, persona_key, act_from_app, resolve_proposal)
+
+
+async def _tasks_act_inner(req: TaskActRequest, persona_key: str, act_from_app,
+                           resolve_proposal) -> dict:
     if req.proposal_id:
         result = await asyncio.to_thread(_task_call, persona_key, resolve_proposal,
                                          req.proposal_id, True)
@@ -2328,9 +2469,13 @@ async def tasks_proposals(request: Request, persona: str | None = None) -> dict:
 async def tasks_proposal_decline(req: ProposalDeclineRequest, request: Request) -> dict:
     """"Not now": the task stays open and that message is never offered again for it."""
     from tools.obligations import resolve_proposal
-    result = await asyncio.to_thread(_task_call, request_persona(request, req.persona),
-                                     resolve_proposal, req.proposal_id, False)
-    return _task_result(result)
+    persona_key = request_persona(request, req.persona)
+    what = await asyncio.to_thread(_task_call, persona_key, _task_what, "", req.proposal_id)
+    async with _journal_outcome(persona_key, input_journal.card, "decline_proposal",
+                                {"proposal_id": req.proposal_id, **what}):
+        result = await asyncio.to_thread(_task_call, persona_key,
+                                         resolve_proposal, req.proposal_id, False)
+        return _task_result(result)
 
 
 # ---------------------------------------------------------------------------
@@ -2438,6 +2583,9 @@ async def whatsapp_device_pair(req: DevicePairRequest, request: Request) -> dict
     """Mint this phone's device token. Shown once; the app hands it to native code (plan P5)."""
     persona_key = _require_person(request, req.persona)
     device_id, token = await asyncio.to_thread(auth.issue_device_token, persona_key, req.label)
+    # Never the token: the device's id and the user's label for it.
+    await _journal(input_journal.control, persona_key, "whatsapp_device_pair",
+                   device_id=device_id, label=req.label)
     return {"device_id": device_id, "token": token}
 
 
@@ -2451,6 +2599,8 @@ async def whatsapp_devices(request: Request, persona: str | None = None) -> dict
 async def whatsapp_device_revoke(req: DeviceRevokeRequest, request: Request) -> dict:
     persona_key = _require_person(request, req.persona)
     ok = await asyncio.to_thread(auth.revoke_device, persona_key, req.device_id)
+    await _journal(input_journal.control, persona_key, "whatsapp_device_revoke",
+                   device_id=req.device_id, ok=bool(ok))
     if not ok:
         raise HTTPException(status_code=404, detail="No such device, or already revoked.")
     # Any successful revoke → the phone's run report and its onset state go too, so a deliberate
@@ -2635,6 +2785,9 @@ async def push_fcm_register(req: FcmToken, request: Request) -> dict:
     persona_key = request_persona(request, req.persona)
     if req.last_error:
         await asyncio.to_thread(note_phone_failure, persona_key, req.last_error)
+        # A phone signal, verbatim (content-free: "reason|id8|at"). Never the FCM token.
+        await _journal(input_journal.phone, persona_key, "push_fetch_error",
+                       {"last_error": req.last_error[:200]})
     return {"status": await asyncio.to_thread(save_fcm_token, req.token, persona_key)}
 
 
@@ -2669,9 +2822,13 @@ async def tasks_remind(req: RemindRequest, request: Request) -> dict:
     """'Not yet' → 'remind me in …' on a notification: the plan re-raises the task then."""
     from tools.day_plan import remind_later
     persona_key = request_persona(request, req.persona)
-    result = await asyncio.to_thread(remind_later, req.task_id, req.minutes, persona_key,
-                                     req.when)
-    return _task_result(result)
+    what = await asyncio.to_thread(_task_call, persona_key, _task_what, req.task_id, None)
+    async with _journal_outcome(persona_key, input_journal.tap, "remind_later",
+                                {"task_id": req.task_id, "minutes": req.minutes,
+                                 "when": req.when, **what}):
+        result = await asyncio.to_thread(remind_later, req.task_id, req.minutes, persona_key,
+                                         req.when)
+        return _task_result(result)
 
 
 def _feedback_blocking(persona: str) -> str:
@@ -2691,7 +2848,9 @@ async def feedback(request: Request, persona: str | None = None) -> dict:
 
     It used to name no persona and resolve whatever identity another thread happened to be
     serving (plan § 3.3) — a tap could be filed against the wrong person."""
-    result = await asyncio.to_thread(_feedback_blocking, request_persona(request, persona))
+    persona_key = request_persona(request, persona)
+    await _journal(input_journal.tap, persona_key, "missed_the_mark")
+    result = await asyncio.to_thread(_feedback_blocking, persona_key)
     return {"status": result}
 
 
@@ -2787,10 +2946,6 @@ def _transcribe_blocking(audio_bytes: bytes, persona: str) -> dict:
     WebSocket pings. A second voice message sent during the first transcription
     got "Failed to fetch" from a server that was running but unable to answer.
     """
-    import json as _json
-    import subprocess as _subprocess
-    import numpy as _np
-
     ts = datetime.now().strftime("%H-%M-%S")
     # Each persona's recordings in its own tree (plan § 4.3). Mike's older recordings stay
     # in the global data/audio/ they were written to — nothing reads that folder, and
@@ -2801,6 +2956,21 @@ def _transcribe_blocking(audio_bytes: bytes, persona: str) -> dict:
     audio_path = date_dir / f"{ts}.webm"
     with open(audio_path, "wb") as f:
         f.write(audio_bytes)
+    try:
+        return _transcribe_saved(audio_bytes, audio_path, date_dir, ts, persona)
+    except Exception as exc:
+        # The recording is kept, so it is journaled even when it could not be transcribed.
+        detail = exc.detail if isinstance(exc, HTTPException) else type(exc).__name__
+        input_journal.voice(persona, "", audio_file=str(audio_path), error=str(detail))
+        raise
+
+
+def _transcribe_saved(audio_bytes: bytes, audio_path: Path, date_dir: Path, ts: str,
+                      persona: str) -> dict:
+    """Decode and transcribe a recording already saved at `audio_path` (see above)."""
+    import json as _json
+    import subprocess as _subprocess
+    import numpy as _np
 
     # Decode from the bytes already in memory — no disk round-trip.
     try:
@@ -2845,6 +3015,9 @@ def _transcribe_blocking(audio_bytes: bytes, persona: str) -> dict:
             "transcript": transcript,
         }, f, ensure_ascii=False, indent=2)
 
+    # The input journal: the transcript verbatim, pointing at the recording. What she sends
+    # after reading it back arrives on /ws as its own chat entry.
+    input_journal.voice(persona, transcript, audio_file=str(audio_path))
     return {"transcript": transcript}
 
 
@@ -2907,13 +3080,12 @@ async def upload_attachment(request: Request, file: UploadFile = File(...),
         None, attachments_mod.save, persona_key, data, file.filename or "", mime
     )
     await _insert_attachment(record)
+    await _journal(input_journal.attachment, persona_key, record,
+                   hashlib.sha256(data).hexdigest())
 
-    # Expire the store on the way past. This is the only thing that deletes an
-    # attachment, and it runs here — at a write — rather than as a scheduled job:
-    # the moment the store grows is the moment a sweep has something to collect,
-    # and it needs no new daily job to be registered or kept alive.
-    expired = await loop.run_in_executor(None, attachments_mod.sweep_expired, persona_key)
-    await _forget_attachments(expired)
+    # No expiry sweep here since Mark 3 step 0 (plan § 4): attachments are part of what the
+    # input journal guarantees, so the 30-day deletion that ran at every upload is gone.
+    # core/attachments.py RETENTION_SECONDS is None and sweep_expired() deletes nothing.
 
     return _public_attachments([record])[0]
 

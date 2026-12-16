@@ -11,6 +11,8 @@ Plan: archive/plans/multi_user_accounts_plan_2026-10-26.md § 4.4.
     .venv/bin/python scripts/accounts.py purge <u>     # Mike at a terminal ONLY — see cmd_purge
     .venv/bin/python scripts/accounts.py seed-consent mike --scopes correspondence_read,tone_profile \\
         --evidence "Mike's rulings 2026-08-26, 2026-08-28"
+    .venv/bin/python scripts/accounts.py seed-consent <p> --scopes base_configuration,... \\
+        --text-version v2 --evidence "..."     # the v2 texts, registered at the save point
 
 Claude Code runs it over `gcloud compute ssh … --tunnel-through-iap`, the path deploy.sh
 already uses. **Account changes go over SSH, never HTTP**, so the server has no endpoint
@@ -153,6 +155,15 @@ def cmd_approve(args) -> int:
     if status == "pending":
         accounts.update(entry["username"], status="active")
         _say("account → active", "done")
+        # The input journal (Mark 3 plan § 4): what she gave at sign-up — the name to call her
+        # by, her city and timezone, and the notice she accepted — written now, the first moment
+        # her data tree exists. Never the password. Once only: a re-run is not a new sign-up.
+        from tools import input_journal
+        input_journal.control(entry["username"], "signed_up",
+                              display_name=entry.get("display_name"), city=entry.get("city"),
+                              timezone=entry.get("timezone"),
+                              consents=entry.get("consents"),
+                              requested_at=entry.get("created_at"))
     else:
         _say("account already active (finishing a half-done approval)", "exists")
     if not args.no_scheduler:
@@ -321,10 +332,23 @@ def cmd_purge(args) -> int:
 
 
 def cmd_seed_consent(args) -> int:
+    """Register a permission given outside the app (Mike's rulings; a verbal yes to Mike).
+
+    `--text-version` names the text accepted — `v2` at the Mark 3 save point (plan § 4), where
+    both users' acceptance of the v2 texts is registered directly. A scope already live under
+    that same version is left alone; a live record on an older text gets a new record beside it.
+    Each registration is a control entry in the user's input journal."""
+    from tools import input_journal
     scopes = [s.strip() for s in args.scopes.split(",") if s.strip()]
     for scope in scopes:
-        rec = consent.grant(scope, args.persona, text_version="ruling", evidence=args.evidence)
-        _say(f"{args.persona}: {scope} (granted {rec['granted_at']})", "ok")
+        rec = consent.grant(scope, args.persona, text_version=args.text_version,
+                            evidence=args.evidence)
+        new = rec.get("evidence") == args.evidence and rec.get("text_version") == args.text_version
+        input_journal.control(args.persona, "consent_registered", scope=scope,
+                              text_version=args.text_version, evidence=args.evidence,
+                              granted_at=rec["granted_at"])
+        _say(f"{args.persona}: {scope} {rec.get('text_version')} (granted {rec['granted_at']})",
+             "ok" if new else "already")
     return 0
 
 
@@ -357,6 +381,8 @@ def main() -> int:
     p.add_argument("persona")
     p.add_argument("--scopes", required=True)
     p.add_argument("--evidence", required=True)
+    p.add_argument("--text-version", default="ruling",
+                   help='the text accepted, e.g. "v2"; "ruling" for a ruling with no text')
     p.set_defaults(fn=cmd_seed_consent)
     args = ap.parse_args()
     try:

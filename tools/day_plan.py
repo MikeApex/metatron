@@ -326,6 +326,7 @@ def refresh_snapshot(persona: str | None = None) -> dict:
     with _locked(persona):
         state = _load_state(persona)
         snap = state.get("snapshot") or {}
+        previous = None if snap.get("fetched_at") is None else dict(snap)
         if got.get("error"):
             snap.update(error=got["error"], failed_at=_now().isoformat(timespec="seconds"))
         else:
@@ -334,9 +335,69 @@ def refresh_snapshot(persona: str | None = None) -> dict:
         state["snapshot"] = snap
         state.pop("calendar_dirty", None)
         _write_json(_state_path(persona), state)
+    if not got.get("error") and got.get("discovery") != "not_connected":
+        _journal_calendar_changes(persona, previous, snap)
     _log("snapshot", persona, ok=not got.get("error"),
          events=len(got.get("events") or []), ms=int((_time.monotonic() - t0) * 1000))
     return got
+
+
+_CAL_FIELDS = ("uid", "title", "start", "end", "location", "all_day", "calendar_ids")
+
+
+def _calendar_changes(previous: dict | None, current: dict) -> dict:
+    """What changed between two snapshots, by occurrence key (`uid@start`).
+
+    The snapshot covers a rolling window (today to the day after tomorrow), so an occurrence that
+    simply ages out of the front is not a removal, and one first seen because the window reached
+    it is `in_view`, not `added` — a reader can tell a real change from the window moving."""
+    def keyed(snap: dict | None) -> dict:
+        return {e.get("key"): e for e in (snap or {}).get("events") or [] if e.get("key")}
+
+    def slim(e: dict) -> dict:
+        return {k: e.get(k) for k in _CAL_FIELDS}
+
+    old, new = keyed(previous), keyed(current)
+    old_day = (previous or {}).get("day") or ""
+    old_end = ""
+    if old_day:
+        try:
+            old_end = (date.fromisoformat(old_day) + timedelta(days=2)).isoformat()
+        except ValueError:
+            old_end = ""
+    new_day = current.get("day") or ""
+    added, in_view, removed, changed = [], [], [], []
+    for k, e in new.items():
+        if k in old:
+            before, after = slim(old[k]), slim(e)
+            if before != after:
+                changed.append({"before": before, "after": after})
+        elif previous is None or not old_end or str(e.get("start") or "") < old_end:
+            added.append(slim(e))
+        else:
+            in_view.append(slim(e))
+    for k, e in old.items():
+        if k not in new and str(e.get("end") or e.get("start") or "") > new_day:
+            removed.append(slim(e))
+    return {k: v for k, v in (("added", added), ("in_view", in_view), ("removed", removed),
+                              ("changed", changed)) if v}
+
+
+def _journal_calendar_changes(persona: str | None, previous: dict | None, current: dict) -> None:
+    """The input journal (Mark 3 plan § 4, D19): the calendar is a pointer — each event's CalDAV
+    uid — plus what changed. A read that changed nothing writes nothing."""
+    try:
+        changes = _calendar_changes(previous, current)
+    except Exception:  # noqa: BLE001 — the journal never costs the refresh
+        logger.error("[input_journal] WRITE FAILED — calendar diff for persona=%r", persona,
+                     exc_info=True)
+        return
+    if not changes:
+        return
+    from tools import input_journal
+    input_journal.calendar(persona, changes, window={
+        "day": current.get("day"), "previous_day": (previous or {}).get("day"),
+        "first_read": previous is None})
 
 
 def _snapshot_age_minutes(state: dict) -> float | None:

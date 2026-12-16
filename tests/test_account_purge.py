@@ -39,8 +39,9 @@ def _sandbox() -> Path:
     """A repo copy with one approved-then-disabled account, `zz_gone`, and a bystander's data
     beside it in every shared store — `mike` in push, `zz_stays` in the conversation DB."""
     box = Path(tempfile.mkdtemp(dir=TMP))
+    # tools/input_journal.py since Mark 3 step 0: approve journals what she gave at sign-up.
     for rel in ("core/accounts.py", "core/consent.py", "core/persona.py", "core/push.py",
-                "scripts/accounts.py", "scripts/new_persona.sh"):
+                "tools/input_journal.py", "scripts/accounts.py", "scripts/new_persona.sh"):
         (box / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / rel, box / rel)
     shutil.copytree(ROOT / "config" / "templates", box / "config" / "templates")

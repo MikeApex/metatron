@@ -44,8 +44,13 @@ TEXT_DIR = Path(__file__).parent.parent / "config" / "consent"
 
 # The version the app shows now. Changing a text means adding a new file and bumping this —
 # never editing a shipped one, or a record would point at words its holder never read.
-CURRENT_VERSIONS = {"base_configuration": "v1", "correspondence_read": "v1",
-                    "tone_profile": "v1"}
+#
+# v2 (Mark 3 step 0, D48/D57, approved by Mike 12-16): each text says what a deletion does and
+# names the copies that may still hold it, by kind. Bumping this re-asks nobody: the version is
+# compared only at sign-up and at a grant (core/server.py `register`, `consents_grant`), and a
+# live v1 record still grants its scope. The in-app re-consent prompt is phase 6's (plan § 4).
+CURRENT_VERSIONS = {"base_configuration": "v2", "correspondence_read": "v2",
+                    "tone_profile": "v2"}
 
 # What the app may grant and withdraw through /consents. base_configuration is given at
 # sign-up and lives with the account; contact_enrichment is not built (its build adds it).
@@ -129,14 +134,21 @@ def is_granted(scope: str, persona: str) -> bool:
 
 
 def grant(scope: str, persona: str, text_version: str, evidence: str | None = None) -> dict:
-    """Record a permission. Idempotent: a scope already granted returns its live record."""
+    """Record a permission. Idempotent for the same text: a scope already granted under
+    `text_version` returns its live record.
+
+    Granted under a different text — accepting v2 over a live v1 — appends a new record and
+    leaves the old one as it is, so the history shows both acceptances (consent drafts § 5 item
+    4). `current()` reads the newest live record. Before step 0 this returned the live v1 record
+    for any version, so registering a v2 acceptance would have written nothing."""
     if scope not in SCOPES:
         raise ValueError(f"unknown consent scope {scope!r}")
     path = _path(persona)
     with _locked(path):
         data = _read(path)
         for r in reversed(data["records"]):
-            if r.get("scope") == scope and not r.get("withdrawn_at"):
+            if (r.get("scope") == scope and not r.get("withdrawn_at")
+                    and r.get("text_version") == text_version):
                 return r
         rec = {"scope": scope, "granted_at": _now(), "text_version": text_version,
                "withdrawn_at": None}
