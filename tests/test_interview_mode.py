@@ -29,6 +29,7 @@ from core import accounts, auth, interview, persona as persona_mod  # noqa: E402
 from core import orchestrator, server  # noqa: E402
 
 from core import trace as trace_mod  # noqa: E402
+from tools import capture as capture_mod  # noqa: E402
 
 _tmp = Path(tempfile.mkdtemp(prefix="metatron-interview-"))
 CONSENT = {"scope": "base_configuration", "text_version": "v1"}
@@ -64,6 +65,10 @@ _PATCHES = [
     (orchestrator, "_run_single_agent", _fake_single_agent),
     (orchestrator, "_spend_gate", lambda: None),
     (server, "run_pipeline_session_stream", _fake_pipeline),
+    # An interviewer turn also starts the capture extractor on a background thread, which
+    # calls a model; it is not under test here, and a thread that outlives this file's stubs
+    # would make a real call (plan 1.2, 2026-12-16). So no capture job starts.
+    (capture_mod, "start", lambda *a, **k: None),
 ]
 _SAVED: list = []
 
@@ -100,10 +105,31 @@ def _new_user(name: str) -> str:
     return auth.issue_token(persona=name, role="user", cred_version=entry["cred_version"])
 
 
+def _recv(ws, timeout: float = 15.0) -> dict:
+    """ws.receive_json() with a deadline. The TestClient's receive blocks forever, so a
+    message that never comes hung the whole one-process suite (plan 1.2, 2026-12-16)
+    instead of failing this file; the reader thread is a daemon and dies with the process."""
+    box: dict = {}
+
+    def _read():
+        try:
+            box["msg"] = ws.receive_json()
+        except BaseException as exc:  # noqa: BLE001 — surfaced below
+            box["exc"] = exc
+    t = threading.Thread(target=_read, daemon=True)
+    t.start()
+    t.join(timeout)
+    if "exc" in box:
+        raise box["exc"]
+    if "msg" not in box:
+        raise AssertionError(f"no websocket message within {timeout:.0f}s")
+    return box["msg"]
+
+
 def _drain(ws, until: str, limit: int = 20) -> list[dict]:
     seen = []
     for _ in range(limit):
-        msg = ws.receive_json()
+        msg = _recv(ws)
         seen.append(msg)
         if msg.get("type") == until:
             return seen
@@ -113,7 +139,7 @@ def _drain(ws, until: str, limit: int = 20) -> list[dict]:
 def _connect(token: str):
     ws = client.websocket_connect("/ws").__enter__()
     ws.send_json({"type": "auth", "token": token})
-    assert ws.receive_json()["type"] == "auth_ok"
+    assert _recv(ws)["type"] == "auth_ok"
     return ws
 
 
@@ -429,7 +455,7 @@ def test_server_holds_a_proactive_turn_during_the_interview():
     calls, pipe = len(CALLS), len(PIPELINE_CALLS)
     with client.websocket_connect("/ws?persona=zz_backstop") as ws:
         ws.send_json({"type": "auth", "token": auth.issue_token()})
-        assert ws.receive_json()["type"] == "auth_ok"
+        assert _recv(ws)["type"] == "auth_ok"
         ws.send_json({"type": "send", "exchange_id": "bk-1", "input": "Morning brief.",
                       "proactive": True})
         frames = [f for f in _drain(ws, "held") if f.get("exchange_id") == "bk-1"]

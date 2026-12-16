@@ -89,8 +89,12 @@ def _():
     t = _id(O.open_task("Arrange school visits", kind="deadline"))
     O.update_task(t, "done", evidence="all three booked")
     idx = O.consult_index()
-    for later in ("Meridian Primary School Visit (Nov 3, 2026)",
-                  "School visit at John Ball on 12 November",
+    # The live dates were future when written (10-24) and went past on 11-03 and 11-12, which
+    # failed this check for a reason it is not about. Dated relative to today instead, in the
+    # same three shapes: month-day-year, day-month with no year, and ISO.
+    ahead = TODAY + timedelta(days=18)
+    for later in (f"Meridian Primary School Visit ({ahead:%b} {ahead.day}, {ahead.year})",
+                  f"School visit at John Ball on {ahead.day} {ahead:%B}",
                   "school visits 2099-01-15"):
         assert O.annotate(later, idx) == later, later
     assert f"[looks like task {t}" in O.annotate("Arrange the school visits", idx)

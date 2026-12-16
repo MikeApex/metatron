@@ -53,6 +53,22 @@ if not _ALLOW:
         os.environ[_k] = ""
     os.environ["HF_HUB_OFFLINE"] = "1"
     os.environ["TRANSFORMERS_OFFLINE"] = "1"
+    # (2026-12-16, plan 1.2) Two holes the blanks above leave open in CHILD processes:
+    #  - Application Default Credentials. With GOOGLE_APPLICATION_CREDENTIALS blank,
+    #    google.auth falls back to gcloud's ADC file, which exists on the development Mac.
+    #    CLOUDSDK_CONFIG at an empty directory hides it.
+    #  - No socket guard. tests/support/netguard/ holds a sitecustomize.py that every child
+    #    Python imports at startup from PYTHONPATH; it refuses what the guard below refuses
+    #    and logs each refusal to METATRON_NETGUARD_LOG, which the summary reports.
+    import tempfile as _tempfile
+    from pathlib import Path as _Path
+    _guard_tmp = _Path(_tempfile.mkdtemp(prefix="metatron_netguard_"))
+    (_guard_tmp / "gcloud").mkdir()
+    os.environ["CLOUDSDK_CONFIG"] = str(_guard_tmp / "gcloud")
+    os.environ["METATRON_NETGUARD_LOG"] = str(_guard_tmp / "child_refusals.log")
+    _netguard_dir = str(_Path(__file__).resolve().parent / "support" / "netguard")
+    os.environ["PYTHONPATH"] = os.pathsep.join(
+        p for p in (_netguard_dir, os.environ.get("PYTHONPATH", "")) if p)
 
 
 # -- 2. the socket guard -----------------------------------------------------------------
@@ -84,10 +100,30 @@ def _refusal(address) -> str | None:
     return None
 
 
+_COLLECTING: list[str] = []      # the test file being imported, while it is
+
+
+def _where() -> str:
+    """Which test asked, so a refusal names its caller (plan 1.2, 2026-12-16)."""
+    import threading
+    import traceback
+    current = os.environ.get("PYTEST_CURRENT_TEST")
+    who = (current.rsplit(" (", 1)[0] if current
+           else f"{_COLLECTING[-1]} (at import)" if _COLLECTING else "outside any test")
+    # The innermost repository frame, and the thread: a background thread left running by an
+    # earlier test is reported under whichever test happens to be running when it connects.
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    frames = [f for f in traceback.extract_stack()[:-3]
+              if f.filename.startswith(here) and "conftest.py" not in f.filename]
+    via = f", via {os.path.relpath(frames[-1].filename, here)}:{frames[-1].lineno}" if frames else ""
+    thread = threading.current_thread().name
+    return f"{who}{via}" + ("" if thread == "MainThread" else f", on thread {thread!r}")
+
+
 def _guarded_connect(self, address):
     why = _refusal(address)
     if why:
-        _REFUSED.append(why)
+        _REFUSED.append(f"{why} — by {_where()}")
         raise NetworkRefused(f"test-suite network guard refused {why} (tests/conftest.py)")
     return _real_connect(self, address)
 
@@ -95,7 +131,7 @@ def _guarded_connect(self, address):
 def _guarded_connect_ex(self, address):
     why = _refusal(address)
     if why:
-        _REFUSED.append(why)
+        _REFUSED.append(f"{why} — by {_where()}")
         raise NetworkRefused(f"test-suite network guard refused {why} (tests/conftest.py)")
     return _real_connect_ex(self, address)
 
@@ -103,7 +139,7 @@ def _guarded_connect_ex(self, address):
 def _guarded_create_connection(address, *args, **kwargs):
     why = _refusal(address)
     if why:
-        _REFUSED.append(why)
+        _REFUSED.append(f"{why} — by {_where()}")
         raise NetworkRefused(f"test-suite network guard refused {why} (tests/conftest.py)")
     return _real_create_connection(address, *args, **kwargs)
 
@@ -146,6 +182,28 @@ def pytest_configure(config):
 # changed. Real `test_*` functions are collected as usual alongside.
 
 import sys as _sys
+
+# Per-file isolation of shared state (2026-12-16, plan 1.2): tests/support/file_isolation.py
+# says why. METATRON_TEST_ISOLATION=0 turns it off, to see the leaks it is hiding.
+_ISOLATE = os.environ.get("METATRON_TEST_ISOLATION", "1") != "0"
+if _ISOLATE:
+    _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from support import file_isolation as _iso
+    _PREIMPORT_FAILED = _iso.preimport()
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_runtest_setup(item):
+    if _ISOLATE:
+        _iso.enter(item.path)
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_teardown(item, nextitem):
+    yield
+    if _ISOLATE and (nextitem is None or nextitem.path != item.path):
+        _iso.leave()
+
 
 _RESULT_ATTRS = ("_results", "RESULTS", "results", "_RESULTS")
 
@@ -195,16 +253,20 @@ class _ImportSuiteModule(pytest.Module):
 
     def _getobj(self):
         real_exit = _sys.exit
+        _COLLECTING.append(self.path.name)
 
         def _record_exit(code=0):
             self.exit_code = code
         _sys.exit = _record_exit
         try:
+            if _ISOLATE:
+                return _iso.around_import(self.path, super()._getobj)
             return super()._getobj()
         except SystemExit as e:          # `raise SystemExit` rather than sys.exit()
             raise self.CollectError(f"module raised SystemExit({e.code}) at import")
         finally:
             _sys.exit = real_exit
+            _COLLECTING.pop()
 
     def collect(self):
         items = list(super().collect())
@@ -262,12 +324,56 @@ class _MainRunItem(pytest.Item):
         return self.path, None, "[run as __main__]"
 
 
-def pytest_pycollect_makemodule(module_path, parent):
-    return _ImportSuiteModule.from_parent(parent, path=module_path)
-
-
 def pytest_terminal_summary(terminalreporter):
-    if _REFUSED:
-        terminalreporter.write_sep("-", f"network guard refused {len(_REFUSED)} connection(s)")
+    child: list[str] = []
+    log = os.environ.get("METATRON_NETGUARD_LOG")
+    if log and os.path.exists(log):
+        with open(log) as f:
+            child = [ln.strip() for ln in f if ln.strip()]
+    if _REFUSED or child:
+        terminalreporter.write_sep(
+            "-", f"network guard refused {len(_REFUSED)} connection(s) in-process, "
+                 f"{len(child)} in child processes")
         for why in sorted(set(_REFUSED)):
             terminalreporter.write_line(f"  {why}")
+        for why in sorted(set(child)):
+            terminalreporter.write_line(f"  (child) {why}")
+    elif not _ALLOW:
+        terminalreporter.write_sep("-", "network guard: no connection refused, in-process or "
+                                        "in a child process")
+    if _ISOLATE and _PREIMPORT_FAILED:
+        terminalreporter.write_line(
+            "file isolation: not imported up front (left to the first file that imports it): "
+            + ", ".join(_PREIMPORT_FAILED))
+
+
+def pytest_unconfigure(config):
+    if not _ALLOW:                      # the empty gcloud dir and the child refusal log
+        import shutil
+        shutil.rmtree(_guard_tmp, ignore_errors=True)
+
+
+# -- 4. live runners (2026-12-16, plan 1.2) -------------------------------------------------
+# tests/run_*.py are the scripts that call live models (or a live calendar); 11 of the 13
+# start with tests/support/live_gate.py. pytest.ini's python_files picks them up so they are
+# COUNTED, and each becomes one item marked `live` that `-m "not live"` deselects. The file
+# is never imported to do it: collecting a module here imports it, and deselection happens
+# only after collection, so a run_*.py collected as an ordinary module would already have
+# executed its top level. Running one through pytest takes three deliberate steps — `-m live`,
+# METATRON_ALLOW_NETWORK=1 for the guard above, METATRON_LIVE=1 for live_gate — and most need
+# arguments anyway (`python3 tests/run_x.py --persona ...` is their normal way in).
+def _is_live_runner(path) -> bool:
+    return path.name.startswith("run_") and path.suffix == ".py"
+
+
+class _LiveRunnerFile(pytest.File):
+    def collect(self):
+        item = _MainRunItem.from_parent(self, name="run as __main__ (live)")
+        item.add_marker(pytest.mark.live)
+        yield item
+
+
+def pytest_pycollect_makemodule(module_path, parent):
+    if _is_live_runner(module_path):
+        return _LiveRunnerFile.from_parent(parent, path=module_path)
+    return _ImportSuiteModule.from_parent(parent, path=module_path)

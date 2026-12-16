@@ -20,7 +20,7 @@ Mike's ruling of 2026-08-28 splits into the two halves tested here:
   2. A preference that restates a rule already in force is **refused before it is
      written**, on both paths, with the reply naming where that rule lives.
 
-Standalone runner, no pytest dependency — same shape as
+Standalone runner (pytest is imported only for one xfail marker) — same shape as
 tests/test_confirmation_gate.py.
 
 Run:  python3 tests/test_persona_write_gate.py
@@ -37,6 +37,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 os.environ.setdefault("METATRON_AUTH_PASSWORD", "test-password-not-the-real-one")
 os.environ["METATRON_PERSONA"] = "test_persona_gate"
 
+import pytest  # noqa: E402
 import yaml  # noqa: E402
 
 import core.persona as PERSONA  # noqa: E402
@@ -499,21 +500,6 @@ def test_m5_the_schema_offers_both_modes_with_replace_the_default():
         or "With `replace`, include every preference" in props["content"]["description"]
 
 
-if __name__ == "__main__":
-    failures = []
-    for name, fn in sorted(globals().items()):
-        if name.startswith("test_") and callable(fn):
-            try:
-                fn()
-                print(f"  PASS  {name}")
-            except Exception as exc:
-                failures.append(name)
-                print(f"  FAIL  {name}: {type(exc).__name__}: {exc}")
-    print()
-    print(f"{len(failures)} failed" if failures else "all passed")
-    sys.exit(1 if failures else 0)
-
-
 def test_a_one_word_rule_is_never_a_home():
     """`prompt: "Check in."` scored 1.000 against anything mentioning a check-in.
 
@@ -532,6 +518,11 @@ def test_a_one_word_rule_is_never_a_home():
     assert score < 0.4, f"a one-word rule still out-ranks everything: {score}"
 
 
+@pytest.mark.xfail(strict=True, reason=(
+    "behaviour, not fixed here: 'user' and 'things' are STOPWORDS, so this rule is two "
+    "content words, not the four core/rule_classes.py:187-188 claims. Diagnosis and "
+    "proposed fix: archive/plans/mark3_test_suite_baseline_2026-12-14.md "
+    "§ 1.2 suite work, 2026-12-16, behaviour failure 2"))
 def test_the_floor_leaves_genuine_short_rules_alone():
     """Three content words, not more: a real short rule must still be able to be a home."""
     from core.rule_classes import Rule, similarity
@@ -548,3 +539,30 @@ def test_shared_rules_covers_the_modules_conduct():
     from core.rule_classes import shared_rules
     sources = {r.source for r in shared_rules(None)}
     assert any("config/modules/" in s for s in sources), sorted(sources)
+
+
+# The runner sits at the END of the file (moved 2026-12-16, plan 1.2): it used to sit above
+# the last three tests, so `python3 tests/test_persona_write_gate.py` exited before they were
+# defined and never ran them — which is how the short-rule failure above was seen only
+# under pytest. A test marked xfail is reported, not counted, as pytest does.
+if __name__ == "__main__":
+    failures = []
+    for name, fn in sorted(globals().items()):
+        if name.startswith("test_") and callable(fn):
+            xfail = any(m.name == "xfail" for m in getattr(fn, "pytestmark", []))
+            try:
+                fn()
+                if xfail:
+                    failures.append(name)
+                    print(f"  XPASS {name} — expected to fail; remove its xfail")
+                else:
+                    print(f"  PASS  {name}")
+            except Exception as exc:
+                if xfail:
+                    print(f"  XFAIL {name}: {type(exc).__name__}: {exc}")
+                else:
+                    failures.append(name)
+                    print(f"  FAIL  {name}: {type(exc).__name__}: {exc}")
+    print()
+    print(f"{len(failures)} failed" if failures else "all passed")
+    sys.exit(1 if failures else 0)

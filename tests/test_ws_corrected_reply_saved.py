@@ -37,6 +37,16 @@ def check(name: str):
     return wrap
 
 
+_DB: list = []
+
+
+def _db_path():
+    if not _DB:
+        import tempfile
+        _DB.append(Path(tempfile.mkdtemp(prefix="ws_corrected_")) / "metatron.db")
+    return _DB[0]
+
+
 def _run(chunks: list[str]):
     import uuid
     xid = f"x-{uuid.uuid4().hex[:8]}"
@@ -64,10 +74,17 @@ def _run(chunks: list[str]):
 
     patch = {"_get_recent_exchanges": _recent, "_get_exchange": _none, "_save_exchange": _save,
              "_bind_attachments": _bind, "run_pipeline_session_stream": _fake_stream,
-             "_log_conversation": lambda *a, **k: logs.append(a[1])}
+             "_log_conversation": lambda *a, **k: logs.append(a[1]),
+             # The socket also reads recent attachments straight from the conversation
+             # database. Unredirected, that was the REAL data/conversations/metatron.db on the
+             # Mac, and the suite failed anywhere that file is absent (a fresh checkout, a
+             # worktree). A throwaway database instead (plan 1.2, 2026-12-16).
+             "DB_PATH": _db_path()}
     saved = {k: getattr(S, k) for k in patch}
     for k, v in patch.items():
         setattr(S, k, v)
+    import asyncio
+    asyncio.run(S._init_db())
     S._session_history.pop(_PERSONA, None)
     frames = []
     try:
