@@ -133,7 +133,20 @@ def _existing_home(added: list[str]) -> str:
     lower lexical agreement is not refused — a persona layer is allowed to hold a
     personal refinement of a universal rule — and still reaches `_redundancy_warning()`.
 
-    The 2026-08-18 line scores 0.86 here against `config/templates/scheduler.yaml:21`.
+    The 2026-08-18 line scores 1.00 here against the sentence of the template prompt it
+    restates ("Name it specifically rather than asking a general question.").
+
+    **It compares against what each rule states, not the paragraph** —
+    `best_restated_rule()`: the bolded lead sentence, or each sentence of a scheduler
+    prompt, with polarity and filler words dropped and inflections folded. Until
+    2026-12-16 it compared against the whole paragraph with `similarity()`, and a short
+    preference sharing two common words with any long paragraph scored over the bar:
+    "Call me by my first name." and "Keep replies under three sentences." were refused
+    as "already in force" and nothing was written, while "Stop telling me to enjoy
+    things." was written as a duplicate. The bar is still `NEAR_DUPLICATE`; the
+    quantity it is held against is now the narrower one. The daily audit keeps
+    `similarity()` over whole paragraphs, because it is ranking candidates for a human,
+    where the rationale's vocabulary is useful signal.
 
     Never raises: this runs on a write path, and a check that cannot run must not take
     the write down with it. Failing open leaves exactly the behaviour that existed
@@ -142,7 +155,7 @@ def _existing_home(added: list[str]) -> str:
     if not added:
         return ""
     try:
-        from core.rule_classes import Rule, shared_rules, similarity
+        from core.rule_classes import best_restated_rule, shared_rules
         # One home for the threshold. tools/rule_audit.py tuned it against the real
         # 2026-08-03 duplicate set; a second copy of the number here would drift.
         from tools.rule_audit import NEAR_DUPLICATE
@@ -156,19 +169,17 @@ def _existing_home(added: list[str]) -> str:
 
         shared = shared_rules(persona)
         for text in added:
-            candidate = Rule(text, "<new>", "persona")
-            best = None
-            for existing in shared:
-                score = similarity(candidate, existing)
-                if best is None or score > best[0]:
-                    best = (score, existing)
+            best = best_restated_rule(text, shared)
             if best is None or best[0] < NEAR_DUPLICATE:
                 continue
 
-            rule = best[1]
+            _score, rule, statement = best
+            quoted = rule.text[:180]
+            if statement not in quoted:
+                quoted += f' … "{statement[:180]}"'
             return (
                 f'"{text[:120]}" is already in force. It is held at '
-                f'{rule.source}:{rule.line} — "{rule.text[:180]}" — which applies '
+                f'{rule.source}:{rule.line} — "{quoted}" — which applies '
                 "without being copied into this user's file. Writing it here would give "
                 "one instruction two homes, and the copies drift apart the first time "
                 "either is edited. Nothing has been written. Tell the user the tool "

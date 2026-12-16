@@ -184,15 +184,26 @@ def similarity(a: Rule, b: Rule) -> float:
     present" rather than "is the shorter rule contained in the longer" — so it falls
     back to Jaccard, which penalises the length gap exactly as intended here and puts
     such a pair well under any usable threshold. Three, because two content words is
-    still a bare subject and a verb; genuine short rules ("Do not tell the user to
-    enjoy things" → four content words) are untouched.
+    still a bare subject and a verb. A genuine short rule can fall under the floor too:
+    "Do not tell the user to enjoy things" is **two** content words, `{tell, enjoy}`,
+    because "user" and "things" are stopwords (this docstring said four until
+    2026-12-16). Under Jaccard two such rules still match when they share both words.
+
+    This is the score `tools/rule_audit.py` ranks candidates by, over whole
+    paragraphs. The write gate in `tools/persona.py` asks a narrower question and uses
+    `best_restated_rule()` instead — see there.
     """
-    if not a.words or not b.words:
+    return _overlap(a.words, b.words)
+
+
+def _overlap(a: set[str], b: set[str]) -> float:
+    """`similarity()`'s arithmetic on two word sets, floor included."""
+    if not a or not b:
         return 0.0
-    inter = len(a.words & b.words)
-    if min(len(a.words), len(b.words)) < _OVERLAP_MIN_WORDS:
-        return inter / len(a.words | b.words)
-    return inter / min(len(a.words), len(b.words))
+    inter = len(a & b)
+    if min(len(a), len(b)) < _OVERLAP_MIN_WORDS:
+        return inter / len(a | b)
+    return inter / min(len(a), len(b))
 
 
 def contradicts(a: Rule, b: Rule) -> bool:
@@ -202,6 +213,128 @@ def contradicts(a: Rule, b: Rule) -> bool:
     contradiction, and whichever layer loads last silently wins.
     """
     return bool(NEGATIVE.search(a.text)) != bool(NEGATIVE.search(b.text))
+
+
+# ---------------------------------------------------------------------------
+# Restatement — the write gate's question, narrower than similarity()'s
+#
+# `similarity()` ranks candidates for a human over whole paragraphs, which suits the
+# daily audit. The write gate in `tools/persona.py` asks something else: *is this
+# preference already a rule, stated?* Answering that with whole paragraphs failed
+# measurably (2026-12-16, plan 1.2 § behaviour failure 2), because a short preference
+# divides by its own small word set and so scores 0.5-1.0 against any long paragraph
+# that happens to share two or three common words:
+#
+#   "Call me by my first name."            refused, "already in force" at a logistics
+#                                          rule about tracking commitments. Nothing written.
+#   "Keep replies under three sentences."  refused at a physical-health rule. Nothing written.
+#   "Never tell me to enjoy something."    refused, but citing the goals interviewer's
+#                                          "Stopping and finishing" — a three-way tie on
+#                                          never/tell/something broken by file order.
+#   "Stop telling me to enjoy things."     written: a duplicate. "telling" is not "tell".
+#
+# So the gate compares against what a rule *states* — its bolded lead sentence, or for
+# a rule without one (scheduler prompts) each of its sentences — with polarity and
+# politeness words removed and simple inflections folded. Polarity is then judged on
+# its own (`contradicts()`): a preference that negates what a rule asserts is a personal
+# override, not a restatement, and must never be told it is "already in force".
+# ---------------------------------------------------------------------------
+
+# Polarity (what `NEGATIVE` matches, as single words) and politeness/filler. Both say
+# how a preference is phrased, not what it is about: "Never tell me to enjoy something"
+# and "Do not tell the user to enjoy things" are one rule. Polarity is not lost — it is
+# checked separately in best_restated_rule().
+_RESTATEMENT_DROP = {
+    "never", "not", "no", "don't", "dont", "stop", "avoid", "drop", "without", "refrain",
+    "skip", "something", "anything", "please", "me",
+}
+
+_BOLD_LEAD = re.compile(r"^\*\*([^*]{6,}?)\*\*")
+_SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
+
+
+def _fold(word: str) -> str:
+    """A crude, deterministic suffix fold so "telling"/"tells"/"tell" are one word.
+
+    Not a stemmer and not trying to produce real words: both sides of every comparison
+    go through it, so consistency is the only property it needs. A trailing "e" and a
+    doubled final consonant are normalised after the strip, so "naming"/"name" and
+    "stopping"/"stop" meet. Every step keeps at least three letters.
+    """
+    w = word.strip("'")
+    if w.endswith("'s"):
+        w = w[:-2]
+    if w.endswith("ies") and len(w) >= 6:
+        w = w[:-3] + "y"
+    else:
+        for suffix in ("ing", "ed", "s"):
+            if w.endswith(suffix) and not w.endswith("ss") and len(w) - len(suffix) >= 3:
+                w = w[: -len(suffix)]
+                break
+    if w.endswith("e") and len(w) >= 4:
+        w = w[:-1]
+    if len(w) >= 4 and w[-1] == w[-2] and w[-1] not in "aeiou":
+        w = w[:-1]
+    return w
+
+
+def restatement_words(text: str) -> set[str]:
+    """`content_words()`, minus polarity and filler, with inflections folded."""
+    text = re.sub(r"`[^`]*`", " ", text)
+    text = re.sub(r"\*+|_+|#+|>|\[|\]", " ", text)
+    out = set()
+    for w in re.findall(r"[a-z']{3,}", text.lower()):
+        if w in STOPWORDS or w in _RESTATEMENT_DROP:
+            continue
+        f = _fold(w)
+        if f in STOPWORDS or f in _RESTATEMENT_DROP:
+            continue
+        out.add(f)
+    return out
+
+
+def rule_statements(rule: Rule) -> list[str]:
+    """What a rule states, as opposed to the rationale written under it.
+
+    An agent or module rule is a paragraph opening with a **bolded imperative**; the
+    bold span is the rule. A rule with no bold lead — a scheduler `prompt:` — is several
+    instructions in a row, so each sentence is one statement.
+    """
+    m = _BOLD_LEAD.match(rule.text.strip())
+    if m:
+        return [m.group(1).strip()]
+    return [s.strip() for s in _SENTENCE_END.split(rule.text) if s.strip()]
+
+
+def best_restated_rule(text: str, rules: list[Rule]) -> tuple[float, Rule, str] | None:
+    """The rule this preference most plausibly restates: `(score, rule, statement)`.
+
+    The score is `similarity()`'s arithmetic (overlap coefficient, Jaccard below three
+    words) over `restatement_words()` of the preference and of each statement of each
+    rule. Ties go to the higher Jaccard, so the statement nearest in length wins rather
+    than whichever file sorts first. A statement whose polarity differs from the
+    preference's is skipped: that is a contradiction, not a restatement.
+
+    None when nothing shares a word. The caller applies its own bar.
+    """
+    words = restatement_words(text)
+    if not words:
+        return None
+    negated = bool(NEGATIVE.search(text))
+    best: tuple[tuple[float, float], Rule, str] | None = None
+    for rule in rules:
+        for statement in rule_statements(rule):
+            if bool(NEGATIVE.search(statement)) != negated:
+                continue
+            theirs = restatement_words(statement)
+            if not (words & theirs):
+                continue
+            key = (_overlap(words, theirs), len(words & theirs) / len(words | theirs))
+            if best is None or key > best[0]:
+                best = (key, rule, statement)
+    if best is None:
+        return None
+    return best[0][0], best[1], best[2]
 
 
 # ---------------------------------------------------------------------------
