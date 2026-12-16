@@ -1028,6 +1028,16 @@ judged in `archive/plans/mark3_plan_rereview_reconcile_2026-12-14.md`:
     not settled in advance. The 12-16 review's pending items (C3–C19,
     `mark3_mike_time_review_verify_2026-12-16_fable-5-2.md`) are raised, with their analysis,
     before the walkthrough or step each one governs is written.
+66. **The safety, medication and crisis-line items wait until after Mark 3's main development
+    lands, past cut-over (Mike, 12-16; amends 56).** These are 2.4a's gaps and decisions (the map
+    and its Fable check, 12-16). So from cut-over until they are built:
+    - an indirect disclosure gets no crisis line; explicit words still do, through 2.4's code
+      screen;
+    - a newly missed dose of a medicine that is dangerous to stop does not open a watch;
+    - doses reported in a message may still read as missed.
+    Mike accepted this for both users: neither is affected before cut-over, and Mark 1's
+    switch-back stays available throughout. It does not cover the leak filter or the reply-check
+    question (2.4a decision 3); those stay with 2.2.
 
 ## 11. Research owed — topics collected for the research prompt
 
