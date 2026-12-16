@@ -1,6 +1,6 @@
 # Session Primer — Personal AI Life Manager
 
-*Updated: 2026-12-16 (log § 12-16 third). **Pre-0 is closed.** The replay passes D52
+*Updated: 2026-12-16 (log § 12-16 third and fourth). **Pre-0 is closed.** The replay passes D52
 ([read-out](archive/plans/mark3_replay_readout_2026-12-14.md)): **3.8 Flash** is the light model
 (re-picked at 2.13, since models move). The worst case is about 0.51 of Mark 1's error rate,
 corrected from 0.44. **Mike's blind 40 stopped after 11 items (D64):** calibration moves to 2.13,
@@ -11,8 +11,9 @@ moves to phase 6. **Mike's time is screened before it is asked for** (global CLA
 Developer's Time; here [.claude/rules/mike-time.md](.claude/rules/mike-time.md), D65). **17 hours
 decisions (C3–C19) are pending on their plan rows, each put to Mike before its walkthrough is
 written.** **Step 0's input journal is built, Fable-reviewed, undeployed (`9a27d50`, `4a12883`).
-Next: W2 (C3 ruled 12-16: split by kind of command, Mike present)** (v2 registered by `seed-consent --text-version v2` after its deploy; row 8 by
-`python -m tools.input_journal --counts`, not `vm_read.py`; log § 12-16 third). Billing
+Next: the save-point window (W2, walkthrough), prompt ready:**
+[2026-12-16-mark3-w2-save-point-walkthrough-prompt.md](archive/handoffs/2026-12-16-mark3-w2-save-point-walkthrough-prompt.md)
+— **don't deploy before it** (the journal goes live only after the copy and tag). Billing
 caps are $150/$225 until both users are cut over. **AGENT LAYER FROZEN until Mike's go; after it,
 only for edits the plan names.** Plan, D47–65:
 [mark3_plan](archive/plans/mark3_plan_2026-12-14.md). Data objects phase 4 HELD. **VM at
