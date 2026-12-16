@@ -10,15 +10,16 @@ paths:
 Relocated from `CLAUDE.md` on 2026-08-14, in full. These rules cost nothing until a
 session opens an agent file or a routing file, which is exactly when they apply.
 
-**The freeze on `config/agents/*.md` was LIFTED ENTIRELY on 2026-08-02** by explicit user
-decision, during the SEQ 021 capability-gap review. They are ordinary editable config — no
-"propose, don't edit" step, no per-bug exception needed. This supersedes rule 3 of
-`archive/plans/parallel_chats_index_2026-06-11.md`, which is historical on this point. The
-freeze had been worked around by explicit exception in three consecutive sessions (SEQ 008,
-SEQ 002, SEQ 021), which was the reason for lifting it. Normal care still applies: these
-files are the product, they are token-sensitive (keep additions short — see the SEQ 002
-precedent), and clinical-safety instructions in `mental_wellbeing.md` have named hard-fail
-criteria in the roadmap.
+**The agent layer is FROZEN (Mike, 2026-12-11), pending Mark 3.** No edits to
+`config/agents/*.md`, `config/modules/routing*.yaml`, the Synthesizer's injected modules or
+Build until Mike's go. After it, edits are allowed only where the Mark 3 plan names them
+(`archive/plans/mark3_plan_2026-12-14.md`), and no Mark 1 agent file is edited before phase 4.
+*(History: a freeze was lifted entirely on 2026-08-02 after three sessions in a row worked
+around it by exception (`archive/PROJECT_LOG.md`). The 12-11 freeze supersedes that lift;
+corrected here on 12-16 after the reset preparation found this file still said "lifted".)*
+When editing is allowed, normal care applies: these files are the product, they are
+token-sensitive (keep additions short), and the clinical-safety instructions in
+`mental_wellbeing.md` have named hard-fail criteria in the roadmap.
 
 ---
 

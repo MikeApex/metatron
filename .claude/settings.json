@@ -67,7 +67,11 @@
       "Bash(*accounts.py purge*)",
       "Artifact",
       "WebFetch",
-      "WebSearch"
+      "WebSearch",
+      "mcp__claude_ai_Claude_Docs__create",
+      "mcp__claude_ai_Claude_Docs__batch",
+      "mcp__claude_ai_Claude_Docs__update",
+      "mcp__claude_ai_Claude_Docs__delete"
     ],
     "_comment_ask": [
       "The Red tier. Write(./config/agents/*.md) was one of the five silently-ignored Write",
