@@ -1,5 +1,9 @@
 # Schema sitting (W4, plan 1.1) — the proposal, 2026-12-14
 
+**Form (C5, Mike 12-17 — hybrid):** decisions 1, 3, 6, 8 and 9 are discussed live; 2, 4, 5, 7, 10
+and 11 are presented together in one quick pass, answered by number. 1.0–1.25 h; the timings
+below are the original 2-hour plan's.
+
 **What this is.** One numbered decision for each item in plan 1.1. Each gives the options, the
 trade-off, a recommendation and its evidence. The sitting is 2 hours: about 10 minutes for each
 of decisions 1–7, 9 and 10, and 30 minutes for the store split (8), whose table is the
@@ -214,6 +218,29 @@ only.
   and their approval flow works.
 - **Recommendation: (a)**, as the plan proposed. The narratives stay persona files, read as
   layers 1–2 of D10's ranking.
+
+---
+
+## 11. The obligation mark on a goal (added 12-17, playbook review C6)
+
+- **Why it is here.** The goal talk skips the "want or should" check only for an external
+  obligation, one the goal's record marks (interview-method draft § 3). The review (C6) said the
+  record has no field for it. **It has one:** `kind: goal | obligation` (`tools/goals.py:371`,
+  described at `:1128`), read by the goal network (`tools/goal_network.py:552`) and by task
+  weighting (`tools/obligations.py:616`). So the question is how the mark carries into the
+  database, not whether to add it.
+- **The collision.** Decision 1 uses *kind* for the core record kinds. A goal row with its own
+  `kind` column means two things under one name.
+- **Options.**
+  - (a) Keep `kind` on the goal row as today.
+  - (b) A boolean `obligation` on the goal row; migration maps `kind: obligation` → true.
+  - (c) A tag in decision 1's tag scheme.
+- **Trade-off.** (a) costs nothing now and collides with decision 1's vocabulary in every query
+  and log. (c) makes a mark that code branches on (the skip, task weighting) depend on a tag
+  vocabulary that is versioned and expected to change. (b) is one column, read exactly.
+- **Recommendation: (b).** The three readers switch to the boolean in 1.2's owner accessor.
+  Reversible: a column rename. Its meaning stays as C6 fixed it: an external duty, never a felt
+  "should".
 
 ---
 

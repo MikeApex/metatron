@@ -153,11 +153,23 @@ consent registrations. No unreadable lines; no `WRITE FAILED` in the server log.
 consent acceptance registered at 00:06 UTC (`ok`, all six). The persona write-gate fix behaved as
 intended on both of Mike's test sentences.
 
-**Owed before this window closes** (none needs an outage):
-1. a WhatsApp message in a shared chat → `whatsapp/fact` or `whatsapp/held_back`;
-2. a location change → `location/zone_change`;
-3. a mail at the first hourly check after 07:00 → `mail/arrived`;
-4. the second user's first message → `chat/message` in her counts.
+**The window closed 2026-12-17 13:30 UTC (Mike, as rec).** The four checks owed at the window,
+by count since T0 (counts only):
+1. **WhatsApp — passed.** A message in a shared chat → `whatsapp/fact` 1 (13:24 UTC), once the
+   app was opened: the phone's batch does not send on its own (plan § 5 step 3).
+2. **Location — carried.** A ping reached the server (13:2x UTC) but in the zone already
+   current, so correctly no entry. Owed: one message sent from outside the current zone →
+   `location/zone_change` 1. A one-line check at the next weekly sitting.
+3. **Mail — passed.** `mail/arrived` 10 for Mike, 7 for the second user, by 12:00 UTC.
+4. **The second user's first message — carried.** Her journal writes (mail, calendar, three
+   consent registrations) and the chat path is shared code proven on Mike's account; her
+   `chat/message` count is a one-line check at the next weekly sitting.
+
+`skipped_lines` 0 for both users; `WRITE FAILED` 0 in the server log since T0.
+
+**Outage inside the window, 12-17 10:14–13:15 UTC:** the VM's Tailscale node key expired, so no
+client reached the server (last request 09:22). Scheduler jobs ran on. Mike re-approved the node
+and disabled its key expiry; same name and address. Not a journal fault.
 
 **Rollback of the journal itself**, if one of these fails and cannot be fixed: `git revert 4a12883
 9a27d50`, then Mike deploys. **It is not purely additive:** the revert also restores attachments'

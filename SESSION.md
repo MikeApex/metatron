@@ -1,11 +1,12 @@
 # Session Primer — Personal AI Life Manager
 
-*Updated: 2026-12-17 (log § 12-17 first and second). **The save-point window (W2, walkthrough)
-ran 12-16 23:58 – 12-17 00:17 UTC** (tag `savepoint-pre-mirror-2026-12-16`, VM `0572f01`, the
-input journal live, v2 consent for both users). **Next:**
-[close W2 and rule C5](archive/handoffs/2026-12-17-mark3-w2-close-and-c5-prompt.md) (WhatsApp and
-location inputs, the second user's first message; mail passed), then
-[the reset with W3](archive/handoffs/2026-12-17-mark3-w3-reset-and-redlines-prompt.md).
+*Updated: 2026-12-17 (log § 12-17 fifth). **Step 0 is CLOSED** (the save-point window, W2,
+walkthrough — tag `savepoint-pre-mirror-2026-12-16`, VM `0572f01`; WhatsApp and mail passed live;
+**carried to the next weekly sitting as count checks:** a location zone change and the second
+user's first `chat/message`). **The VM's Tailscale key expired 12-17 10:14–13:15 UTC (both users
+cut off); re-approved, expiry now disabled.** The schema sitting's form (C5) is ruled: hybrid,
+1.0–1.25 h, decision 11 (the obligation mark — it already exists as `kind`) added to the proposal.
+**Next:** [the reset with W3](archive/handoffs/2026-12-17-mark3-w3-reset-and-redlines-prompt.md).
 **Phase 1's schema-free work is MERGED on `main`** (D68; 1.2 bypass routing, 1.6 the Book,
 Fable-reviewed and reconciled; 2,992 passed) — **do not deploy `main` until the VM Python upgrade
 (W24; C16 pending)**: the VM runs 3.11, the code was tested on 3.14. Ruled 12-17 (Mike, as rec):
@@ -15,7 +16,7 @@ Mike: the corrected [save-point document](docs/save_point_pre_mirror_2026-12-16.
 LAYER FROZEN.** Plan, D47–68: [mark3_plan](archive/plans/mark3_plan_2026-12-14.md). Caps $150/$225.*
 
 **Owed — close-outs only (Mike, 12-11):**
-1. **VM Python upgrade** after step 0's save point, before phase 1 deploys (plan § 5 step 3; hours
+1. **VM Python upgrade** (step 0 now closed) before phase 1 deploys (plan § 5 step 3; hours
    decision C16 first). **Iva's answers to her two setup questions (asked 12-15 20:45)**: read on
    the VM (log § 12-15 third).
 2. **Everything else live (WhatsApp, back-burnered: see Current state) — the 01-01 price check `[DB-0901-02]`, the 12-31 ranking review, the

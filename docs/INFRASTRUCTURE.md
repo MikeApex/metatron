@@ -575,6 +575,11 @@ Follow this order. Each step depends on the ones before it.
 **5. Tailscale on VM**
 - `curl -fsSL https://tailscale.com/install.sh | sh && sudo tailscale up`
 - Sign in with the tailnet account — VM joins automatically
+- **Disable key expiry on the VM's node** (admin console → Machines → `metatron-vm` → ⋯ → Disable
+  key expiry). Left on, the key expires silently and every client is cut off until someone
+  re-approves the node: a 3-hour outage for both users on 2026-12-17 (10:14–13:15 UTC), whose only
+  outward sign was `sudo tailscale status` reading "Logged out". Disabled that day; redo after any
+  rebuild that re-registers the node.
 - Note the assigned Tailscale IP (update `static/index.html` `SERVER` constant and rebuild APK)
 
 **6. GitHub repo**
