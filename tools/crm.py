@@ -2975,4 +2975,44 @@ def _register_confirm_executor() -> None:
         pass
 
 
+# ---------------------------------------------------------------------------
+# Readers for other modules
+# ---------------------------------------------------------------------------
+
+def read_contacts_strict(persona: str | None = None) -> list[dict]:
+    """The stored contacts, for a fail-closed caller. persona None is the bound persona.
+
+    Missing file -> []. Unlike `_load_contacts`, a file that cannot be read, is not valid JSON,
+    or is not a JSON list RAISES (OSError / ValueError) rather than passing as empty — an
+    unread store must refuse, not pass. Non-dict entries are dropped."""
+    from tools.store_files import read_json_file
+    path = _crm_path() if persona is None else persona_data_dir(persona) / "crm" / "contacts.json"
+    data = read_json_file(path, strict=True)
+    if data is None:
+        return []
+    if not isinstance(data, list):
+        raise ValueError("contacts store is not a list")
+    return [c for c in data if isinstance(c, dict)]
+
+
+def read_merged_archive(persona: str | None = None) -> list[dict]:
+    """Archived (merged-away) contact records that point at the record they merged into
+    (`merged_into` set), sorted by file name. persona None is the bound persona.
+
+    Pre-merge snapshots (`premerge_*`), unreadable or invalid files and non-object files are
+    skipped. [] when there is no archive. Callers check any other field they need (`id`)."""
+    from tools.store_files import read_json_file
+    folder = _crm_archive_dir() if persona is None else persona_data_dir(persona) / "archive" / "crm"
+    if not folder.exists():
+        return []
+    out = []
+    for path in sorted(folder.glob("*.json")):
+        if path.name.startswith("premerge_"):
+            continue
+        rec = read_json_file(path)
+        if isinstance(rec, dict) and rec.get("merged_into"):
+            out.append(rec)
+    return out
+
+
 _register_confirm_executor()
