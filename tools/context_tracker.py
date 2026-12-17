@@ -2013,3 +2013,20 @@ WRITE_CONTEXT_TRACKER_SCHEMA = {
         "required": ["patterns"],
     },
 }
+
+
+# ---------------------------------------------------------------------------
+# Reader for other modules
+# ---------------------------------------------------------------------------
+
+def read_tracker_file(persona: str | None = None, *, strict: bool = False) -> dict | None:
+    """context.json exactly as stored, for a caller that reads it directly (the per-turn context
+    block). persona None is the bound persona.
+
+    Unlike `_read_raw` this does NOT recover from `.lastgood`: a missing file is None, not a
+    recovered tracker. None also when the file is not a JSON object or (non-strict) cannot be
+    read / parsed; strict=True raises OSError / ValueError for an unreadable or invalid file."""
+    from tools.store_files import read_json_file
+    path = _tracker_path() if persona is None else persona_data_dir(persona) / "context.json"
+    data = read_json_file(path, strict=strict)
+    return data if isinstance(data, dict) else None

@@ -525,3 +525,37 @@ WRITE_ARCHIVE_SCHEMA = {
         "required": ["category", "item"],
     },
 }
+
+
+# ---------------------------------------------------------------------------
+# Readers for other modules — the journal day files
+# ---------------------------------------------------------------------------
+
+def _journal_dir_for(persona: str | None) -> Path:
+    return _journal_dir() if persona is None else persona_data_dir(persona) / "journal"
+
+
+def read_journal_day(day: str, persona: str | None = None, *, strict: bool = False):
+    """One day's journal file as stored (parsed JSON, normally {"entries": [...]}); `day` is
+    YYYY-MM-DD. Missing -> None. Unreadable or invalid -> None (non-strict) or raises
+    OSError / ValueError (strict). persona None is the bound persona."""
+    from tools.store_files import read_json_file
+    return read_json_file(_journal_dir_for(persona) / f"{day}.json", strict=strict)
+
+
+def journal_file_stamps(cutoff: date, persona: str | None = None) -> list[str]:
+    """`journal/<name>:<size>:<mtime>` for each journal file modified on or after `cutoff`,
+    sorted by name — a change fingerprint. [] when there is no directory."""
+    journal = _journal_dir_for(persona)
+    if not journal.is_dir():
+        return []
+    out = []
+    for f in sorted(journal.iterdir()):
+        try:
+            st = f.stat()
+            if date.fromtimestamp(st.st_mtime) < cutoff:
+                continue
+            out.append(f"journal/{f.name}:{st.st_size}:{int(st.st_mtime)}")
+        except OSError:
+            continue
+    return out

@@ -735,3 +735,17 @@ SCORE_AGAINST_ANCHORS_SCHEMA = {
         "required": ["date_range"],
     },
 }
+
+
+# ---------------------------------------------------------------------------
+# Reader for other modules
+# ---------------------------------------------------------------------------
+
+def read_aspirational(persona: str = "", *, strict: bool = False) -> dict:
+    """The user's aspirational baseline (good_week / hard_week, in their words) as stored.
+
+    persona "" is the bound persona. Missing file, or a file that is not a JSON object -> {};
+    unreadable / invalid -> {} (non-strict) or raises OSError / ValueError (strict)."""
+    from tools.store_files import read_json_file
+    data = read_json_file(_aspirational_path(persona), strict=strict)
+    return data if isinstance(data, dict) else {}
