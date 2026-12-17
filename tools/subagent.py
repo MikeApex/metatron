@@ -159,6 +159,11 @@ def run_subagent(agent_name: str, message: str, complexity: str = "",
             _t = get_trace()
             _proactive = bool(_t is not None and _t.is_proactive)
 
+        # The Book (Mark 3 plan 1.6): background work carries the ids of the input that
+        # started it and of the request it came from, so its trace can be followed back.
+        from core.trace import inherited_origin, origin_scope
+        _origin = inherited_origin()
+
         # Captured on this thread: the background thread starts with no depth of its own.
         def _run(child_depth: int = depth + 1, no_words: bool = _no_words,
                  proactive: bool = _proactive) -> None:
@@ -166,9 +171,10 @@ def run_subagent(agent_name: str, message: str, complexity: str = "",
             if no_words:
                 _turn.adopt({"user_turn": False, "started_at": time.time(), "spoken": []})
             try:
-                run_session(agent_name, user_input=message, persona=persona,
-                            complexity=complexity_hint,
-                            **({"proactive": True} if proactive else {}))
+                with origin_scope(**_origin):
+                    run_session(agent_name, user_input=message, persona=persona,
+                                complexity=complexity_hint,
+                                **({"proactive": True} if proactive else {}))
             except Exception as e:
                 logger.warning(f"[fire_and_forget] {agent_name} failed: {e}")
             finally:

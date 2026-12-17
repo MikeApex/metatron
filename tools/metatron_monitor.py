@@ -85,6 +85,18 @@ def fmt_ts_short(ts: str) -> str:
         return ts[11:16]
 
 
+def format_book(data: dict) -> str:
+    """GET /monitor/book's payload as text: the per-user matrix, then the selected user's step
+    timings. The formatters are tools/book.py's (stdlib-only, so the monitor's slim venv
+    imports them), so the CLI and this view print the same table."""
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    from tools.book import format_matrix, format_steps
+    text = format_matrix(data.get("rows") or [])
+    if data.get("steps"):
+        text += "\n\nCode steps (design § 9 names), this user's day:\n" + format_steps(data["steps"])
+    return text
+
+
 def truncate(text: str, n: int = 120) -> str:
     text = text.replace("\n", " ")
     return text[:n] + "…" if len(text) > n else text
@@ -485,6 +497,8 @@ class TheBookApp(App):
         Binding("l", "toggle_live", "Toggle Live"),
         Binding("s", "snapshot", "Snapshot → Claude Code", priority=True),
         Binding("c", "toggle_chat", "Chat", priority=True),
+        # Not priority: a "b" typed into the chat box stays in the chat box.
+        Binding("b", "book_matrix", "Matrix"),
     ]
 
     selected_persona: reactive[str | None] = reactive(None)
@@ -933,6 +947,33 @@ class TheBookApp(App):
         except Exception as e:
             print(f"[open_file error] {e}", file=sys.stderr)
             self._set_status(f"Cannot read {path}: {e}")
+
+    # ------------------------------------------------------------------
+    # The Book's matrix (Mark 3 plan 1.6) — cost, failed turns, keys, disk, steps
+    # ------------------------------------------------------------------
+
+    def action_book_matrix(self) -> None:
+        self.load_book_matrix()
+
+    @work(exclusive=True, group="book")
+    async def load_book_matrix(self) -> None:
+        """Every user's day as one table (GET /monitor/book; tools/book.py builds and formats
+        it), plus the selected user's step timings. Counts and sizes only."""
+        self._set_status("Loading the matrix…")
+        params = {"persona": self.selected_persona} if self.selected_persona else {}
+        try:
+            async with httpx.AsyncClient(timeout=30, verify=False, headers=_auth_headers()) as client:
+                r = await client.get(f"{self.server}/monitor/book", params=params)
+                r.raise_for_status()
+                data = r.json()
+            await self.push_screen(FileViewerScreen(
+                f"The Book — {data.get('date', '')}", [{
+                    "filename": "matrix", "stem": "per user", "content": format_book(data)}],
+                "matrix"))
+            self._set_status("Matrix: cost from trace tokens × spend-guard prices")
+        except Exception as e:
+            print(f"[book_matrix error] {e}", file=sys.stderr)
+            self._set_status(f"Cannot load the matrix: {e}")
 
     # ------------------------------------------------------------------
     # Live SSE

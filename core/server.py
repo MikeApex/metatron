@@ -684,17 +684,31 @@ class ConnectionManager:
 manager = ConnectionManager()
 
 
-async def _journal(writer, *args, **kwargs) -> None:
+async def _journal(writer, *args, **kwargs) -> str | None:
     """Write one input-journal entry off the event loop (Mark 3 plan § 4; tools/input_journal.py).
 
     Awaited before the action it records, so the entry exists before anything acts on the input.
     Never raises: the writers log a failure loudly and return None, and this catches what the
-    thread hand-off itself could throw — a journal fault never fails the user's turn."""
+    thread hand-off itself could throw — a journal fault never fails the user's turn.
+    Returns the entry's id (`ij_…`), or None — the turn's trace is keyed by it (plan 1.6)."""
     try:
-        await asyncio.to_thread(writer, *args, **kwargs)
+        return await asyncio.to_thread(writer, *args, **kwargs)
     except Exception:  # noqa: BLE001
         logger.error("[input_journal] WRITE FAILED — could not hand the write to a thread",
                      exc_info=True)
+        return None
+
+
+def _with_origin(fn, **origin):
+    """`fn`, run with the Book's origin bound on the executor thread that runs it — so the
+    trace the turn starts there carries the journal id of the input that started it (Mark 3
+    plan 1.6; core/trace.origin_scope). Unbound when `fn` returns: the pool reuses threads."""
+    from core import trace as _trace_mod
+
+    def run():
+        with _trace_mod.origin_scope(**origin):
+            return fn()
+    return run
 
 
 def _journal_origin(role: str | None) -> str:
@@ -1205,14 +1219,16 @@ async def session(req: SessionRequest, request: Request) -> SessionResponse:
         raise HTTPException(status_code=400, detail="Input is empty.")
     persona = request_persona(request, req.persona)
     _refuse_side_door(request, persona, req.agent)
-    await _journal(input_journal.chat, persona, req.input, via="session",
-                   origin=_journal_origin(request.state.identity.role))
+    jid = await _journal(input_journal.chat, persona, req.input, via="session",
+                         origin=_journal_origin(request.state.identity.role))
     try:
         agent = req.agent
         history = _session_history.setdefault(persona, []) if agent == "coordinator" else None
         loop = asyncio.get_running_loop()
         response = await loop.run_in_executor(
-            None, lambda: run_session(agent, req.input, persona=persona, history=history)
+            None, _with_origin(
+                lambda: run_session(agent, req.input, persona=persona, history=history),
+                journal_id=jid)
         )
         _log_conversation(req.input, response, agent, persona)
         return SessionResponse(response=response)
@@ -1250,8 +1266,8 @@ async def session_stream(req: SessionRequest, request: Request):
 
     persona = request_persona(request, req.persona)
     _refuse_side_door(request, persona, req.agent)
-    await _journal(input_journal.chat, persona, req.input, via="session_stream",
-                   origin=_journal_origin(request.state.identity.role))
+    jid = await _journal(input_journal.chat, persona, req.input, via="session_stream",
+                         origin=_journal_origin(request.state.identity.role))
     history = _session_history.setdefault(persona, [])
 
     async def sse_generator():
@@ -1289,7 +1305,7 @@ async def session_stream(req: SessionRequest, request: Request):
                 asyncio.run_coroutine_threadsafe(queue.put(None), loop).result()
 
         try:
-            producer = loop.run_in_executor(None, _produce)
+            producer = loop.run_in_executor(None, _with_origin(_produce, journal_id=jid))
 
             while True:
                 item = await queue.get()
@@ -1805,11 +1821,12 @@ async def websocket_endpoint(websocket: WebSocket, persona: str | None = None) -
                 # client setting it must not keep her words out of the journal (Fable review).
                 # A resend of an answered or in-flight id returned above, so is not re-recorded;
                 # one after a restart is, and the reader de-duplicates on the exchange id.
+                jid = None
                 if not (proactive and identity.role == "service"):
-                    await _journal(input_journal.chat, persona_key, user_input,
-                                   exchange_id=exchange_id, source=source,
-                                   attachments=[a["id"] for a in attached], via="ws",
-                                   origin=_journal_origin(identity.role))
+                    jid = await _journal(input_journal.chat, persona_key, user_input,
+                                         exchange_id=exchange_id, source=source,
+                                         attachments=[a["id"] for a in attached], via="ws",
+                                         origin=_journal_origin(identity.role))
                 # Files the user sent in an earlier turn and is now pointing back at.
                 # These go to the model but not to the client or the exchange row:
                 # the user did not attach them to this message, so a chip under it
@@ -1889,7 +1906,13 @@ async def websocket_endpoint(websocket: WebSocket, persona: str | None = None) -
                     finally:
                         asyncio.run_coroutine_threadsafe(queue.put(None), loop).result()
 
-                producer = loop.run_in_executor(None, _produce)
+                # The Book (plan 1.6): the turn's trace is keyed by the journal id of the user's
+                # message; a scheduler's turn has none and names its job (the pipeline refines
+                # "scheduled" to the configured session it matched).
+                producer = loop.run_in_executor(None, _with_origin(
+                    _produce, journal_id=jid, exchange_id=exchange_id,
+                    job=("day_plan_nudge" if nudge else "scheduled") if proactive and not jid
+                    else None))
                 sender_alive = True  # track whether the initiating WS is still connected
 
                 async def _send_to_sender(payload: dict) -> None:
@@ -3279,6 +3302,28 @@ async def monitor_traces(
         if limit is not None:
             traces = traces[:limit]
     return {"traces": traces}
+
+
+@app.get("/monitor/book")
+async def monitor_book(date: str | None = None, persona: str | None = None) -> dict:
+    """The Book's matrix (Mark 3 plan 1.6; tools/book.py): per user for one day — cost from
+    trace tokens × the spend guard's prices, traces and failed turns, how traces are keyed,
+    and the disk line — plus the step timings for `persona` when one is named. Counts and
+    sizes only, never text."""
+    from core.persona import PersonaError, validate_persona_name
+    from tools import book as _book
+    try:
+        names = [validate_persona_name(persona)] if persona else _book.personas()
+        date = _book._day(date)
+    except (PersonaError, ValueError) as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    def _build() -> dict:
+        out = {"date": date, "rows": _book.matrix(date, names)}
+        if persona:
+            out["steps"] = _book.step_times(persona, date)
+        return out
+    return await asyncio.to_thread(_build)
 
 
 @app.get("/monitor/model_errors")

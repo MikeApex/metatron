@@ -915,3 +915,60 @@ def test_counts_never_show_content():
     assert out["channels"]["whatsapp/fact"]["live"] == 1
     blob = json.dumps(out)
     assert "private" not in blob and "dinner" not in blob and "Anna" not in blob
+
+
+# ---------------------------------------------------------------------------
+# The Book (Mark 3 plan 1.6): a turn runs with the journal id of its input bound, so the trace
+# it starts is keyed by it (core/trace.py origin_scope)
+# ---------------------------------------------------------------------------
+
+class _OriginProbe:
+    """Chunks for _ws_turn's stream stub that record the origin bound on the thread reading
+    them — the executor thread the pipeline runs on."""
+
+    def __init__(self):
+        self.seen: list[dict] = []
+
+    def __iter__(self):
+        from core import trace as TR
+        self.seen.append(TR.current_origin())
+        yield "ok"
+
+
+def test_a_ws_turn_runs_with_its_journal_id_bound_and_a_scheduled_one_with_a_job():
+    probe = _OriginProbe()
+    frames, _ = _ws_turn([
+        {"type": "send", "exchange_id": "e1", "input": "Book the car in"},
+        {"type": "send", "exchange_id": "e2", "input": "SCHEDULER: morning brief",
+         "proactive": True},
+    ], stream=probe)
+    assert [f["type"] for f in frames] == ["done", "done"], frames
+    chat = _entries(channel="chat")
+    assert len(chat) == 1 and chat[0]["id"].startswith("ij_")
+    assert probe.seen[0] == {"journal_id": chat[0]["id"], "exchange_id": "e1"}, probe.seen
+    assert probe.seen[1] == {"exchange_id": "e2", "job": "scheduled"}, probe.seen
+    from core import trace as TR
+    assert TR.current_origin() == {}            # nothing left bound on this thread
+
+
+def test_a_session_turn_runs_with_its_journal_id_bound(monkeypatch):
+    from core import trace as TR
+    seen: list = []
+    monkeypatch.setattr(S, "run_session", lambda *a, **k: seen.append(TR.current_origin()) or "ok")
+    monkeypatch.setattr(S, "_log_conversation", lambda *a, **k: None)
+    r = CLIENT.post("/session", headers=_service(),
+                    json={"input": "What is on today?", "persona": PERSONA, "agent": "coordinator"})
+    assert r.status_code == 200, r.text
+    assert seen == [{"journal_id": _entries(channel="chat")[0]["id"]}], seen
+
+
+def test_the_book_matrix_route_returns_counts_and_refuses_a_bad_name_or_date():
+    r = CLIENT.get("/monitor/book", headers=_admin(), params={"persona": PERSONA})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["rows"][0]["persona"] == PERSONA and "disk" in body["rows"][0]
+    assert "steps" in body
+    assert CLIENT.get("/monitor/book", headers=_admin(),
+                      params={"persona": "../etc"}).status_code == 400
+    assert CLIENT.get("/monitor/book", headers=_admin(),
+                      params={"date": "../../x"}).status_code == 400
