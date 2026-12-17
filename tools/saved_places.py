@@ -473,9 +473,7 @@ def set_flag(name: str, flag: str, value: bool = True, persona: str | None = Non
                     if r is not None and isinstance(r, dict) and r.get("name") == row["name"] \
                             and not r.get("removed"):
                         r["removed"] = {"at": _iso(), "reason": "the user asked"}
-                path = DO._archive_file(OBJ)
-                path.write_text(json.dumps(rows, indent=2))
-                os.chmod(path, 0o600)
+                DO.write_archive_rows(OBJ, rows)
             return "removed"
         _write({"name": row["name"], flag: bool(value)})
         return flag
@@ -779,7 +777,7 @@ def where_now(persona: str | None = None, user_text: str = "") -> dict | None:
 def _plan_blocks(persona: str) -> list[dict]:
     try:
         from tools import day_plan as DP
-        plan = DP._read_json(DP._plan_path(DP._today(), persona), None) or {}
+        plan = DP.read_plan(DP._today(), persona) or {}
         return sorted(plan.get("blocks") or [], key=lambda b: b.get("start") or "")
     except Exception:  # noqa: BLE001
         return []
@@ -1046,7 +1044,7 @@ def _free_minutes_now(persona: str) -> int:
         nxt = next((DP._dt(b["start"]) for b in blocks
                     if b.get("start") and DP._dt(b["start"]) > now and b.get("kind") != "task"),
                    None)
-        plan = DP._read_json(DP._plan_path(DP._today(), persona), None) or {}
+        plan = DP.read_plan(DP._today(), persona) or {}
         end = nxt or DP._dt((plan.get("window") or {}).get("bed"))
         return int((end - now).total_seconds() // 60) if end else 0
     except Exception:  # noqa: BLE001

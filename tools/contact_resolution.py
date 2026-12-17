@@ -138,17 +138,8 @@ def _archived_survivors(contacts: list[dict]) -> list[tuple[dict, dict]]:
     from tools import crm as CRM
     out: list[tuple[dict, dict]] = []
     try:
-        archive = CRM._crm_archive_dir()
-        if not archive.exists():
-            return out
-        for path in sorted(archive.glob("*.json")):
-            if path.name.startswith("premerge_"):
-                continue
-            try:
-                rec = json.loads(path.read_text())
-            except (OSError, ValueError):
-                continue
-            if not isinstance(rec, dict) or not rec.get("merged_into") or not rec.get("id"):
+        for rec in CRM.read_merged_archive():
+            if not rec.get("id"):
                 continue
             survivor = CRM._resolve_merged(contacts, str(rec["id"]))
             if survivor is not None:

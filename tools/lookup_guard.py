@@ -128,15 +128,10 @@ def _load_contacts() -> list[dict]:
     is not a list into [] — an unread store must refuse, not pass (fail-closed)."""
     try:
         from tools import crm
-        path = crm._crm_path()
-        if not path.exists():
-            return []
-        data = json.loads(path.read_text())
+        # Missing file -> []; unreadable, invalid or not a list raises (fail-closed).
+        return crm.read_contacts_strict()
     except Exception as exc:  # noqa: BLE001
         raise _Unreadable("contacts") from exc
-    if not isinstance(data, list):
-        raise _Unreadable("contacts")
-    return [c for c in data if isinstance(c, dict)]
 
 
 # A leading article or possessive is not part of a name: "The Plumber" is one word, a role.

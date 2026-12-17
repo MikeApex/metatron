@@ -331,14 +331,10 @@ def write_archive(category: str, item: dict | str | None = None) -> str:
     if registered is not None:
         return _objects.archive_write(registered, item)
 
-    archive_dir = _archive_dir()
-    archive_dir.mkdir(parents=True, exist_ok=True)
-    archive_path = archive_dir / f"{category}.json"
+    archive_path = _archive_dir() / f"{category}.json"
 
-    existing: list = []
-    if archive_path.exists():
-        with open(archive_path) as f:
-            existing = json.load(f)
+    # A file that exists but cannot be parsed raises, and the write is refused.
+    existing: list = _objects.read_archive_rows(category, strict=True)
 
     # Dedup ([DB-0810-03] grants ruling, 2026-08-28): five specialists gained write_archive
     # in one pass, and an append-only store with six writers accumulates near-identical rows
@@ -361,19 +357,14 @@ def write_archive(category: str, item: dict | str | None = None) -> str:
                     if v not in (None, "", [], {}):
                         row[k] = v
                 row["date_updated"] = date.today().isoformat()
-                with open(archive_path, "w") as f:
-                    json.dump(existing, f, indent=2)
-                os.chmod(archive_path, 0o600)
+                _objects.write_archive_rows(category, existing)
                 return (f"Updated the existing {key.split(':', 1)[0]}-matched entry in the "
                         f"{category} archive — fields merged, no duplicate added.")
 
     item["date_added"] = item.get("date_added") or date.today().isoformat()
     existing.append(item)
 
-    with open(archive_path, "w") as f:
-        json.dump(existing, f, indent=2)
-
-    os.chmod(archive_path, 0o600)
+    _objects.write_archive_rows(category, existing)
 
     return f"Item added to {category} archive ({archive_path})"
 
@@ -397,16 +388,10 @@ def _read_archive_category(category: str) -> list:
         (custom-logs plan § 3.1).
     """
     category = category.lower().strip().replace(" ", "_")
-    from tools.data_objects import safe_category
+    from tools.data_objects import read_archive_rows, safe_category
     if not safe_category(category):
         raise ValueError(f"'{category}' is not an archive category")
-    archive_path = _archive_dir() / f"{category}.json"
-
-    if not archive_path.exists():
-        return []
-
-    with open(archive_path) as f:
-        return json.load(f)
+    return read_archive_rows(category, strict=True)
 
 
 # ---------------------------------------------------------------------------
