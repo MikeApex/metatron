@@ -42,7 +42,7 @@ Do not summarise these back to Mike. Read them, then continue with whatever he a
 |---|---|
 | `DEV_BACKLOG.md` | **Working the backlog** — picking up an item, triaging, or asked what's outstanding. Kept current by the sync whether or not it is read. Not for ordinary coding, where the task comes from Mike. |
 | `docs/mark3/PROJECT_LOG.md` (Mark 1's: `mark1-records-2026-12-17:archive/PROJECT_LOG.md`) | You need **why** something was built as it is, whether an approach was already tried, or which of two conflicting docs drifted. |
-| `mark1-records-2026-12-17:archive/backlog_closed_*.md` (`git show <tag>:<path>`) | Checking whether something was already fixed, or why an item was withdrawn. |
+| `archive/backlog_closed_*.md` in the tree (closed since the reset) **and** under the tag `mark1-records-2026-12-17` (before it — list them with `git ls-tree --name-only mark1-records-2026-12-17 archive/`, then `git show <tag>:<path>`) | Checking whether something was already fixed, or why an item was withdrawn. |
 | `docs/INFRASTRUCTURE.md` | **Anything operational.** Deploying or the deploy pipeline; the VM, VPC or a billing/VPC incident; systemd units or service commands; Tailscale; pause/resume; environment variables; the topology; routing mode; the APK; local Ollama. |
 | `docs/CONVENTIONS.md` | Adding a module, writing a tool + schema, checking whether a model ID has gone stale, opening or closing a phase, or naming a generated file. |
 | `docs/WORKFLOW.md` | Unsure which command to fire, or when. |

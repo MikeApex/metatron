@@ -233,13 +233,12 @@ should make on its own. It is always a separate, deliberate decision, made by yo
 
 ### Kind two — the guards interrupting
 
-Four automatic checks run in the background. Two of them can stop something.
+Three automatic checks run in the background. Two of them can stop something.
 
 | Guard | Fires when | What it does |
 |---|---|---|
 | **File briefing** | any file is about to be written or edited | **warns, never blocks** — hands over that file's history before the change lands |
-| Agent-tool check | an agent file or routing config is edited | reports tools named but not built, or granted but never mentioned |
-| Ceiling check | `CLAUDE.md` or a `.claude/rules/` file is edited | reports the new line count against its ceiling, and asks where the rule belongs |
+| Ceiling check | `CLAUDE.md`, a `.claude/rules/` file, or any file with a registered ceiling is edited | reports the new line count against its ceiling, and asks where the rule belongs |
 | Commit guard | a file is staged or committed | blocks if a file changed underneath this session since it was read |
 | QA gate | a worker finishes | runs the sweep before the worker is allowed to report back |
 
@@ -249,8 +248,8 @@ about this exact file*: its permission tier, which rule file governs it, any ope
 naming it, its last five commits, and excerpts from the decision history in `docs/mark3/log/` anchored
 on the session that wrote each one. Once per file, so a session editing five files gets five
 briefings. New files in a governed area get a briefing too — no history, but the governing rule
-named, which is where the rules matter most. The old `SESSION.md`/`ROADMAP.md` warning survives
-inside it.
+named, which is where the rules matter most. The old `SESSION.md` warning survives
+inside it. *(The agent-tool check no longer fires on edits: archived at the Mark 3 reset, D40; `qa_sweep.sh` still runs it, and nothing runs the sweep after a main-session agent-file edit.)*
 
 It warns rather than blocks on purpose: refusing an edit to enforce a reading habit would throw
 away work you asked for, which is the worse failure. **It also now covers worktrees** — it silently

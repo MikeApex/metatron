@@ -60,7 +60,7 @@ that says whether it is still true.**
 **`python3 scripts/check_agent_tools.py`** reports all four classes. Exit 1 only on
 live-but-unbuilt. Stdlib plus PyYAML, zero model tokens.
 
-**It no longer runs on every edit — run it, or rely on `qa_sweep.sh`, which runs it.** Until
+**It no longer runs on every edit — run it yourself after an agent-file or routing edit. `qa_sweep.sh` runs it too, but nothing runs the sweep after a main-session edit.** Until
 the Mark 3 reset (2026-12-17) a `PostToolUse` hook (`hook_agent_tools.py`, now under the tag
 `mark1-records-2026-12-17`) fired it after any `Write`/`Edit` to `config/agents/*.md` or
 `config/modules/routing*.yaml`, surfacing only the two actionable classes. The reset archived
@@ -70,9 +70,9 @@ split happened *inside a single commit* and survived a week because nothing re-c
 halves against each other.
 
 **The hook was scoped to what changed, deliberately.** An agent-file edit reported on that agent. A routing
-edit reads the uncommitted diff and reports only the agents whose block actually moved. The
+edit read the uncommitted diff and reported only the agents whose block actually moved. The
 unscoped version emitted 37 findings on every grant edit — the volume that teaches you to skip
-the output, which is the same reason this guard is deliberately **not** wired into the
+the output, which is the same reason this guard was deliberately **not** wired into the
 quality-event stream or `DEV_BACKLOG.md`.
 
 > **Known limit, so nobody over-trusts a clean report.** Detection is regex over backticked

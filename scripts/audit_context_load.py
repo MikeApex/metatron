@@ -50,7 +50,7 @@ DO_NOT_READ_BY_DEFAULT = {        # deliberately outside the default load
 }
 SUPERSEDED = {                    # reading these means the anchor parse broke
     "archive/plans/phase5_to_future_roadmap_2026-06-10.md":
-        "the FULL static plan — /metatron-code should load ROADMAP.md instead",
+        "the FULL static Mark 1 plan, removed at the reset — /metatron-code loads the Mark 3 plan",
 }
 
 

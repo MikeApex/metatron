@@ -59,7 +59,13 @@ def _regrowth_note(p: Path, parts: str) -> str:
     """
     is_root_claude = p.name == "CLAUDE.md"
     is_rule = "/.claude/rules/" in parts and p.suffix == ".md"
-    if not (is_root_claude or is_rule):
+    ceilings = _ceilings()
+    # Any other file with a registered ceiling reports too (Fable review of reset step 9,
+    # 2026-12-17): `config/agents/mirror.md` got a ceiling at the reset, and without this
+    # an edit crossing it was silent here, while qa_sweep only warns, behind --verbose.
+    _posix = p.resolve().as_posix() if p.is_absolute() else p.as_posix()
+    has_ceiling = any(_posix == k or _posix.endswith("/" + k) for k in ceilings)
+    if not (is_root_claude or is_rule or has_ceiling):
         return ""
 
     try:
@@ -67,7 +73,6 @@ def _regrowth_note(p: Path, parts: str) -> str:
     except OSError:
         return ""
 
-    ceilings = _ceilings()
     # Matched by path suffix, longest key first, not by a path relative to ROOT: a
     # worktree lives under `.claude/worktrees/<name>/` inside the main tree, so the
     # relative path carried that prefix and every worktree edit was reported as
@@ -101,6 +106,10 @@ def _regrowth_note(p: Path, parts: str) -> str:
                 "here is paid by exactly the sessions doing the highest-stakes work in "
                 "that area — a long rule file recreates the adherence problem it exists "
                 "to solve.")
+    elif not (is_root_claude or is_rule):
+        label = "CEILINGED FILE"
+        cost = ("A ceiling is registered for this file in CEILINGS "
+                "(scripts/check_claude_md_claims.py); the reason is in the comment beside it.")
     else:
         label = "ALWAYS-ON FILE"
         cost = ("This file loads into every session, so what you just added is paid by "
