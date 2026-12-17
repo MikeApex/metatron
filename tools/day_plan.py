@@ -3220,13 +3220,11 @@ def _mark_rhythm(persona: str, today: date) -> None:
 
 def _rhythm_compute(persona: str, today: date) -> str | None:
     late: dict[str, datetime] = {}
-    conv = persona_data_dir(persona) / "conversations"
+    from tools.conversations import read_conversation_day
     for i in range(1, 15):
         d = today - timedelta(days=i - 1)
-        path = conv / f"{d.isoformat()}.jsonl"
-        try:
-            lines = path.read_text().splitlines()
-        except OSError:
+        lines = read_conversation_day(d, persona)
+        if lines is None:
             continue
         for line in lines:
             try:

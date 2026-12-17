@@ -131,13 +131,8 @@ def _usual_lines(persona: str) -> list[str]:
     Optional. Absent means "only check lines an event actually names" — which is the
     safe default, since guessing someone's commute and alerting on it is noise.
     """
-    path = persona_config_dir(persona) / "profile.yaml"
-    if not path.exists():
-        return []
-    try:
-        data = yaml.safe_load(path.read_text()) or {}
-    except Exception:
-        return []
+    from tools.profile import load_profile_dict
+    data = load_profile_dict(persona)
     lines = (data.get("transit") or {}).get("usual_lines") or []
     return [str(l).strip().lower() for l in lines if str(l).strip()]
 
