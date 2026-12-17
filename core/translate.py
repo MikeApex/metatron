@@ -149,18 +149,10 @@ def response_language(persona: str | None = None) -> tuple[str, str] | None:
     English: an unset profile leaves the pipeline untouched, so a deployment that has never
     heard of this feature behaves exactly as it did before.
     """
-    import yaml as _yaml
-
-    from core.persona import persona_config_dir
     from tools.profile import language_name as _name
+    from tools.profile import load_profile_dict
 
-    path = persona_config_dir(persona) / "profile.yaml"
-    if not path.exists():
-        return None
-    try:
-        profile = _yaml.safe_load(path.read_text()) or {}
-    except Exception:
-        return None
+    profile = load_profile_dict(persona)
 
     code = (profile.get("output_language") or "").strip()
     if not code:

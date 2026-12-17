@@ -194,7 +194,8 @@ def _write_private(path: Path, text: str) -> None:
 
 def _profile_timezone(persona: str) -> str:
     """The persona's IANA zone from profile.yaml (`location.timezone`), else UTC."""
-    prof = _raw_yaml(persona_config_dir(persona) / "profile.yaml")
+    from tools.profile import load_profile_dict
+    prof = load_profile_dict(persona)
     tz = str(((prof.get("location") or {}).get("timezone")) or "").strip()
     if tz:
         try:

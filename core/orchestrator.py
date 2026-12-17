@@ -204,21 +204,17 @@ def load_profile(persona: str | None = None) -> str:
 
     Returns the manifest alone when there is no profile, and "" when there is neither.
     """
-    import yaml as _yaml
+    from tools.profile import load_profile_dict
 
     manifest = _knowledge_manifest(persona)
 
     # No root fallback. A persona without a profile gets no profile — inheriting
     # another persona's name, city and timezone is worse than having none, and
     # that fallback was silently telling every persona it was the real user.
-    profile_path = persona_config_dir(persona) / "profile.yaml"
-
-    if not profile_path.exists():
-        return manifest
-
-    try:
-        profile = _yaml.safe_load(profile_path.read_text()) or {}
-    except Exception:
+    # Missing, empty or unreadable all give {} from the owner, and an empty profile
+    # renders no lines, so the result is the manifest alone, as before.
+    profile = load_profile_dict(persona)
+    if not profile:
         return manifest
 
     # Fields tools/profile.py marks as retrieved-on-demand are skipped here rather than being
@@ -381,12 +377,10 @@ def session_kind(user_input: str, persona: str | None = None) -> str | None:
     # data/personas/{p}/schedules.yaml carrying `session: weekly_review` — the ONE agent-written
     # shape that is a scheduled session. Other agent-written jobs stay unrecognised, as before.
     try:
-        agent_path = persona_data_dir(persona) / "schedules.yaml"
-        if agent_path.exists():
-            with open(agent_path) as f:
-                agent_jobs = yaml.safe_load(f) or {}
-            entries += [("weekly_review", e) for e in agent_jobs.values()
-                        if isinstance(e, dict) and e.get("session") == "weekly_review"]
+        from tools.schedule import read_schedules
+        agent_jobs = read_schedules(persona)
+        entries += [("weekly_review", e) for e in agent_jobs.values()
+                    if isinstance(e, dict) and e.get("session") == "weekly_review"]
     except (OSError, ValueError, yaml.YAMLError):
         pass
     for key, entry in entries:
@@ -685,7 +679,7 @@ def load_config(persona: str | None = None, kind: str | None = None) -> str:
             if content:
                 sections.append(_titled(label, content))
 
-    goals_block = _goals_section(config_dir / "goals.yaml")
+    goals_block = _goals_section(resolved)
     if goals_block:
         sections.append(goals_block)
 
@@ -731,15 +725,14 @@ def load_config(persona: str | None = None, kind: str | None = None) -> str:
     return "\n\n---\n\n".join(sections)
 
 
-def _goals_section(goals_path: Path) -> str:
+def _goals_section(persona: str | None) -> str:
     """goals.yaml as every prompt sees it — through ONE filter (goal–task network plan § 10 R6):
     current goals as YAML, proposed ones under "being considered", parked and declined never,
     vetting records never. Until 2026-11-21 the raw file was pasted, so a declined goal read as
     current to every agent. An unparseable file falls back to the raw text, as before — losing
     the goals from every prompt would be the worse failure."""
-    if not goals_path.exists():
-        return ""
-    raw = goals_path.read_text().strip()
+    from tools.goals import read_goals_text
+    raw = read_goals_text(persona).strip()
     if not raw:
         return ""
     try:
@@ -755,7 +748,7 @@ def _goals_section(goals_path: Path) -> str:
 
 def load_goals(persona: str | None = None) -> str:
     """Load only goals.yaml — for specialist agents that don't need full config."""
-    return _goals_section(persona_config_dir(persona) / "goals.yaml")
+    return _goals_section(persona)
 
 
 def _load_coordinator_context(persona: str | None = None) -> str:
@@ -1261,8 +1254,6 @@ def load_recent_context(persona: str | None = None, days: int = 5, audience: str
     from pathlib import Path
 
     data_dir = persona_data_dir(persona)
-    logs_dir = data_dir / "logs"
-    tracker_path = data_dir / "context.json"
 
     sections = []
     # (date the text was written, text) — everything a derived count could be hiding in.
@@ -1298,9 +1289,14 @@ def load_recent_context(persona: str | None = None, days: int = 5, audience: str
         _ledger = []
 
     # Context tracker (mid-term: open threads, patterns, follow-ups)
-    if tracker_path.exists():
+    tracker = None
+    try:
+        from tools.context_tracker import read_tracker_file
+        tracker = read_tracker_file(persona)
+    except Exception:
+        pass
+    if tracker is not None:
         try:
-            tracker = _json.loads(tracker_path.read_text())
             lines = [f"## Session Context (last session: {tracker.get('last_session', 'unknown')})"]
             if tracker.get("open_threads"):
                 # Entries are {"text": ..., "added": <ISO date or None>} as of the
@@ -1344,10 +1340,10 @@ def load_recent_context(persona: str | None = None, days: int = 5, audience: str
     recent_entries = []
     for i in range(days):
         d = (today - timedelta(days=i)).isoformat()
-        log_path = logs_dir / f"{d}.json"
-        if log_path.exists():
+        from tools.logger import read_log_day
+        entry = read_log_day(d, persona)
+        if entry is not None:
             try:
-                entry = _json.loads(log_path.read_text())
                 if _ledger:
                     entry = _ledger_annotate_log(entry, _ledger)
                 # [DB-0822-06] The date alone is not age. A log line reads as current state
