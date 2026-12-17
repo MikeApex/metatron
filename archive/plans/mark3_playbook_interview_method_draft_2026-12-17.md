@@ -186,7 +186,7 @@ it go?"
    continuation can be offered"; 8–15 turns is the build's figure (`tools/goal_talk.py`).
    **Recommend keep 8–15 as a starting value, not a cap**, with the continuation offer as you ruled.
    Trade-off: none material; real talks under Mirror correct it.
-6. **Crisis behaviour in the goal talk until phase 6 (your ruling).** § 6.6 keeps today's
+6. **RULED (Mike, 12-17, as rec): keep it until phase 6.** Crisis behaviour in the goal talk until phase 6. § 6.6 keeps today's
    Interviewer behaviour (stop, don't steer back, ask whether they are safe, don't diagnose, pause;
    no resuming in that conversation). D66 accepted the general crisis-line gap to phase 6, but not
    this regression by name: without § 6.6, a goal talk hearing "I see no point in going on" would

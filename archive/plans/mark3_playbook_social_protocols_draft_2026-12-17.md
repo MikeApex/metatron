@@ -34,7 +34,7 @@ references are renamed at landing, review D3). -->
 6. **Raised once, at most twice without news** (§ 3a rule 7). A protocol is an offer, never an
    obligation. Never phrase it as a lapse ("you haven't thanked…").
 7. **An occasion enters one of two ways.** The nightly sweep (plan § 14, Code: passed events
-   attended with others; others' events 2–14 days out; contact dates; stated festivities;
+   attended with others; others' events 2 days to 3 months out; contact dates; stated festivities;
    invitations with a reply-by date), or capture tagging something the user said to this unit.
    Rows marked *(said)* in § 3 have only the second; nothing comes from a third party's message or
    a guess. A declined invitation needs only the reply.
@@ -58,9 +58,9 @@ No band the mapping can place → ask the user once, don't guess.
 Shapes are § 3a's: a **cliff** has a hard date and counts double before it; a **fade** loses value
 day by day. **Lead time** is how long the buying or making takes, and is all this file supplies:
 code computes must-start from it (due − time needed × (1 + buffer), § 3a rule 3). A fade carries
-no lead time. **Calendar events are seen only 2–14 days out** (plan § 14), so no event row asks
-more than 14 days (open question 4). Contact dates are not bound by that window: their warning is
-People's look-ahead.
+no lead time. **Calendar events are seen 2 days to 3 months out** (plan § 14, widened by Mike
+12-17), so no event row may ask more than 3 months; an event moved after its first report is
+reported again. Contact dates are not bound by that window: their warning is People's look-ahead.
 
 | Occasion | What it calls for (default) | By when (shape) | Buying lead time |
 |---|---|---|---|
@@ -70,7 +70,7 @@ People's look-ahead.
 | Dinner or a stay at someone's home | close/friendly: a small host gift; a thank-you message after | gift: the event (cliff); thank-you: next day, fading over about a week | 2 days |
 | A party hosted by someone else (birthday, housewarming) | a gift for the honoured person, if the invitation or norm implies one; a thank-you to the host after | gift: the event (cliff); thank-you: fades over about a week | 7 days |
 | A child's party the user's child attends | a gift from the child; the user confirms which household member is going | the event (cliff) | 5 days |
-| A wedding or similar ceremony | reply; a gift (from a registry if one is named); a card | reply-by (cliff); gift at the event or soon after | 14 days (capped at the window) |
+| A wedding or similar ceremony | reply; a gift (from a registry if one is named); a card | reply-by (cliff); gift at the event or soon after | 3 weeks |
 | A gift received at an event, or by post *(said)* | a thank-you to the giver | fades over about a week; a formal occasion: a month | — |
 | The user hosted (their party, their child's) | a thank-you to each guest the user says brought a gift *(said)* | fades over about a week | — |
 | A favour or help received *(said)* | a thank-you message; close band, a large favour: a small gift if the user wants one | within two days, fading | — |
@@ -151,7 +151,7 @@ question is asked about it.
    gift and hosting thank-yous are ones Mike was tracking by hand (12-14 review). Trade-off: a wider unit to dry-run, and losses are
    the occasion where a wrong prompt hurts most; the safer alternative is losses drafted on request
    only, never raised.
-4. **Lead times beyond 14 days.** The sweep sees others' events 2–14 days out, so a wedding's
+4. **RULED (Mike, 12-17): the window widens to 3 months.** Was: lead times beyond 14 days. The sweep saw others' events 2–14 days out, so a wedding's
    three-week lead time cannot be met; the draft caps event lead times at 14 days. **Recommend
    widening the window to about 5 weeks for events with a gift or reply attached**, with a re-report
    when the event changes. The sweep is code with no model call, so run cost is near zero, and
