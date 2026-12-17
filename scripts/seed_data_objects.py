@@ -101,27 +101,24 @@ def main() -> int:
 
     with persona_scope(persona):
         from tools import data_objects as DO
-        from tools.diarist import _archive_dir
 
         registered = {o["id"] for o in DO._stored()}
         template_ids = {t["id"] for t in DO._templates()}
-        archive = _archive_dir()
-        files = sorted(archive.glob("*.json")) if archive.exists() else []
+        categories = DO.list_archive_categories()
         plan: list[tuple[str, dict]] = []
 
         for store, name, desc in NATIVE_STORES:
             if store not in registered:
                 plan.append(("store", {"store": store, "name": name, "description": desc}))
 
-        reserved = [f.name for f in files if f.stem.startswith("_")]
-        for f in files:
-            cat = f.stem
+        reserved = [f"{c}.json" for c in categories if c.startswith("_")]
+        for cat in categories:
             if cat.startswith("_") or cat in registered:
                 continue
             try:
-                rows = json.loads(f.read_text())
-            except (OSError, json.JSONDecodeError) as exc:
-                print(f"  ! {f.name} unreadable ({exc}) — skipped")
+                rows = DO.read_archive_rows(cat, strict=True)
+            except (OSError, ValueError) as exc:
+                print(f"  ! {cat}.json unreadable ({exc}) — skipped")
                 continue
             rows = rows if isinstance(rows, list) else []
             if cat == CARDIAC["object_id"]:
@@ -144,7 +141,7 @@ def main() -> int:
                                           "_rows": len(rows)}))
 
         if CARDIAC["object_id"] not in registered and not any(k == "cardiac" for k, _ in plan):
-            print(f"  ! no {CARDIAC['object_id']}.json in {archive} — the cardiac log was not "
+            print(f"  ! no {CARDIAC['object_id']}.json in the archive — the cardiac log was not "
                   f"found, so it is NOT registered. Check the archive before going on.")
 
         print(f"\n{'APPLY' if args.apply else 'DRY RUN'} — {persona}: "

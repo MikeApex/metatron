@@ -81,9 +81,10 @@ def main() -> int:
     ap.add_argument("--apply", action="store_true")
     a = ap.parse_args()
     if a.all:
+        from tools import data_objects as DO
         d = ROOT / "data" / "personas"
         personas = sorted(x.name for x in d.iterdir() if x.is_dir() and
-                          (x / "data_objects.json").exists())
+                          DO.registry_exists(x.name))
     else:
         personas = [a.persona]
     print("\n".join(check(a.agent, personas, a.apply)))

@@ -239,7 +239,7 @@ def _rename(SP, DO, old: str, new: str, keep_alias: bool) -> None:
                 r["name"] = new
                 if keep_alias:
                     r["aliases"] = sorted(set(r.get("aliases") or []) | {old})
-        DO._write_json(DO._archive_file("places"), rows)
+        DO.write_archive_rows("places", rows)
 
 
 def _undo_position(SP, DO, name: str) -> None:
@@ -254,7 +254,7 @@ def _undo_position(SP, DO, name: str) -> None:
                                if k in r},
                      "changed_at": datetime.now().isoformat(timespec="seconds"),
                      "reason": "rejected at M3"})
-        DO._write_json(DO._archive_file("places"), rows)
+        DO.write_archive_rows("places", rows)
 
 
 if __name__ == "__main__":

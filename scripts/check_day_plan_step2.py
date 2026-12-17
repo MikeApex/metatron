@@ -41,8 +41,12 @@ sys.path.insert(0, str(ROOT))
 def _jsonl(path: Path) -> list[dict]:
     if not path.exists():
         return []
+    return _rows(path.read_text().splitlines())
+
+
+def _rows(lines: list[str]) -> list[dict]:
     rows = []
-    for line in path.read_text().splitlines():
+    for line in lines:
         try:
             rows.append(json.loads(line))
         except ValueError:
@@ -76,12 +80,12 @@ def main() -> int:
     to_local_from_vm = timedelta(minutes=round((local_now - datetime.now()).total_seconds() / 900) * 15)
 
     data = ROOT / "data" / "personas" / p
-    state = json.loads((data / "day_plan" / "state.json").read_text()) \
-        if (data / "day_plan" / "state.json").exists() else {}
+    import tools.day_plan as DP
+    state = DP.read_state(p)
     handled = [(k, v.get("outcome"), _t(v.get("at")))
                for day in (state.get("handled") or {}).values() for k, v in day.items()]
     handled = [h for h in handled if h[2] and h[2] >= since]
-    plan_log = [r for r in _jsonl(data / "day_plan" / "log.jsonl") if (_t(r.get("at")) or since) >= since]
+    plan_log = [r for r in _rows(DP.read_log_lines(p)) if (_t(r.get("at")) or since) >= since]
     push = []
     for r in _jsonl(data / "push_log.jsonl"):
         at = _t(r.get("at"))

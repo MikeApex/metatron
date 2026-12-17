@@ -28,6 +28,7 @@ import yaml
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from core.persona import PersonaError, validate_persona_name  # noqa: E402
+from tools.profile import profile_exists  # noqa: E402
 
 ROOT = Path(__file__).parent.parent
 CONFIG_PERSONAS = ROOT / "config" / "personas"
@@ -100,7 +101,7 @@ def main() -> int:
             missing = [f for f in REQUIRED if not (cdir / f).exists()]
             if missing:
                 warnings.append(f"{name}: missing " + ", ".join(missing))
-            if not (cdir / "profile.yaml").exists():
+            if not profile_exists(name):
                 # Not fatal, but the persona gets no name/location/timezone at all
                 # now that the root fallback is gone.
                 warnings.append(
