@@ -1,5 +1,5 @@
 ---
-description: Load SESSION.md, the current roadmap, and the codebase index into context before continuing
+description: Load SESSION.md, the current plan, and the codebase index into context before continuing
 ---
 
 Metatron — Load Project Context
@@ -27,10 +27,9 @@ equivalent hook was removed once before on 2026-07-29.)*
 Then read, in full, in this order:
 
 1. `SESSION.md` — current state.
-2. The active roadmap — resolve its path from SESSION.md's "Read these before doing anything"
-   section (currently `ROADMAP.md`, but confirm from SESSION.md since it may have changed).
-   **Read only that file.** The full plan it points to is static reference — open it only for
-   an area `ROADMAP.md` states it does not carry (Tracks C, E, F, completed Track A detail).
+2. The active plan — resolve its path from SESSION.md's "Read these before doing anything"
+   section (currently the Mark 3 plan, `docs/mark3/mark3_plan_2026-12-14.md`, but confirm from
+   SESSION.md since it may have changed). **Read only that file.**
 3. `CODEBASE_INDEX.md` — only if the task ahead needs it to locate a file, tool, or plan.
 
 Do not summarise these back to Mike. Read them, then continue with whatever he asks next.
@@ -42,8 +41,8 @@ Do not summarise these back to Mike. Read them, then continue with whatever he a
 | File | Read it when |
 |---|---|
 | `DEV_BACKLOG.md` | **Working the backlog** — picking up an item, triaging, or asked what's outstanding. Kept current by the sync whether or not it is read. Not for ordinary coding, where the task comes from Mike. |
-| `archive/PROJECT_LOG.md` | You need **why** something was built as it is, whether an approach was already tried, or which of two conflicting docs drifted. |
-| `archive/backlog_closed_*.md` | Checking whether something was already fixed, or why an item was withdrawn. |
+| `docs/mark3/PROJECT_LOG.md` (Mark 1's: `mark1-records-2026-12-17:archive/PROJECT_LOG.md`) | You need **why** something was built as it is, whether an approach was already tried, or which of two conflicting docs drifted. |
+| `mark1-records-2026-12-17:archive/backlog_closed_*.md` (`git show <tag>:<path>`) | Checking whether something was already fixed, or why an item was withdrawn. |
 | `docs/INFRASTRUCTURE.md` | **Anything operational.** Deploying or the deploy pipeline; the VM, VPC or a billing/VPC incident; systemd units or service commands; Tailscale; pause/resume; environment variables; the topology; routing mode; the APK; local Ollama. |
 | `docs/CONVENTIONS.md` | Adding a module, writing a tool + schema, checking whether a model ID has gone stale, opening or closing a phase, or naming a generated file. |
 | `docs/WORKFLOW.md` | Unsure which command to fire, or when. |
@@ -55,5 +54,5 @@ split exists to break. `CLAUDE.md` is auto-loaded — do not read it again here.
 
 *Note for whoever edits `SESSION.md`:* step 2 **parses** it — the heading
 `## Read these before doing anything` and the numbered link beneath it are a load-bearing
-anchor. Rename or restructure them and this command silently loads the wrong roadmap, with no
+anchor. Rename or restructure them and this command silently loads the wrong plan, with no
 error.

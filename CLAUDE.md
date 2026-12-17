@@ -43,8 +43,8 @@ are in the rule file for each area** and arrive when you read one of its files.
 
 > **This check is now also enforced mechanically.** `scripts/hook_context_gate.py`
 > (`PreToolUse` on `Write|Edit`) briefs you on the file you are about to change — its tier,
-> governing rule file, open backlog items, recent commits and `archive/log/` decision history —
-> **once per file**, and still warns once per session when `SESSION.md`/`ROADMAP.md` are
+> governing rule file, open backlog items, recent commits and `docs/mark3/log/` decision history —
+> **once per file**, and still warns once per session when `SESSION.md` is
 > unread. It **warns, never blocks**: refusing an edit to enforce a reading habit would
 > discard work the user asked for, which is the worse failure. It resolves the repo root
 > from the *target path*, so worktree edits are covered — they silently were not until
@@ -82,7 +82,7 @@ fetch them, and they cost nothing in sessions that never touch the area.
 
 A second, later net catches what both miss: `scripts/hook_context_gate.py` briefs you at the
 moment of a `Write`/`Edit` with that specific file's tier, governing rule file, open backlog
-items, commits and `archive/log/` history. Rules arrive when you walk into the room; the
+items, commits and `docs/mark3/log/` history. Rules arrive when you walk into the room; the
 briefing taps you on the shoulder as you pick up the pen.
 
 → Which command to fire and when: [docs/WORKFLOW.md](docs/WORKFLOW.md).
@@ -269,8 +269,8 @@ exists to prevent. **Before writing one, raise any pending hours decision and ru
 ## Chat Archiving
 
 **Run `/archive`** — five steps in `.claude/commands/archive.md`, executed rather than
-remembered. Two rules bind every session: **`archive/PROJECT_LOG.md` is appended** — and it is
-**generated** from `archive/log/` fragments, so write a fragment, never edit the log — while
+remembered. Two rules bind every session: **`docs/mark3/PROJECT_LOG.md` is appended** — and it is
+**generated** from `docs/mark3/log/` fragments, so write a fragment, never edit the log — while
 **`SESSION.md` is replaced**: detail to the log, current state only in the primer. Transcripts:
 `~/.claude/tools/archive_chats.py`, run mid-session at the trigger points, **never reported as
 partial**. The rest: [`.claude/rules/docs-and-logs.md`](.claude/rules/docs-and-logs.md).

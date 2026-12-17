@@ -3,7 +3,7 @@
 
 **The briefing (added 2026-08-14).** For the specific file about to be written,
 emit what this project already knows about it: its recent commits, the decision
-history in `archive/log/`, any open `DEV_BACKLOG.md` item naming it, its
+history in `docs/mark3/log/`, any open `DEV_BACKLOG.md` item naming it, its
 permission tier, and the area whose rules govern it. That survey — "what do I
 already know about this exact file?" — is precisely the one thin-context edits
 skip, and a hook is deterministic where prose in `CLAUDE.md` is advisory. It
@@ -22,8 +22,10 @@ gate at all. The design goal was inverted for its hardest case.
 
 Two session-level checks, both once per session, kept from the original:
 
-1. **Context** — has this session actually read SESSION.md and ROADMAP.md?
-   `CLAUDE.md` § Mandatory Pre-Edit Context Check requires it. That rule has been
+1. **Context** — has this session actually read SESSION.md?
+   `CLAUDE.md` § Mandatory Pre-Edit Context Check requires it. (ROADMAP.md was
+   dropped from this check at the Mark 3 reset, 2026-12-17: the file left the
+   tree, so the warning could never be cleared.) That rule has been
    prose since a session edited without reading and every edit had to be reverted
    — prose a session can skim past. This makes the harness say it instead.
 
@@ -48,10 +50,13 @@ import subprocess
 import sys
 from pathlib import Path
 
-REQUIRED = ("SESSION.md", "ROADMAP.md")
+REQUIRED = ("SESSION.md",)
 
 # Editing these needs no project context — they are notes, not the system.
-EXEMPT_DIRS = ("archive/", "tests/fixtures/", ".claude/plans/", "scratchpad/")
+# `archive/` still holds the verbatim transcripts; `docs/mark3/` holds Mark 3's
+# records and log, which replaced the exempt `archive/plans/` and `archive/log/`
+# at the reset (2026-12-17).
+EXEMPT_DIRS = ("archive/", "docs/mark3/", "tests/fixtures/", ".claude/plans/", "scratchpad/")
 EXEMPT_NAMES = ("dummy", ".dev_backlog_seen")
 
 # Documented `additionalContext` cap is 10,000 chars. Stay clear of it: going over
@@ -63,7 +68,7 @@ MAX_HISTORY = 5          # distinct log headings
 EXCERPT_LINES = 5
 MAX_BACKLOG = 4
 
-HISTORY_HEADER = ("DECISION HISTORY (archive/log/, newest first — one excerpt per "
+HISTORY_HEADER = ("DECISION HISTORY (docs/mark3/log/, newest first — one excerpt per "
                   "session; open the log for the rest):")
 
 # Basenames too common to search the log for on their own — a hit on "utils.py"
@@ -89,7 +94,7 @@ GOVERNED = (
      "agent files and tool grants",
      ".claude/rules/agent-files.md. A tool named in an agent file is a spec: build it, grant it, or "
      "move it under a deferred heading — deleting the line is the last resort. "
-     "scripts/check_agent_tools.py runs automatically after this edit."),
+     "Run scripts/check_agent_tools.py after this edit (qa_sweep.sh runs it too)."),
 
     (("config/constitution.md",),
      "the Tool Constitution (Tier 0)",
@@ -119,7 +124,7 @@ GOVERNED = (
      "catch a NameError; config never ships before the code that gates it; daemon-reload "
      "before the deploy; git diff every file before staging it."),
 
-    (("CLAUDE.md", "SESSION.md", "ROADMAP.md", "DEV_BACKLOG.md",
+    (("CLAUDE.md", "SESSION.md", "DEV_BACKLOG.md",
       "CODEBASE_INDEX.md", ".claude/commands/*.md"),
      "project records",
      ".claude/rules/docs-and-logs.md. PROJECT_LOG.md is appended and SESSION.md is "
@@ -261,6 +266,11 @@ def _search_terms(rel: str) -> list[str]:
 # fragments") is hidden too. Accepted — a hidden fragment is still in the log and can
 # be opened; a contaminated clean room cannot be undone. So never put the phrase in
 # the first heading of a fragment that is not one.
+#
+# The log moved to docs/mark3/log/ at the reset (2026-12-17); the named fragment
+# below stayed behind under the tag `mark1-records-2026-12-17`, so today only the
+# heading match does work here. The name is kept so the fence still holds if that
+# fragment is ever restored into the searched directory.
 _FENCED_FRAGMENTS = frozenset({
     "2026-10-26-04-whatsapp-input-explored-planned-phase-0a.md",  # session 1, untitled
 })
@@ -277,7 +287,7 @@ def _fenced_heading(lines: list[str]) -> bool:
 
 
 def _log_hits(root: Path, rel: str) -> list[tuple[str, str, list[str]]]:
-    """(source, heading, excerpt-lines) from archive/log/, newest first.
+    """(source, heading, excerpt-lines) from docs/mark3/log/, newest first.
 
     Fragments are searched before `_history.md` because they are the recent
     sessions; `_history.md` is itself newest-first. One excerpt per heading —
@@ -286,7 +296,7 @@ def _log_hits(root: Path, rel: str) -> list[tuple[str, str, list[str]]]:
 
     Reference-reading fragments are never searched — see `_FENCED_FRAGMENTS`.
     """
-    log_dir = root / "archive" / "log"
+    log_dir = root / "docs" / "mark3" / "log"
     if not log_dir.is_dir():
         return []
 
@@ -503,7 +513,7 @@ def _briefing(root: Path, rel: str, exists: bool) -> str:
             body = "\n".join(f"    {ln}" for ln in excerpt)
             blocks.append(f"  — {heading}  [{src}]\n{body}")
     elif commits:
-        blocks.append("DECISION HISTORY: no archive/log/ entry names this file.")
+        blocks.append("DECISION HISTORY: no docs/mark3/log/ entry names this file.")
 
     return "\n\n".join(blocks)
 
@@ -635,7 +645,7 @@ def _context_warning(payload: dict, root: Path, rel: str):
 
     return (
         "PRE-EDIT CONTEXT CHECK: about to edit `{rel}` without having read {missing} "
-        "this session. CLAUDE.md requires both before any code, config, or agent-file "
+        "this session. CLAUDE.md requires it before any code, config, or agent-file "
         "edit — current phase, freezes, and file-ownership rules live there. Run "
         "/metatron-code, or state why this edit is exempt. "
         "(Warning only; the edit proceeds. Fires once per session.)"

@@ -123,10 +123,10 @@ runtime, and not invoked from the command line in normal use:
 
 | Script | Fires on | Purpose |
 |---|---|---|
-| [scripts/hook_context_gate.py](scripts/hook_context_gate.py) | PreToolUse (Write\|Edit) | Per-file briefing (tier, governing rule, recent commits, log history) plus warn-only checks that `SESSION.md`/`ROADMAP.md` were read this session — the mechanism behind § Mandatory Pre-Edit Context Check in `CLAUDE.md` |
+| [scripts/hook_context_gate.py](scripts/hook_context_gate.py) | PreToolUse (Write\|Edit) | Per-file briefing (tier, governing rule, recent commits, log history) plus warn-only check that `SESSION.md` was read this session — the mechanism behind § Mandatory Pre-Edit Context Check in `CLAUDE.md` |
 | [scripts/hook_agent_spawn.py](scripts/hook_agent_spawn.py) | PreToolUse (Agent) | Records worker spawn — narration that replaced the ~800 approval prompts removed when subagent tool use stopped requiring confirmation |
 | [scripts/hook_commit_guard.py](scripts/hook_commit_guard.py) | PreToolUse (Bash) + PostToolUse (Write\|Edit) | Blocks a commit that would sweep up another session's uncommitted work in a shared tree (the 2026-08-09 incident: session A's `routing*.yaml` edit swept into session B's commit) |
-| [scripts/hook_agent_tools.py](scripts/hook_agent_tools.py) | PostToolUse (Write\|Edit) | Runs the agent-tool guard (`check_agent_tools.py`'s checks) whenever an agent file or routing grant changes |
+| [scripts/hook_ceiling_report.py](scripts/hook_ceiling_report.py) | PostToolUse (Write\|Edit) | After an edit to `CLAUDE.md` or a `.claude/rules/*.md` file, reports its line count against `CEILINGS`. Split out of the agent-tool guard (`hook_agent_tools.py`), which the Mark 3 reset archived (2026-12-17) |
 | [scripts/hook_session_tokens.py](scripts/hook_session_tokens.py) | Stop | Reports the session's real billed token total |
 | [scripts/hook_subagent_gate.py](scripts/hook_subagent_gate.py) | SubagentStop | A worker may not report done until `qa_sweep.sh` passes |
 
@@ -155,7 +155,7 @@ runtime, and not invoked from the command line in normal use:
 |---|---|
 | [scripts/sync_dev_backlog.py](scripts/sync_dev_backlog.py) | Pulls change requests and runtime signals from the VM into `DEV_BACKLOG.md`. Runs every session (SessionStart hook + `/metatron-code`'s first step); costs no context. |
 | [scripts/backlog_close_scan.py](scripts/backlog_close_scan.py) | Surfaces backlog items this session may have closed, for `/archive`'s close-and-file step. |
-| [scripts/build_project_log.py](scripts/build_project_log.py) | Generates `archive/PROJECT_LOG.md` from fragments in `archive/log/` — the log itself is never hand-edited. |
+| [scripts/build_project_log.py](scripts/build_project_log.py) | Generates `docs/mark3/PROJECT_LOG.md` from fragments in `docs/mark3/log/` — the log itself is never hand-edited. |
 
 **Persona / worktree provisioning:**
 

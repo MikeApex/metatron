@@ -156,7 +156,7 @@ Read the three sections in order.
 **Pipeline trace:**
 - **Turn count per agent.** Coordinator should be 1. Specialists doing 5–8 internal turns is the real cost and latency driver — check what the extra turns are *doing* before assuming routing is at fault.
 - **`Error calling tool 'X': … Correct usage: …`** → the model got a signature wrong. One occurrence followed by success is healthy self-correction. Repeated failures on the same tool means the agent file describes it differently from its real contract.
-- **`Error: 'X' is not allowed`** → a permission denial, not a bug in the call. Usually means the agent is instructed to do something it has no working capability for — see [archive/plans/agent_capability_gap_2026-08-02.md](../../archive/plans/agent_capability_gap_2026-08-02.md).
+- **`Error: 'X' is not allowed`** → a permission denial, not a bug in the call. Usually means the agent is instructed to do something it has no working capability for — see `mark1-records-2026-12-17:archive/plans/agent_capability_gap_2026-08-02.md` (`git show` it).
 - **`[TOOL FAILURES — these actions did NOT complete]`** in a specialist's output → writes that never landed. If the Synthesizer told the user it succeeded anyway, that is the finding.
 - **`[ctx:...]` sections** — compare across agents. Missing `recent_context` or `clock` explains invented dates and lost context. A specialist gets `agent_file`, `goals`, `clock`; head/routing agents get much more.
 - Missing specialist in pipeline steps → it failed before the trace was written

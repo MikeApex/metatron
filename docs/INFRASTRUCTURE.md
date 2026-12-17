@@ -25,7 +25,7 @@ you need *at a specific moment*, and this file is that moment's home.
 > needed them afterwards. Everything here fails *loudly*: you notice the moment
 > you need it, and you come and find it.
 
-History and reasoning live in [archive/PROJECT_LOG.md](../archive/PROJECT_LOG.md).
+History and reasoning live in [docs/mark3/PROJECT_LOG.md](mark3/PROJECT_LOG.md) (Mark 1's: `mark1-records-2026-12-17:archive/PROJECT_LOG.md`).
 
 ---
 

@@ -3,7 +3,7 @@
 #
 # Every check chained here already existed and was fired only by memory. Zero model
 # tokens, so it actually gets run: called by /fix before it hands you a diff, by the
-# SubagentStop gate before a worker may report done, and by /qa on demand.
+# SubagentStop gate before a worker may report done, and by hand on demand.
 #
 # Usage:
 #   ./scripts/qa_sweep.sh            # one summary line, detail only on failure
@@ -60,6 +60,9 @@ run_check() {
 # --- 1. Agent files vs registered tools -------------------------------------
 # Exit 1 only on live-but-unbuilt: a tool named in live instruction text that
 # register_tools() does not provide, which the model reads as a real capability.
+# Kept at the Mark 3 reset (2026-12-17) although its PostToolUse hook
+# (hook_agent_tools.py) was archived: Mark 1's agents keep running until phase 4,
+# and from then this is the only place the check still fires.
 run_check "agent-tools" "$PY" scripts/check_agent_tools.py --quiet
 
 # --- 1b. Gated actions vs the server's executor map ---------------------------
@@ -78,7 +81,8 @@ run_check "rule-overlap" "$PY" scripts/check_rule_overlap.py
 
 # --- 4. PROJECT_LOG.md matches its fragments ---------------------------------
 # Catches a hand-edit to the generated file, which a rebuild would silently
-# discard.
+# discard. Since the Mark 3 reset (2026-12-17): docs/mark3/PROJECT_LOG.md from
+# docs/mark3/log/ (the paths live in build_project_log.py).
 run_check "project-log" "$PY" scripts/build_project_log.py --check
 
 # --- 5. py_compile over our own Python -------------------------------------
@@ -171,6 +175,8 @@ run_check "deploy-lock" bash scripts/check_deploy_lock.sh
 # Wiring is asserted for `landed` rows only. A `staged` row is the implementer's,
 # written in a sandbox worktree that by design holds no wiring -- so this same
 # script passes there and fails in a main tree that is missing some.
+# Kept at the Mark 3 reset (2026-12-17): Build's records left the tree, but its
+# code keeps running until phase 4.
 run_check "build-registration" "$PY" scripts/check_build_registration.py
 
 # --- 12. Every scheduled function job resolves ------------------------------

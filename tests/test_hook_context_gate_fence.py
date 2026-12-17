@@ -3,7 +3,12 @@
 `_log_hits` must never surface a reference-reading fragment — fenced by fixed
 filename or by a first heading saying "reference-reading" — and must still
 surface a fragment that merely mentions WhatsApp in passing. Synthetic
-fragments only; no real archive/log/ file is read.
+fragments only; no real log file is read.
+
+The log moved from archive/log/ to docs/mark3/log/ at the Mark 3 reset
+(2026-12-17). The fixtures follow it, and one test proves the old directory is
+no longer the one searched — a fence tested against a directory the hook does
+not read would pass while proving nothing.
 
 Run: python3 -m pytest tests/test_hook_context_gate_fence.py -q
 """
@@ -21,7 +26,7 @@ _spec = importlib.util.spec_from_file_location(
 gate = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(gate)
 
-TARGET = "archive/plans/example_plan_2026-01-01.md"
+TARGET = "docs/mark3/example_plan_2026-01-01.md"
 FENCED_NAME = "2026-10-26-04-whatsapp-input-explored-planned-phase-0a.md"
 
 
@@ -33,7 +38,7 @@ class FenceTests(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.root = Path(self._tmp.name)
-        self.log = self.root / "archive" / "log"
+        self.log = self.root / "docs" / "mark3" / "log"
         self.log.mkdir(parents=True)
 
     def tearDown(self):
@@ -104,6 +109,17 @@ class FenceTests(unittest.TestCase):
         # _history.md is one frozen blob of many sessions; a heading check would hide all of it.
         self._write("_history.md", _fragment("2026-08-01 (reference-reading)"))
         self.assertEqual(self._sources(), {"_history.md"})
+
+    def test_searches_the_mark3_log_not_the_old_one(self):
+        # Re-pointed at the reset: a fragment left in archive/log/ is not read, and
+        # the same fragment in docs/mark3/log/ is — so every test above exercises
+        # the directory the live hook actually searches.
+        old = self.root / "archive" / "log"
+        old.mkdir(parents=True)
+        (old / "2026-11-30-01-old-place.md").write_text(_fragment("2026-11-30 (old place)"))
+        self.assertEqual(self._sources(), set())
+        self._write("2026-12-18-01-new-place.md", _fragment("2026-12-18 (new place)"))
+        self.assertEqual(self._sources(), {"2026-12-18-01-new-place.md"})
 
     def test_mixed_directory_keeps_only_the_unfenced(self):
         self._write(FENCED_NAME, _fragment("2026-10-26, fourth"))

@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Generate archive/PROJECT_LOG.md from fragments in archive/log/.
+"""Generate docs/mark3/PROJECT_LOG.md from fragments in docs/mark3/log/.
+
+Re-pointed at the Mark 3 reset (2026-12-17, plan § 5 step 9): Mark 1's log and
+fragments left the tree under the tag `mark1-records-2026-12-17`, and
+`docs/mark3/log/_history.md` is now a one-paragraph pointer to them rather than the
+frozen blob described below, which is kept as the history of the design.
 
 WHY THIS EXISTS
 ---------------
@@ -33,7 +38,7 @@ with no new fragments must reproduce the file byte-for-byte.
 
 FRAGMENT NAMING
 ---------------
-    archive/log/YYYY-MM-DD-NN-slug.md
+    docs/mark3/log/YYYY-MM-DD-NN-slug.md
 
 `NN` is an optional two-digit sequence for multiple sessions on one day. Higher NN
 sorts as *later on that day* and therefore appears *above* lower NN in the
@@ -59,8 +64,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-LOG_DIR = ROOT / "archive" / "log"
-FLAT = ROOT / "archive" / "PROJECT_LOG.md"
+LOG_DIR = ROOT / "docs" / "mark3" / "log"
+FLAT = ROOT / "docs" / "mark3" / "PROJECT_LOG.md"
 
 PREAMBLE = LOG_DIR / "_preamble.md"
 HISTORY = LOG_DIR / "_history.md"
@@ -231,7 +236,7 @@ def cmd_build() -> int:
 
 def main() -> int:
     ap = argparse.ArgumentParser(
-        description="Generate archive/PROJECT_LOG.md from archive/log/ fragments."
+        description="Generate docs/mark3/PROJECT_LOG.md from docs/mark3/log/ fragments."
     )
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--check", action="store_true", help="verify only; change nothing")

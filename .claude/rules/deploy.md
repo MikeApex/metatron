@@ -48,7 +48,7 @@ and stays there; this file is what you need once you are actually editing the sc
 > first would have taken the app down. Fix when the regions are disjoint: stage *only your own
 > hunks*, then **export `HEAD` to a clean directory and import it there** — the only check that
 > proves what the VM will actually pull. Pushing first is the kinder order; it leaves the other
-> session able to stage wholesale. Method: `archive/PROJECT_LOG.md` § 2026-08-20.
+> session able to stage wholesale. Method: `mark1-records-2026-12-17:archive/PROJECT_LOG.md` § 2026-08-20.
 
 > **Rule 4 is now also enforced mechanically** by `scripts/hook_commit_guard.py`, which hashes each
 > file this session writes and blocks when one changed underneath it. Two things the old wording

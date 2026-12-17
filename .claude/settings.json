@@ -202,9 +202,9 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/scripts/hook_agent_tools.py\"",
-            "timeout": 90,
-            "statusMessage": "Checking agent tool references..."
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/scripts/hook_ceiling_report.py\"",
+            "timeout": 15,
+            "statusMessage": "Checking line ceilings..."
           },
           {
             "type": "command",

@@ -32,7 +32,7 @@ version matters, say so and it becomes a manual spawn, not this command.
 
 The plan must exist as a file. Plan mode writes one, so after `ExitPlanMode` there
 is a path — use it. If the plan exists only as chat text, **copy it to
-`archive/plans/{slug}_{YYYY-MM-DD}.md` first and review that**: a subagent inherits
+`docs/mark3/{slug}_{YYYY-MM-DD}.md` first and review that**: a subagent inherits
 none of this conversation, and a plan described to it second-hand is a plan it
 cannot verify claims against.
 
@@ -57,7 +57,7 @@ the spawn line the hook hands you, then stop and wait.
 ## 3. Land the report
 
 When it returns, write its final message **verbatim** to
-`archive/plans/adversarial_review_{plan-slug}_{YYYY-MM-DD}.md`, with a two-line
+`docs/mark3/adversarial_review_{plan-slug}_{YYYY-MM-DD}.md`, with a two-line
 header naming the plan reviewed, the model, the effort level and the date. No
 editing, no reordering, no softening. That file is the only part of the review that
 survives this chat.
@@ -87,7 +87,7 @@ holds.
    normally means execute; here it means review first. Waiting is the point.
 2. **The reviewer is read-only by construction** — `Read`, `Grep`, `Glob`, no write
    tools at all. It never runs `/metatron-code`, because that syncs the backlog and
-   writes to disk; it reads `SESSION.md`, the roadmap and `CODEBASE_INDEX.md`
+   writes to disk; it reads `SESSION.md`, the plan and `CODEBASE_INDEX.md`
    directly, between the two passes.
 3. **Reviewing is not building, so the Red-tier no-delegation rule does not apply.**
    A reviewer that writes nothing cannot make a Red-tier change. Judgement about

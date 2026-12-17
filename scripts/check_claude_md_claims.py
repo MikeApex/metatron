@@ -270,6 +270,13 @@ CEILINGS = {
     # Added 2026-12-16 (D65) at 77 lines: the screen for Mike's time, and the
     # rule that a pending hours decision is raised before its work is written.
     ".claude/rules/mike-time.md": 90,
+    # Mirror's instruction file (Mark 3 plan 2.1; D24, D40), added at the reset
+    # (2026-12-17) before the file exists -- check_ceilings() skips a missing path.
+    # 150 is a PLACEHOLDER: neither the plan nor the step-7 proposal names a
+    # figure. Phase 2 sets the real one when 2.1 writes the file -- and, since
+    # Mirror is meant for the cached path, checks the real prompt stays clear of
+    # Vertex's 4,096-token cache floor (CLAUDE.md § Infrastructure traps, 6).
+    "config/agents/mirror.md": 150,
 }
 
 # --- 4a. The backlog is bounded by ITEMS, not lines --------------------------

@@ -195,7 +195,7 @@ that is exactly how it once reached 775 lines, most of it history, loaded on eve
 | `SESSION.md` | current state, nothing dated | **replaced** | every session |
 | `ROADMAP.md` | live phase gates and tracked items | edited inline | every session |
 | `DEV_BACKLOG.md` | Metatron work outside the roadmap, in priority order | curated | `/backlog` only |
-| `archive/PROJECT_LOG.md` | dated history, reasoning, rejected options, corrections | **generated from `archive/log/` fragments — never hand-edited** | on demand |
+| `docs/mark3/PROJECT_LOG.md` | dated history, reasoning, rejected options, corrections | **generated from `docs/mark3/log/` fragments — never hand-edited** | on demand |
 | `archive/backlog_closed_*.md` | closed items with their evidence | appended, monthly | on demand |
 | `archive/transcripts/` | verbatim chat | by script | never |
 
@@ -246,7 +246,7 @@ Four automatic checks run in the background. Two of them can stop something.
 **The file briefing is new as of 2026-08-14 and replaced a one-line nag.** It used to say the same
 sentence for every file — *"you didn't do your reading."* It now answers *what do we already know
 about this exact file*: its permission tier, which rule file governs it, any open backlog items
-naming it, its last five commits, and excerpts from the decision history in `archive/log/` anchored
+naming it, its last five commits, and excerpts from the decision history in `docs/mark3/log/` anchored
 on the session that wrote each one. Once per file, so a session editing five files gets five
 briefings. New files in a governed area get a briefing too — no history, but the governing rule
 named, which is where the rules matter most. The old `SESSION.md`/`ROADMAP.md` warning survives
@@ -370,7 +370,7 @@ not write.
   goes to the project log and the command gets at most a line. `/archive` reached 196 lines that
   way, most of it scar tissue nobody needed at close-out time.
 - **A new lesson no longer defaults to `CLAUDE.md`.** The question is now *what is the smallest set
-  of files this governs?* — a single file's past goes to an `archive/log/` fragment and surfaces in
+  of files this governs?* — a single file's past goes to a `docs/mark3/log/` fragment and surfaces in
   that file's briefing; one area goes to its `.claude/rules/` file; a repeatable procedure goes to a
   command; and only something dangerous everywhere earns a line in `CLAUDE.md` against its ceiling.
   Nothing was deleted when this split happened on 2026-08-14 — it moved, with its reasoning intact,
@@ -385,7 +385,7 @@ not write.
   single count is a snapshot of an unknown moment — a real 53 → 48 once read as a regression.
 - **Check `git show --stat` after committing**, not just that the command succeeded.
 - **New backlog items go to `.claude/backlog_inbox/<slug>.md`**, not straight into the file.
-- **`archive/PROJECT_LOG.md` is generated** from the fragments in `archive/log/` — never edit it
+- **`docs/mark3/PROJECT_LOG.md` is generated** from the fragments in `docs/mark3/log/` — never edit it
   by hand.
 
 ---

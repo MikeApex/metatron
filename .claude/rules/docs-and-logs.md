@@ -33,7 +33,7 @@ and no rule about ownership — `SESSION.md` had reached 775 lines, 80% of it hi
 | `docs/CONVENTIONS.md` | phase review/testing, file naming, **adding a module, the tool pattern, model-ID maintenance** | edited | never — read when doing one of those |
 | `docs/INFRASTRUCTURE.md` | **all** deploy/VM/Vertex/Tailscale/systemd/billing/env/APK detail, outage runbooks | edited | never — consult when deploying or recovering |
 | `CODEBASE_INDEX.md` | where things are | edited | on demand |
-| `archive/PROJECT_LOG.md` | dated history, reasoning, rejected options | **appended, never rewritten** | never — consult deliberately |
+| `docs/mark3/PROJECT_LOG.md` | dated history, reasoning, rejected options | **appended, never rewritten** | never — consult deliberately |
 | `archive/backlog_closed_YYYY-MM.md` | closed backlog items with the evidence that closed them | appended, rolls monthly | never — consult before re-filing anything |
 | `archive/sessions/` | **historical — pre-2026-08-09 per-session writeups** | no longer written; the log entry replaced it | never |
 
@@ -53,7 +53,7 @@ of files this lesson governs?**
 
 | The lesson governs… | Goes to | Loads |
 |---|---|---|
-| A specific file's past (this exact file was broken once) | an `archive/log/` fragment | surfaced automatically by the write-time briefing |
+| A specific file's past (this exact file was broken once) | a `docs/mark3/log/` fragment | surfaced automatically by the write-time briefing |
 | One area (agent files, personas, deploy, records) | the matching `.claude/rules/*.md` | on read of that area |
 | A repeatable procedure | a skill / `.claude/commands/` file | on invocation |
 | Everything, and it is dangerous to get wrong | root `CLAUDE.md` — **and it must earn a line against its ceiling** (`CEILINGS`) | always |
@@ -78,7 +78,7 @@ the ceiling.
 it is worked.** A second bin may be opened only for one named build, with a stated retirement
 condition, and it closes with that build — a backlog that outlives its build has become a second
 permanent bin, which is what this rule exists to prevent. **No standing second file.**
-*(The one instance, `HARNESS_BACKLOG.md`, 2026-08-13 to 08-14: `archive/PROJECT_LOG.md`.)*
+*(The one instance, `HARNESS_BACKLOG.md`, 2026-08-13 to 08-14: `mark1-records-2026-12-17:archive/PROJECT_LOG.md`.)*
 
 1. **No item is acted on, or re-filed, on the strength of its own description** — open it against
    the current code first. A sweep on 2026-08-05 found roughly a third of checked items stale:
@@ -96,7 +96,7 @@ permanent bin, which is what this rule exists to prevent. **No standing second f
 ## Ceilings
 
 **Command files carry procedure, not history.** When an incident teaches something, the lesson goes
-to `archive/log/` and the command gets at most a line. Crossing a ceiling is the signal to move
+to `docs/mark3/log/` and the command gets at most a line. Crossing a ceiling is the signal to move
 something out, not a licence to trim something useful.
 
 The authority is `CEILINGS` in `scripts/check_claude_md_claims.py` — read the numbers there, not
@@ -123,11 +123,11 @@ and pushes for offsite backup, but **never deploys**.
 
 The one rule worth carrying in your head, because it is what keeps `SESSION.md` small:
 
-> **`archive/PROJECT_LOG.md` is appended. `SESSION.md` is replaced.**
+> **`docs/mark3/PROJECT_LOG.md` is appended. `SESSION.md` is replaced.**
 > Detail goes in the log; only current state stays in the primer. A session that closes by adding a
 > new dated section to `SESSION.md` has put it in the wrong file.
 
-**`PROJECT_LOG.md` is GENERATED** from `archive/log/` fragments — write a fragment, never edit the
+**`PROJECT_LOG.md` is GENERATED** from `docs/mark3/log/` fragments — write a fragment, never edit the
 log, and a fragment is the collision-safe half of `/archive` when two windows are live.
 
 **Source of truth for transcripts:** `~/.claude/tools/archive_chats.py` (auto-detects the project
@@ -137,4 +137,4 @@ is partial, that the tail is missing, or that it should be re-run after the sess
 reminder fires on every run, so it distinguishes nothing.
 
 *(No per-session writeup since 2026-08-09; `archive/sessions/` is history. Why, and how the global
-`~/.claude/CLAUDE.md` five-step ritual reconciles with this one: `archive/PROJECT_LOG.md`.)*
+`~/.claude/CLAUDE.md` five-step ritual reconciles with this one: `mark1-records-2026-12-17:archive/PROJECT_LOG.md`.)*

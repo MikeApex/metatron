@@ -33,7 +33,7 @@ from pathlib import Path
 
 EXPECTED = {                      # /metatron-code should read these
     "SESSION.md":        "current state",
-    "ROADMAP.md":        "abridged live roadmap",
+    "docs/mark3/mark3_plan_2026-12-14.md": "the Mark 3 plan (replaced ROADMAP.md at the reset, 2026-12-17)",
 }
 CONDITIONAL = {
     "CODEBASE_INDEX.md":        "only when locating a file/tool/plan",
@@ -45,7 +45,7 @@ CONDITIONAL = {
 }
 DO_NOT_READ_BY_DEFAULT = {        # deliberately outside the default load
     "DEV_BACKLOG.md":          "only when working the backlog (removed from autoload 2026-08-03)",
-    "archive/PROJECT_LOG.md":  "dated history — consult deliberately",
+    "docs/mark3/PROJECT_LOG.md":  "dated history — consult deliberately",
     "docs/INFRASTRUCTURE.md":  "deploy/recovery — consult when deploying",
 }
 SUPERSEDED = {                    # reading these means the anchor parse broke

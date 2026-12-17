@@ -13,10 +13,10 @@ irreplaceable one), `SESSION.md` after the log entry it depends on, commit last.
   *and* this session made no commits, run **step 1 only**, report the transcript, and stop.
   Steps 2–5 have nothing true to say about a read-only session, and step 1 is never skipped
   with them — the transcript is the only step that cannot be recovered afterwards.
-- **`git status --short SESSION.md ROADMAP.md archive/PROJECT_LOG.md`** — if any is dirty from
+- **`git status --short SESSION.md docs/mark3/PROJECT_LOG.md`** — if any is dirty from
   another window, stop and ask. `SESSION.md` is *replaced*, so rewriting over a concurrent
   edit discards real work silently.
-- **`ls archive/handoffs/`** — if it holds files dated today you are in a `/backlog attack` run.
+- **`ls docs/mark3/handoffs/`** — if it holds files dated today you are in a `/backlog attack` run.
   Coordinator: consume them in steps 2–4, then delete them. Worker: **stop here** — run step 1
   only and write your handoff instead. Protocol: [backlog.md](backlog.md).
 
@@ -30,15 +30,15 @@ Idempotent; writes to `archive/transcripts/`. Report what it produced and move o
 nothing about the tail** — this captures everything up to now, which is the intended result;
 Mike has that reminder already and it fires on every run, so it distinguishes nothing.
 
-## 2. Write **one fragment**, then regenerate `archive/PROJECT_LOG.md`
+## 2. Write **one fragment**, then regenerate `docs/mark3/PROJECT_LOG.md`
 
-**Never hand-edit `archive/PROJECT_LOG.md` — it is GENERATED** by
-`scripts/build_project_log.py` from `archive/log/`, and an edit there is silently discarded by
+**Never hand-edit `docs/mark3/PROJECT_LOG.md` — it is GENERATED** by
+`scripts/build_project_log.py` from `docs/mark3/log/`, and an edit there is silently discarded by
 the next build. *(This step said "append at the top of the file" until 2026-08-14, three
 sessions after the file became generated.)* Write:
 
 ```
-archive/log/YYYY-MM-DD-NN-<slug>.md      # NN = next free number that date
+docs/mark3/log/YYYY-MM-DD-NN-<slug>.md   # NN = next free number that date
 python3 scripts/build_project_log.py     # regenerate; qa_sweep runs --check
 ```
 
@@ -67,7 +67,7 @@ closed unless this session made one of them *wrong*. Re-deciding static content 
 what made this step expensive.
 
 **A rule that has been promoted does not stay here** — once something is written into
-`CLAUDE.md`, `ROADMAP.md` or a `docs/` file, cut it and leave the pointer. Same rule `CLAUDE.md`
+`CLAUDE.md` or a `docs/` file, cut it and leave the pointer. Same rule `CLAUDE.md`
 applies to persona files, turned on the primer. Likewise anything with a `[DB-…]` id: carry the
 id and a one-line status, never the evidence, which `DEV_BACKLOG.md` holds in full.
 
@@ -76,11 +76,7 @@ id and a one-line status, never the evidence, which `DEV_BACKLOG.md` holds in fu
 `qa_sweep.sh` prints a passing check's output only under `--verbose`. A primer pinned at its
 ceiling is not stable, it is one where each session pays to argue a line out to let a line in.
 Crossing either budget means move a *section* out, not trim a sentence. *(Why, and the 08-14
-pass that set it: `archive/PROJECT_LOG.md`.)*
-
-**Same pass:** if this session completed, split, or superseded anything `ROADMAP.md` tracks
-(A7's checks, B1–B4, Track D), mark it there now — inline ✅ or a short note, not a rewrite.
-Updating `SESSION.md` is not enough; that has been missed before.
+pass that set it: `mark1-records-2026-12-17:archive/PROJECT_LOG.md`.)*
 
 ## 4. `DEV_BACKLOG.md` — close, then file
 
@@ -120,8 +116,8 @@ list stops being read. The count is the signal; `/backlog` is where a pass happe
 
 ## 5. Commit the close-out
 
-Stage an explicit manifest: `SESSION.md`, `archive/PROJECT_LOG.md`, `DEV_BACKLOG.md`,
-the current month's `archive/backlog_closed_YYYY-MM.md`, plus `ROADMAP.md` if step 3 touched it. Never `git add -A`,
+Stage an explicit manifest: `SESSION.md`, `docs/mark3/PROJECT_LOG.md`, `DEV_BACKLOG.md`,
+the current month's `archive/backlog_closed_YYYY-MM.md`. Never `git add -A`,
 never a glob. **`git diff` each file before staging** — two windows run against this tree, and
 `git add <path>` stages that file's whole current content, a parallel session's uncommitted
 lines included (CLAUDE.md § Deploy safety, rule 4). Then `git push origin main` — the offsite
@@ -138,13 +134,14 @@ reported; pulling or merging to clear it entangles two sessions' work.
 *"I ran the push"* and *"the commits are offsite"* are not the same claim, and only the loud
 failure was ever handled — `origin/main` once sat 11 commits behind local, one of them an
 `Archive:` commit, so this step had silently lost its push more than once. Full cost:
-`archive/PROJECT_LOG.md` § 2026-08-13. Only after `offsite: ok`, open the report to Mike with the word **Archived** in bold (Mike, 2026-12-16), so he can see the close-out finished at a glance. Before that point, or if a step failed, say **not archived** and name the step.
+`mark1-records-2026-12-17:archive/PROJECT_LOG.md` § 2026-08-13. Only after `offsite: ok`, open the report to Mike with the word **Archived** in bold (Mike, 2026-12-16), so he can see the close-out finished at a glance. Before that point, or if a step failed, say **not archived** and name the step.
 
 **Lines this session did not write stop the commit.** Name them, stage nothing: you cannot tell
 your own edits from a parallel window's (`[DB-0805-05]`, open), so raising it is the step.
 
 ---
 
-*Procedure only — incident history lives in `archive/PROJECT_LOG.md`. Ceiling: `CEILINGS` in
+*Procedure only — incident history lives in `docs/mark3/PROJECT_LOG.md` (Mark 1's under the
+tag `mark1-records-2026-12-17`). Ceiling: `CEILINGS` in
 `scripts/check_claude_md_claims.py`, which is the authority — do not
 restate the number anywhere else.*

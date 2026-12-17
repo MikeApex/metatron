@@ -32,8 +32,9 @@ project's own orientation set, and reading them before Pass 1 would contaminate 
 exactly as source files would:
 
 1. `SESSION.md` — current state, freezes, standing rulings, what is deferred.
-2. The active roadmap — resolve its path from `SESSION.md`'s
-   `## Read these before doing anything` section (currently `ROADMAP.md`).
+2. The active plan — resolve its path from `SESSION.md`'s
+   `## Read these before doing anything` section (currently
+   `docs/mark3/mark3_plan_2026-12-14.md`).
    Read only that file.
 3. `CODEBASE_INDEX.md` — use it to locate files rather than searching blind.
 

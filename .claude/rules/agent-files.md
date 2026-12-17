@@ -15,7 +15,7 @@ session opens an agent file or a routing file, which is exactly when they apply.
 Build until Mike's go. After it, edits are allowed only where the Mark 3 plan names them
 (`docs/mark3/mark3_plan_2026-12-14.md`), and no Mark 1 agent file is edited before phase 4.
 *(History: a freeze was lifted entirely on 2026-08-02 after three sessions in a row worked
-around it by exception (`archive/PROJECT_LOG.md`). The 12-11 freeze supersedes that lift;
+around it by exception (`mark1-records-2026-12-17:archive/PROJECT_LOG.md`). The 12-11 freeze supersedes that lift;
 corrected here on 12-16 after the reset preparation found this file still said "lifted".)*
 When editing is allowed, normal care applies: these files are the product, they are
 token-sensitive (keep additions short), and the clinical-safety instructions in
@@ -60,14 +60,16 @@ that says whether it is still true.**
 **`python3 scripts/check_agent_tools.py`** reports all four classes. Exit 1 only on
 live-but-unbuilt. Stdlib plus PyYAML, zero model tokens.
 
-**It runs automatically — you do not have to remember it.** A `PostToolUse` hook in
-`.claude/settings.json` fires `scripts/hook_agent_tools.py` after any `Write`/`Edit` to
-`config/agents/*.md` or `config/modules/routing*.yaml`, and surfaces only the two actionable
-classes. A rule you have to remember is not a control: the `get_weather` split happened *inside
-a single commit* and survived a week because nothing re-checked the two halves against each
-other.
+**It no longer runs on every edit — run it, or rely on `qa_sweep.sh`, which runs it.** Until
+the Mark 3 reset (2026-12-17) a `PostToolUse` hook (`hook_agent_tools.py`, now under the tag
+`mark1-records-2026-12-17`) fired it after any `Write`/`Edit` to `config/agents/*.md` or
+`config/modules/routing*.yaml`, surfacing only the two actionable classes. The reset archived
+that hook (D40): the register check replaces it in phase 2, the Builder-scope check in phase 4.
+Why it existed still holds: a rule you have to remember is not a control — the `get_weather`
+split happened *inside a single commit* and survived a week because nothing re-checked the two
+halves against each other.
 
-**Scoped to what changed, deliberately.** An agent-file edit reports on that agent. A routing
+**The hook was scoped to what changed, deliberately.** An agent-file edit reported on that agent. A routing
 edit reads the uncommitted diff and reports only the agents whose block actually moved. The
 unscoped version emitted 37 findings on every grant edit — the volume that teaches you to skip
 the output, which is the same reason this guard is deliberately **not** wired into the

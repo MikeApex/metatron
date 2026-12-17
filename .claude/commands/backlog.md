@@ -178,10 +178,10 @@ cluster is that **each worker gets its own worktree**, one per manifest.
 **Each prompt carries this protocol verbatim, because the collisions were never in the code —
 they were in the close-out:**
 
-> You are a **worker**. Do not edit `SESSION.md`, `archive/PROJECT_LOG.md`, `DEV_BACKLOG.md`,
-> `ROADMAP.md`, or `.claude/commands/*`. Do not run `/archive` and do not run `./deploy.sh`.
+> You are a **worker**. Do not edit `SESSION.md`, `docs/mark3/PROJECT_LOG.md`, `DEV_BACKLOG.md`,
+> or `.claude/commands/*`. Do not run `/archive` and do not run `./deploy.sh`.
 > Work only the files in your manifest. When done, run
-> `python3 ~/.claude/tools/archive_chats.py`, then write `archive/handoffs/YYYY-MM-DD-<slug>.md`
+> `python3 ~/.claude/tools/archive_chats.py`, then write `docs/mark3/handoffs/YYYY-MM-DD-<slug>.md`
 > — about ten lines: what shipped, commits, which backlog items to close and with what evidence,
 > and anything `SESSION.md` must carry. Commit only your manifest files, and check
 > `git log --oneline -3` afterwards to confirm the commit was not a no-op.
@@ -196,4 +196,4 @@ hand-off.
 ---
 
 *Procedure only; ceiling in `CEILINGS`. Why the protocol looks like this, and what each collision
-cost: `archive/PROJECT_LOG.md` § 2026-08-08, § 2026-08-09, § 2026-08-15.*
+cost: `mark1-records-2026-12-17:archive/PROJECT_LOG.md` § 2026-08-08, § 2026-08-09, § 2026-08-15.*
