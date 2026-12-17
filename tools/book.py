@@ -14,10 +14,8 @@ already carry its tokens.
 
 PRICES are never written here. They are the spend guard's (`config/modules/spend_guard.yaml`
 through `core.spend_guard.estimate_usd`), so the Book and the daily stop price a token the same
-way. One limit, named rather than hidden: `estimate_usd` applies a model's dated rate changes as
-of TODAY, so a day before a rate change is re-priced at the new rate. Exact historical pricing
-needs a date argument on `estimate_usd` — `core/spend_guard.py` is Red, so that is a proposal
-(see the 1.6 report), not a change made here.
+way. Each day is priced at that day's dated rates (`estimate_usd(on=day)`, added to the Red
+spend guard at Mike's approval, 12-17), so a day before a rate change keeps the old rate.
 
 Reads counts and sizes only — never a trace's text, never a journal entry's content.
 
@@ -110,10 +108,12 @@ def _walk(agents: Iterable[dict]):
             yield from _walk(a.get("subagents") or [])
 
 
-def _price(model: str, tokens_in: int, tokens_out: int, tokens_cached: int) -> float:
+def _price(model: str, tokens_in: int, tokens_out: int, tokens_cached: int,
+           day: str | None = None) -> float:
     from core.spend_guard import estimate_usd
     try:
-        return float(estimate_usd(model, tokens_in, tokens_out, tokens_cached=tokens_cached))
+        return float(estimate_usd(model, tokens_in, tokens_out, tokens_cached=tokens_cached,
+                                  on=day))
     except Exception:  # noqa: BLE001 — an unpriceable record is counted, priced at 0, logged
         logger.warning("[book] could not price model %r", model, exc_info=True)
         return 0.0
@@ -147,7 +147,7 @@ def cost_for_day(persona: str, day: str | None = None) -> dict:
                 if not (tin or tout):
                     continue
                 turns += 1
-                usd = _price(model, tin, tout, tcache)
+                usd = _price(model, tin, tout, tcache, day)
                 row = by_model.setdefault(model, {"input": 0, "output": 0, "cached": 0, "usd": 0.0})
                 row["input"] += tin
                 row["output"] += tout

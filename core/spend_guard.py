@@ -261,11 +261,15 @@ def _apply_dated_overrides(entry: dict, today: str | None = None) -> dict:
     return merged
 
 
-def _lookup_entry(model: str) -> tuple[dict, bool]:
+def _lookup_entry(model: str, on: str | None = None) -> tuple[dict, bool]:
     """
     Resolve a model to its pricing entry. Returns (entry, matched); `matched` is
     False when the lookup fell through to `default`, so callers can decide whether
     that is worth a warning rather than every caller re-deriving it.
+
+    `on` (YYYY-MM-DD) prices as of that day's dated rates; None is today. The Book
+    (tools/book.py, plan 1.6) passes the day it is costing, so a day before a rate
+    change is not priced at the new rate (Mike, 12-17).
     """
     pricing = _load_config().get("pricing", {}) or {}
     name = _normalise_model(model)
@@ -279,30 +283,31 @@ def _lookup_entry(model: str) -> tuple[dict, bool]:
     matched = entry is not None
     if entry is None:
         entry = pricing.get("default") or {}
-    return _apply_dated_overrides(entry or {}), matched
+    return _apply_dated_overrides(entry or {}, today=on), matched
 
 
-def _rate_for(model: str) -> tuple[float, float]:
-    entry, matched = _lookup_entry(model)
+def _rate_for(model: str, on: str | None = None) -> tuple[float, float]:
+    entry, matched = _lookup_entry(model, on)
     if not matched and _normalise_model(model):
         logger.warning(f"[spend_guard] no rate for model {_normalise_model(model)!r} — using default")
     return float(entry.get("input", 0.0)), float(entry.get("output", 0.0))
 
 
-def _entry_for(model: str) -> dict:
-    return _lookup_entry(model)[0]
+def _entry_for(model: str, on: str | None = None) -> dict:
+    return _lookup_entry(model, on)[0]
 
 
 def estimate_usd(model: str, tokens_in: int, tokens_out: int,
-                 tokens_cached: int = 0) -> float:
+                 tokens_cached: int = 0, on: str | None = None) -> float:
     """
     Cost of one call. `tokens_cached` is the part of `tokens_in` served from a
     Vertex context cache — INCLUDED in the provider's input count, never added to
     it, so it is subtracted out and re-priced at the cached rate rather than
-    double-counted.
+    double-counted. `on` (YYYY-MM-DD) prices at that day's dated rates; None,
+    every live caller, is today.
     """
-    in_rate, out_rate = _rate_for(model)
-    cached_rate = float(_entry_for(model).get("cached_input", in_rate))
+    in_rate, out_rate = _rate_for(model, on)
+    cached_rate = float(_entry_for(model, on).get("cached_input", in_rate))
     tokens_cached = max(0, min(tokens_cached or 0, tokens_in or 0))
     uncached = (tokens_in or 0) - tokens_cached
     return (uncached / 1_000_000.0) * in_rate \

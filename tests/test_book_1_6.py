@@ -412,3 +412,14 @@ def test_translation_and_failed_turns_are_not_counted_as_sessions(tmp_path, monk
     row = AN.rollup_day("2026-12-17", "ann")
     assert row["sessions"] == 1, row
     assert row["user_sessions"] == 1 and row["proactive_sessions"] == 0, row
+
+
+def test_a_day_is_priced_at_its_own_dated_rates(monkeypatch):
+    """estimate_usd(on=day): a day before a dated rate change keeps the old rate (Mike, 12-17);
+    no `on`, every live caller, is today as before."""
+    cfg = {"pricing": {"m-test": {"input": 1.0, "output": 2.0,
+                                  "from": {"2027-01-01": {"input": 3.0}}}}}
+    monkeypatch.setattr(SG, "_load_config", lambda: cfg)
+    assert SG.estimate_usd("m-test", 1_000_000, 0, on="2026-12-31") == 1.0
+    assert SG.estimate_usd("m-test", 1_000_000, 0, on="2027-01-01") == 3.0
+    assert SG.estimate_usd("m-test", 0, 1_000_000, on="2026-12-31") == 2.0
