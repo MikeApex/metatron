@@ -95,7 +95,9 @@ def read_schedules(persona: str | None = None, *, strict: bool = False) -> dict:
     or (non-strict) unreadable / invalid YAML -> {}. strict=True raises OSError / yaml.YAMLError
     instead, for the caller that must tell "none" from "unreadable"."""
     from tools.store_files import read_yaml_dict
-    return read_yaml_dict(_path_for(persona), strict=strict)
+    # strict: a non-mapping file is unreadable, so the weekly-review check keeps "assume one
+    # exists, never offer twice" (12-17 Fable review, finding 3)
+    return read_yaml_dict(_path_for(persona), strict=strict, non_mapping_is_error=strict)
 
 
 def schedules_mtime(persona: str | None = None) -> float:

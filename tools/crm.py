@@ -2987,7 +2987,7 @@ def read_contacts_strict(persona: str | None = None) -> list[dict]:
     unread store must refuse, not pass. Non-dict entries are dropped."""
     from tools.store_files import read_json_file
     path = _crm_path() if persona is None else persona_data_dir(persona) / "crm" / "contacts.json"
-    data = read_json_file(path, strict=True)
+    data = read_json_file(path, strict=True, null_is_error=True)   # null refuses, as before
     if data is None:
         return []
     if not isinstance(data, list):

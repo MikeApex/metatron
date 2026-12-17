@@ -1204,7 +1204,10 @@ def read_log_day(day: str, persona: str | None = None, *, strict: bool = False):
     (non-strict) or raises OSError / ValueError (strict). The caller checks the type, as it
     does today; `read_log` is the dict-or-{} reader for the bound persona's ledger day."""
     from tools.store_files import read_json_file
-    return read_json_file(_logs_dir_for(persona) / f"{day}.json", strict=strict)
+    # strict: a day file holding `null` is unreadable, not "no log" — finance and the dose
+    # check refused it before routing (12-17 Fable review, finding 1)
+    return read_json_file(_logs_dir_for(persona) / f"{day}.json", strict=strict,
+                          null_is_error=strict)
 
 
 def read_log_text(day: str, persona: str | None = None, *, strict: bool = False) -> str | None:

@@ -2112,17 +2112,16 @@ def _goal_index() -> dict[str, dict]:
     """The persona's goals by id, across horizons. Empty on any failure — a goal that cannot be
     read makes nothing essential, and the deadline and medication rules still apply."""
     try:
-        from tools.goals import _goals_path
-        path = _goals_path()
-        key = (str(path), path.stat().st_mtime_ns)
+        from tools.goals import goals_version
+        key = goals_version()
     except Exception:  # noqa: BLE001
         return {}
     if _GOAL_CACHE["key"] == key:
         return _GOAL_CACHE["index"]
     index: dict[str, dict] = {}
     try:
-        from tools.goals import HORIZONS     # gains `long` in phase 2 (§ 10 R6) — read, not copied
-        doc = yaml.safe_load(path.read_text()) or {}
+        from tools.goals import HORIZONS, load_goals   # HORIZONS gains `long` in phase 2 (§ 10 R6)
+        doc = load_goals(strict=True)
         for horizon in HORIZONS:
             for g in doc.get(horizon) or []:
                 if isinstance(g, dict) and g.get("id"):
@@ -4070,7 +4069,7 @@ def _planned_today(persona: str | None, today: date) -> set[str]:
     """Task ids on today's stored plan — read, never built (the panel poll must not wait)."""
     try:
         from tools import day_plan as D
-        plan = D._read_json(D._plan_path(today, persona), None) or {}
+        plan = D.read_plan(today, persona) or {}
     except Exception:  # noqa: BLE001 — no plan means nothing flexible is listed today
         return set()
     return {b.get("task_id") for b in plan.get("blocks") or [] if b.get("kind") == "task"}

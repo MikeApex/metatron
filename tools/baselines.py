@@ -483,7 +483,10 @@ def score_against_anchors(
     while current <= end_dt:
         data = read_log_day(current.isoformat(), persona or None)
         if data is not None:
-            embeddings.append(_embed(json.dumps(data)))
+            try:
+                embeddings.append(_embed(json.dumps(data)))
+            except OSError:      # as before routing: a model that cannot load skips the day
+                pass
         current += timedelta(days=1)
 
     if not embeddings:

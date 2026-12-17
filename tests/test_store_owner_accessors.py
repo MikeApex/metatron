@@ -261,3 +261,29 @@ def test_registry_exists(tree):
     put(tree.data("ann") / "data_objects.json", "[]")
     assert data_objects.registry_exists("ann") is True
     assert data_objects.registry_exists() is False
+
+
+# 12-17 Fable review, findings 1 and 3: before routing, a store file holding JSON `null` was
+# refused by these fail-closed readers, and a non-mapping schedules file read as unreadable.
+# The routed accessors must keep that, or the privacy guard passes, finance totals a day without
+# its log, the dose check reads "missed" for "unknown", and a second weekly review is offered.
+def test_null_and_non_mapping_files_stay_unreadable_for_strict_readers(tree):
+    put(tree.data("ann") / "crm" / "contacts.json", "null")
+    with pytest.raises(ValueError):
+        crm.read_contacts_strict("ann")
+    put(tree.data("ann") / "logs" / "2026-12-03.json", "null")
+    assert logger.read_log_day("2026-12-03", "ann") is None          # non-strict: as before
+    with pytest.raises(ValueError):
+        logger.read_log_day("2026-12-03", "ann", strict=True)
+    put(tree.data() / "schedules.yaml", "- just\n- a list\n")
+    assert schedule.read_schedules() == {}                            # non-strict: as before
+    with pytest.raises(ValueError):
+        schedule.read_schedules(strict=True)
+    put(tree.data() / "schedules.yaml", "")
+    assert schedule.read_schedules(strict=True) == {}                 # empty is not malformed
+
+
+def test_medication_profile_null_still_reads_as_no_medications(tree):
+    """The dose check's own `null` result is unchanged (review: checked correct) — guard it."""
+    put(tree.data() / "config" / "physical_health.json", "null")
+    assert agent_config.read_agent_config_file("physical_health", strict=True) is None

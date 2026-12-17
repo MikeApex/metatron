@@ -169,3 +169,32 @@ Routed in this branch (commit "Scripts stop touching store files directly"):
 3. `tools/accountability.py` takes `root=` as a test seam; the inventory does not say so (common rule 4).
 4. `core/scheduler.py:205-228` reads and writes another store (`stamps`, a JSON file) not in the inventory; and `tools/calendar_reconcile.py:108` keeps a marker file in `logs/` (`.calendar_reconcile_seen`). Neither is a Tier A store; left alone.
 5. `profile.yaml`: `tools/profile._load` raises `ValueError` on bad YAML; `load_profile_dict(strict=True)` raises `yaml.YAMLError`. No bypass site catches either specifically, and the owner's own `_load` is unchanged.
+
+## Reconcile after the Fable review (2026-12-17)
+
+`archive/plans/mark3_plan_2026-12-14.md` § 6 row 1.2; review by Fable 5.2, read-only, spawned
+with the code, not the workers' reports. Fixed on `mark3-phase1-overnight`:
+
+1. **A file holding JSON `null` read as "no file"** at three fail-closed sites — the contacts
+   privacy guard, finance's day logs, the dose check's neighbour-day logs. `store_files.read_json_file`
+   takes `null_is_error`; `read_contacts_strict` and strict `read_log_day` set it, so those files
+   refuse again, as before routing. The medication profile's and the archive's own `null` results
+   were already identical to before and are unchanged (a test now guards the profile's).
+2. **Two sites the routing missed:** `tools/obligations.py` `_goal_index` (now `goals_version` +
+   `load_goals(strict=True)`) and `_planned_today` (now `day_plan.read_plan`).
+3. **A non-mapping `schedules.yaml`** made the weekly-review check offer a second review;
+   `read_yaml_dict` takes `non_mapping_is_error`, set by strict `read_schedules`.
+4. `tools/baselines.py` anchor scoring: the embedding call is back inside its `try`
+   (OSError skips the day, as before). `scripts/check_data_object_relevance.py --all` skips a
+   folder that is not a persona id, as before. Dead imports dropped from `tools/ambient.py`.
+
+**Left, with reason — the accessor routing's open list:**
+- `tools/accountability.py:277`, `:773`, `:785` still read `logs/` and `journal/` directly.
+  The module resolves every path from a `root=` argument (its test seam, used by about 30 test
+  calls) rather than through the persona layer, so routing three reads would leave it half on
+  each. **Route the module whole in 1.2's second half**, with one shared test fixture; its
+  journal read is replaced anyway in 2.9 (the accountability check reads the input journal, N7).
+  Until then these read empty after the database move.
+- The Red `core/scheduler.py` sites listed above, for a session with Mike.
+- Accepted edge changes (wrong-type files that used to raise now read as empty; listed in the
+  review, finding 6): no user-visible effect, kept.

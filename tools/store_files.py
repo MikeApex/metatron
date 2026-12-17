@@ -31,22 +31,31 @@ def read_text_file(path: Path, *, strict: bool = False) -> str | None:
         return None
 
 
-def read_json_file(path: Path, *, strict: bool = False) -> Any | None:
-    """The parsed JSON (any type); None when missing, or (non-strict) unreadable or invalid."""
+def read_json_file(path: Path, *, strict: bool = False, null_is_error: bool = False) -> Any | None:
+    """The parsed JSON (any type); None when missing, or (non-strict) unreadable or invalid.
+
+    A file whose whole content is JSON `null` also parses to None, which a caller cannot tell
+    from "missing". `null_is_error=True` raises ValueError for it instead — for the strict
+    readers whose callers refused such a file before routing (the contacts privacy guard,
+    finance's day logs, the medication dose check)."""
     text = read_text_file(path, strict=strict)
     if text is None:
         return None
     try:
-        return json.loads(text)
+        data = json.loads(text)
     except ValueError:
         if strict:
             raise
         return None
+    if data is None and null_is_error:
+        raise ValueError(f"{path.name} holds null, not a stored value")
+    return data
 
 
-def read_yaml_dict(path: Path, *, strict: bool = False) -> dict:
+def read_yaml_dict(path: Path, *, strict: bool = False, non_mapping_is_error: bool = False) -> dict:
     """The parsed YAML mapping; {} when missing, empty, not a mapping, or (non-strict) unreadable
-    or invalid."""
+    or invalid. `non_mapping_is_error=True` raises ValueError for a non-empty file that is not a
+    mapping, for a caller that treated such a file as unreadable before routing."""
     text = read_text_file(path, strict=strict)
     if text is None:
         return {}
@@ -56,6 +65,8 @@ def read_yaml_dict(path: Path, *, strict: bool = False) -> dict:
         if strict:
             raise
         return {}
+    if data is not None and not isinstance(data, dict) and non_mapping_is_error:
+        raise ValueError(f"{path.name} is not a mapping")
     return data if isinstance(data, dict) else {}
 
 

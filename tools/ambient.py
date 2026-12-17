@@ -17,10 +17,9 @@ from datetime import datetime
 from pathlib import Path
 
 import requests
-import yaml
 
 _ROOT = Path(__file__).parent.parent
-from core.persona import persona_config_dir, persona_data_dir
+from core.persona import persona_data_dir
 
 
 def _ambient_path() -> Path:
