@@ -61,11 +61,15 @@ def _sandbox(caller: str = "diarist", persona: str = "mike"):
     import tools.diarist as DI
     import tools.data_objects as DO
 
+    import tools.confirm as CF
     state = {"tagger_calls": 0, "pushes": [], "events": [], "caller": caller}
     with tempfile.TemporaryDirectory() as td:
         user = Path(td)
         saved = (DI._archive_dir, DO._user_dir, DO._caller, DO._allowed_tools,
                  DO._call_tagger, DO._send_push, DO._quality_event, DO.TAG_IN_BACKGROUND)
+        # Approval cards went to the real persona's pending_confirmations.json (12-17 review).
+        saved_cf = CF.persona_data_dir
+        CF.persona_data_dir = lambda persona=None: user      # noqa: E731
         DI._archive_dir = lambda: user / "archive"              # noqa: E731
         DO._user_dir = lambda: user                              # noqa: E731
         DO._caller = lambda: state["caller"]                     # noqa: E731
@@ -84,6 +88,7 @@ def _sandbox(caller: str = "diarist", persona: str = "mike"):
         finally:
             (DI._archive_dir, DO._user_dir, DO._caller, DO._allowed_tools,
              DO._call_tagger, DO._send_push, DO._quality_event, DO.TAG_IN_BACKGROUND) = saved
+            CF.persona_data_dir = saved_cf
 
 
 def _rows(user: Path, cat: str) -> list:

@@ -34,7 +34,8 @@ mk() {
   echo c > "$R/config/personas/mike/c.md"; echo b > "$R/data/baselines/b.json"
   sqlite3 "$R/data/conversations/metatron.db" "create table m(x); insert into m values(1),(2),(3),(4);"
 }
-mk nodb; mk good; mk bad; mk badconv
+mk nodb; mk good; mk bad; mk badconv; mk noconv
+rm -f "$T/home_noconv/multi-model-mcp/data/conversations/metatron.db"
 sqlite3 "$T/home_good/multi-model-mcp/data/personas/mike/record.db" "create table t(x); insert into t values(1),(2);"
 sqlite3 "$T/home_good/multi-model-mcp/data/personas/mike/record.db" "pragma journal_mode=wal; insert into t values(3);" >/dev/null
 BADDB="$T/home_bad/multi-model-mcp/data/personas/mike/record.db"
@@ -68,6 +69,11 @@ if [[ $rc != 0 && ! -e "$(LATEST bad)" ]] && grep -qi "pull failed" "$T/out_bad.
 rc=$(run badconv)
 if [[ $rc != 0 && ! -e "$(LATEST badconv)" ]] && grep -qi "pull failed" "$T/out_badconv.txt" \
    && grep -q "metatron.db" "$T/home_badconv/Desktop/multi-model-mcp/backups/vm/.last-run-stderr.log"; then echo "PASS corrupt metatron.db: loud failure (exit $rc, no archive kept)"; else echo "FAIL corrupt metatron.db rc=$rc"; cat "$T/out_badconv.txt"; fail=1; fi
+# 12-17 Fable review: with the live name excluded, a missing chat history used to pass silently.
+rc=$(run noconv)
+if [[ $rc != 0 && ! -e "$(LATEST noconv)" ]] && grep -q "metatron.db is missing" "$T/home_noconv/Desktop/multi-model-mcp/backups/vm/.last-run-stderr.log"; then echo "PASS missing metatron.db: loud failure (exit $rc, no archive kept)"; else echo "FAIL missing metatron.db rc=$rc"; cat "$T/out_noconv.txt"; fail=1; fi
+X2="$T/x2"; mkdir -p "$X2"
+if tar -tzf "$(LATEST good)" | grep -q '^snap'; then echo "FAIL good: stray snap/ entries in the archive"; fail=1; else echo "PASS good: no stray snap/ entries in the archive"; fi
 cat "$T/home_bad/Desktop/multi-model-mcp/backups/vm/.last-run-stderr.log" 2>/dev/null | head -3
 [[ $fail != 0 && -n "${KEEP:-}" ]] || rm -rf "$T"
 exit $fail

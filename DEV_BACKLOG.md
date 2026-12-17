@@ -74,6 +74,9 @@ back-tagging the rest is `[DB-0815-10]`.
 > fixed it**. They were removed on 2026-08-18. Confirm the count *and* compare the evidence date
 > against `git log` before promoting anything from here.
 *(empty — last triaged 2026-12-01; evidence in `archive/backlog_closed_2026-12.md`)*
+- **[instruction change]** User stated 'Stop telling me to enjoy things'. The Register already specifies 'never tell him to enjoy something', but the rule failed to prevent the behavior. Requires a change outside conversation to strictly suppress all enjoyment prompting, wishing, and unsolicited cheer across all agents and templates.  
+  `2026-12-17T00:18:23.584919Z`
+
 - **[needs building]** From the user's App development backlog list: AI/LLM SEO to the Apex project add as a separate item, equally weighted as GMASS, for the New Year  
   `2026-12-16T14:45:28.292572Z`
 
@@ -1462,6 +1465,18 @@ not a blackhole. Swept during `/backlog deep`.*
 > is not a routine operation. If it is ever needed again, expect to re-prune afterwards.
 
 *(swept 2026-12-01 by the backlog sweep — **all 23 ⚠ signatures deleted.**
+- **[user corrected a prior turn]** User corrected name to Mr Diamond, handled across turns.  
+  `2026-12-17T00:17:26.344104Z`
+
+- **[a specialist missed a signal it should have caught]** User asked to create a contact for Brian Goranic (spelled G-R-A-N-I-K) after system name note suggested Bruna; handled via Relationships specialist.  
+  `2026-12-17T00:16:20.869675Z`
+
+- **[already applied by the tool]** User instructed to be called 'Mr Diamond' from now on. Added addressing preference to Interaction Preferences in persona configuration directly.  
+  `2026-12-17T00:11:26.837567Z`
+
+- **[user corrected a prior turn]** User corrected name to Mr Diamond, addressed as Mr Diamond in prior turn and confirmed by user instruction.  ×2  
+  `2026-12-17T00:11:54.957718Z`
+
 - **[user corrected a prior turn]** User corrected the preauthorization status for the podiatrist SGAIT analysis: 'Update on "Complete preauthorization for podiatrist SGAIT analysis": Submitted. Waiting on response from Bupa (Health insurance company)'  
   `2026-12-16T12:19:05.976424Z`
 

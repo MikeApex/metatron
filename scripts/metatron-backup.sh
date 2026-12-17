@@ -98,8 +98,11 @@ AUDIO_BACKUP_PERSONAS="mike iva"
 # -journal) is excluded. Any result other than 'ok', or any failure to snapshot, makes
 # the remote command exit non-zero, so the pull fails loudly below. Python's sqlite3
 # is used, not the sqlite3 CLI: the VM runs this project in Python 3.11+, so python3 is
-# guaranteed there and the CLI is not. With no record.db present (before phase 1.4)
-# nothing is staged and the tar arguments are exactly what they were before.
+# guaranteed there and the CLI is not. The snapshot keeps the live file's mode and times.
+# Only the snapshot FILES are listed to tar (not the staging folder), so the archive gains
+# no stray directory entries, and a restore extracts each database to its own path.
+# metatron.db must exist: a pull without the chat history fails loudly, as it did before
+# snapshots (12-17 Fable review — with the live name excluded, tar would skip it silently).
 SNAP_PY='import sqlite3, sys
 src, dst = sys.argv[1], sys.argv[2]
 s = sqlite3.connect(src)
@@ -107,6 +110,10 @@ d = sqlite3.connect(dst)
 s.backup(d)
 s.close()
 d.close()
+import os
+st = os.stat(src)
+os.chmod(dst, st.st_mode & 0o7777)
+os.utime(dst, (st.st_atime, st.st_mtime))
 c = sqlite3.connect(dst)
 r = c.execute("PRAGMA integrity_check").fetchall()
 c.close()
@@ -122,14 +129,17 @@ if ! "$GCLOUD" compute ssh "$VM" --zone="$ZONE" --project="$PROJECT" --tunnel-th
                 [[ ' $AUDIO_BACKUP_PERSONAS ' == *\" \$p \"* ]] || printf -- '--exclude=%s ' \"\$d\"; \
             done) && ACCOUNTS_DIR=\$([ -d data/accounts ] && echo data/accounts || true) \
             && STAGE=\$(mktemp -d) && trap 'rm -rf \"\$STAGE\"' EXIT \
+            && { [ -f data/conversations/metatron.db ] || { echo 'data/conversations/metatron.db is missing' >&2; exit 1; }; } \
+            && SNAP_FILES='' \
             && for f in data/personas/*/record.db; do [ -f \"\$f\" ] || continue; \
                 p=\${f#data/personas/}; p=\${p%/record.db}; mkdir -p \"\$STAGE/snap/personas/\$p\" || exit 1; \
                 python3 -c \"\$(echo $SNAP_PY_B64 | base64 -d)\" \"\$f\" \"\$STAGE/snap/personas/\$p/record.db\" || exit 1; \
+                SNAP_FILES=\"\$SNAP_FILES snap/personas/\$p/record.db\"; \
             done \
-            && if [ -f data/conversations/metatron.db ]; then mkdir -p \"\$STAGE/snap/conversations\" || exit 1; \
-                python3 -c \"\$(echo $SNAP_PY_B64 | base64 -d)\" data/conversations/metatron.db \"\$STAGE/snap/conversations/metatron.db\" || exit 1; fi \
-            && SNAP_ARGS=\$([ -d \"\$STAGE/snap\" ] && echo \"--transform=s,^snap/personas/,data/personas/, --transform=s,^snap/conversations/,data/conversations/, -C \$STAGE snap\" || true) \
-            && CONV_ARG=\$([ -f \"\$STAGE/snap/conversations/metatron.db\" ] || echo data/conversations/metatron.db) \
+            && mkdir -p \"\$STAGE/snap/conversations\" \
+            && python3 -c \"\$(echo $SNAP_PY_B64 | base64 -d)\" data/conversations/metatron.db \"\$STAGE/snap/conversations/metatron.db\" \
+            && SNAP_FILES=\"\$SNAP_FILES snap/conversations/metatron.db\" \
+            && SNAP_ARGS=\"--transform=s,^snap/personas/,data/personas/, --transform=s,^snap/conversations/,data/conversations/, -C \$STAGE \$SNAP_FILES\" \
             && tar -czf - \
             --exclude='*/__pycache__' \
             --exclude='data/personas/*/record.db' \
@@ -145,7 +155,7 @@ if ! "$GCLOUD" compute ssh "$VM" --zone="$ZONE" --project="$PROJECT" --tunnel-th
             --exclude='*/credentials.yaml' \
             \$AUDIO_EXCLUDES \
             data/personas config/personas data/baselines \$ACCOUNTS_DIR \
-            \$CONV_ARG \$SNAP_ARGS 2>/dev/null" \
+            \$SNAP_ARGS 2>/dev/null" \
         > "$OUTFILE" 2>"$ERRLOG"; then
     rm -f "$OUTFILE"
     die "pull failed — see $ERRLOG"
