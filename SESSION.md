@@ -1,25 +1,19 @@
 # Session Primer — Personal AI Life Manager
 
-*Updated: 2026-12-16 (log § 12-16 third and fourth). **Pre-0 is closed.** The replay passes D52
-([read-out](archive/plans/mark3_replay_readout_2026-12-14.md)): **3.8 Flash** is the light model
-(re-picked at 2.13, since models move). The worst case is about 0.51 of Mark 1's error rate,
-corrected from 0.44. **Mike's blind 40 stopped after 11 items (D64):** calibration moves to 2.13,
-and delivery is checked at phase 3. **The VM probe:** first words p50 1.5 s, p95 13 s (Vertex
-stalls; flagged for voice); implicit caching fires (79%), so no explicit cache. **Consent v2
-approved** (W1a). Both users' acceptance is registered directly at the window; the re-ask prompt
-moves to phase 6. **Mike's time is screened before it is asked for** (global CLAUDE.md § The
-Developer's Time; here [.claude/rules/mike-time.md](.claude/rules/mike-time.md), D65). **17 hours
-decisions (C3–C19) are pending on their plan rows, each put to Mike before its walkthrough is
-written.** **Step 0's input journal is built, Fable-reviewed, undeployed (`9a27d50`, `4a12883`).
-Next: the save-point window (W2, walkthrough), prompt ready:**
-[2026-12-16-mark3-w2-save-point-walkthrough-prompt.md](archive/handoffs/2026-12-16-mark3-w2-save-point-walkthrough-prompt.md)
-— **don't deploy before it** (the journal goes live only after the copy and tag). **Done ahead,
-unmerged (log § 12-16 fifth):** the test suite (branch `mark3-1.2-test-suite`; any time), the
-backup hardening (`mark3-1.7-backup-snapshot`; **after W2**), reset steps 7–8 proposals, and the
-2.4a protections map; the persona write-gate fix is on main and ships in W2. D66 defers the
-safety items past cut-over; D67 streams replies. Caps $150/$225 until both cut over. **AGENT LAYER
-FROZEN until Mike's go; then only plan-named edits.** Plan, D47–67:
-[mark3_plan](archive/plans/mark3_plan_2026-12-14.md). Data objects phase 4 HELD. **VM `522d195`.***
+*Updated: 2026-12-17 (log § 12-17 first). **The save-point window (W2, walkthrough) ran
+12-16 23:58 – 12-17 00:17 UTC:** copy `backups/savepoint/savepoint-pre-mirror-2026-12-16.tgz`,
+tag `savepoint-pre-mirror-2026-12-16` → `0572f01`, deployed (VM `0572f01`), v2 consent registered
+for both users, **the input journal live** (six channels counted). **Owed before W2 closes:**
+WhatsApp and location inputs (Mike, 12-17), the mail entry after 07:00, the second user's first
+message — then re-run the counts and mark W2 and step 0 done. Read for Mike:
+[save-point document](docs/save_point_pre_mirror_2026-12-16.md). **D68: phase 1's unattended
+items run ahead of the reset.** Merged: the test suite (**2,949 passed, 0 failed**) and the
+backup snapshot (the Mac's next daily pull is its first real run — watch it). **Overnight,
+unmerged:** 1.2's bypass routing (owner accessors, then three call-site workers) and 1.6 the Book,
+in worktrees; 1.9's three playbook drafts in `archive/plans/` (open questions inside); then a Fable
+check and reconcile (Mike). **Pending Mike:** the schema sitting's form (C5; leaning Fable's);
+16 other hours decisions on their rows. **AGENT LAYER FROZEN.** Plan, D47–68:
+[mark3_plan](archive/plans/mark3_plan_2026-12-14.md). Caps $150/$225.*
 
 **Owed — close-outs only (Mike, 12-11):**
 1. **VM Python upgrade** after step 0's save point, before phase 1 deploys (plan § 5 step 3; hours
@@ -116,7 +110,7 @@ literature: [docs/research/](docs/research/README.md). **Social protocols** (tha
 foundation (Mike, log § 12-14 first), carried in the plan prompt. **ICP chat** — in the Inbox, not
 a blocker.
 
-**Deployed 12-11 (VM at `522d195`):** the off-chat handoff check and `satisfaction_gap`. Signs:
+**Deployed 12-17 (VM at `0572f01`):** the input journal, v2 consent texts and the persona write-gate fix (W2). **Earlier, 12-11:** the off-chat handoff check and `satisfaction_gap`. Signs:
 a `source_agent: handoff_guard` request in the Inbox; looked-forward-to vs turned-out rows in
 `ranking_signals.jsonl`. **The interview progress line is owed one in-app check, which also answers
 the blank-reply question** (Inbox, filed 12-11): a Mac live run got blank replies on 3 of 6
