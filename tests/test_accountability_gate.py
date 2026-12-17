@@ -98,7 +98,11 @@ def _():
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         original = LOG._logs_dir
+        original_bg = LOG.run_background
         LOG._logs_dir = lambda: tmp / "logs"          # noqa: E731 — narrow, restored below
+        # write_log also indexes the entry into memory on a background thread, which wrote
+        # test entries into the real persona's memory (12-17 Fable review). Not under test here.
+        LOG.run_background = lambda fn, label="": None  # noqa: E731
         try:
             with persona_scope("mike"):
                 LOG.write_log({"intention": "call Dad", "stated_for": "2026-08-30"})
@@ -108,6 +112,7 @@ def _():
             data = json.loads((tmp / "logs" / f"{day}.json").read_text())
         finally:
             LOG._logs_dir = original
+            LOG.run_background = original_bg
     assert "intention" not in data, data
     assert len(data["intentions"]) == 2, data
     assert data["intentions"][0] == {"intention": "call Dad", "stated_for": "2026-08-30"}, data

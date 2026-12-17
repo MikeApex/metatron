@@ -191,6 +191,14 @@ if _ISOLATE:
     from support import file_isolation as _iso
     _PREIMPORT_FAILED = _iso.preimport()
 
+# The host's daily spend file is the live meter on this machine; tests that exercise metering
+# wrote into it (12-17 Fable review). Point the guard at a session temp folder, after the
+# up-front import so every file's captured state carries it.
+import tempfile as _tempfile
+from pathlib import Path as _SpendPath
+import core.spend_guard as _SG
+_SG._STATE_DIR = _SpendPath(_tempfile.mkdtemp(prefix="metatron-test-spend-"))
+
 
 @pytest.hookimpl(tryfirst=True)
 def pytest_runtest_setup(item):
@@ -203,6 +211,29 @@ def pytest_runtest_teardown(item, nextitem):
     yield
     if _ISOLATE and (nextitem is None or nextitem.path != item.path):
         _iso.leave()
+
+
+# A test function that records a failure in its module's failure list instead of asserting
+# (`check(name, cond)` appending to `_failures`) cannot fail under pytest: the list becomes an
+# exit code only in `main()`, which pytest never calls. 29 functions in six files passed this
+# way, one of them the clinical-flag domain (12-17 Fable review). So a test FAILS if its
+# module's failure list grew while it ran.
+_FAILURE_LIST_ATTRS = ("FAILURES", "_failures", "failures", "_FAILURES")
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_pyfunc_call(pyfuncitem):
+    mod = getattr(pyfuncitem, "module", None)
+    lists = [(a, getattr(mod, a)) for a in _FAILURE_LIST_ATTRS
+             if isinstance(getattr(mod, a, None), list)]
+    before = [len(lst) for _, lst in lists]
+    outcome = yield
+    if outcome.excinfo is not None:
+        return
+    grown = [(a, lst[n:]) for (a, lst), n in zip(lists, before) if len(lst) > n]
+    if grown:
+        detail = "; ".join(f"{a}: {', '.join(map(str, new))[:500]}" for a, new in grown)
+        outcome.force_exception(AssertionError(f"recorded failure(s) without asserting — {detail}"))
 
 
 _RESULT_ATTRS = ("_results", "RESULTS", "results", "_RESULTS")
