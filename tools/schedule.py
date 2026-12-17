@@ -81,7 +81,34 @@ def _load() -> dict:
 
 
 def _save(data: dict) -> None:
-    path = _schedules_path()
+    write_schedules(data)
+
+
+def _path_for(persona: str | None) -> Path:
+    return _schedules_path() if persona is None else persona_data_dir(persona) / "schedules.yaml"
+
+
+def read_schedules(persona: str | None = None, *, strict: bool = False) -> dict:
+    """The persona's agent-written jobs, as stored (name -> job dict).
+
+    persona None is the bound persona. Missing file -> {}. A file that is empty, not a mapping,
+    or (non-strict) unreadable / invalid YAML -> {}. strict=True raises OSError / yaml.YAMLError
+    instead, for the caller that must tell "none" from "unreadable"."""
+    from tools.store_files import read_yaml_dict
+    return read_yaml_dict(_path_for(persona), strict=strict)
+
+
+def schedules_mtime(persona: str | None = None) -> float:
+    """Last-modified time of the jobs file; 0.0 when it is missing or cannot be stat'ed."""
+    try:
+        return _path_for(persona).stat().st_mtime
+    except OSError:
+        return 0.0
+
+
+def write_schedules(data: dict, persona: str | None = None) -> None:
+    """Replace the persona's jobs file with `data` (mode 600, directory created)."""
+    path = _path_for(persona)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(yaml.dump(data, default_flow_style=False, sort_keys=False,
                               allow_unicode=True))

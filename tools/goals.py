@@ -47,6 +47,38 @@ def read_goals() -> dict:
     return data or {}
 
 
+def load_goals(persona: str | None = None, *, strict: bool = False) -> dict:
+    """The goals file as a dict, for a caller that can live without it. persona None is the
+    bound persona.
+
+    Missing, empty or non-mapping file -> {}. Unreadable / invalid YAML -> {} (non-strict) or
+    raises OSError / yaml.YAMLError (strict). Unlike `read_goals`, which raises on bad YAML."""
+    from tools.store_files import read_yaml_dict
+    return read_yaml_dict(_path_for(persona), strict=strict)
+
+
+def read_goals_text(persona: str | None = None) -> str:
+    """The goals file's raw text, unstripped; "" when the file is missing. OSError propagates."""
+    path = _path_for(persona)
+    return path.read_text() if path.exists() else ""
+
+
+def goals_exist(persona: str | None = None) -> bool:
+    """True when the persona has a goals file (even an empty one)."""
+    return _path_for(persona).exists()
+
+
+def goals_version(persona: str | None = None) -> tuple[str, int]:
+    """A cache key that changes when the goals change: (location, last-modified ns). Raises
+    OSError when there are no goals stored."""
+    path = _path_for(persona)
+    return str(path), path.stat().st_mtime_ns
+
+
+def _path_for(persona: str | None) -> Path:
+    return _goals_path() if persona is None else persona_config_dir(persona) / "goals.yaml"
+
+
 def write_goals(content: dict) -> str:
     """
     Write goals to config/goals.yaml with 600 permissions.
