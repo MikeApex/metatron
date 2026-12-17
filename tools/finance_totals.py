@@ -127,14 +127,13 @@ def budget_shape_error(value) -> str | None:
 
 def _read_budget():
     """(budget dict | None, state): state is "none", "readable" or "unreadable"."""
-    from core.persona import persona_data_dir
-    path = persona_data_dir() / "config" / "finance.json"
-    if not path.exists():
-        return None, "none"
+    from tools.agent_config import read_agent_config_file
     try:
-        stored = json.loads(path.read_text())
+        stored = read_agent_config_file("finance", strict=True)
     except (OSError, ValueError):
         return None, "unreadable"
+    if stored is None:
+        return None, "none"
     value = stored.get(BUDGET_KEY) if isinstance(stored, dict) else None
     if value in (None, ""):
         return None, "none"
@@ -171,14 +170,13 @@ class _Unreadable(Exception):
 def _day_transactions(d: date) -> list[dict] | None:
     """The day's finance.transactions (None when the day has no log or no finance block).
     Raises _Unreadable for a file that exists and cannot be read."""
-    from tools.logger import _logs_dir
-    path = _logs_dir() / f"{d.isoformat()}.json"
-    if not path.exists():
-        return None
+    from tools.logger import read_log_day
     try:
-        data = json.loads(path.read_text())
+        data = read_log_day(d.isoformat(), strict=True)
     except (OSError, ValueError) as exc:
         raise _Unreadable(f"the log for {d.isoformat()} could not be read") from exc
+    if data is None:
+        return None
     if not isinstance(data, dict):
         raise _Unreadable(f"the log for {d.isoformat()} is not a log")
     fin = data.get("finance")

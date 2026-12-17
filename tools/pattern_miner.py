@@ -49,9 +49,7 @@ def get_log_window(
         List of dicts, each with a 'date' key and the log fields.
         Empty list if no logs exist in the window.
     """
-    logs_dir = _persona_dir(persona or None) / "logs"
-    if not logs_dir.exists():
-        return []
+    from tools.logger import read_log_day
 
     try:
         start = date.fromisoformat(start_date)
@@ -62,10 +60,9 @@ def get_log_window(
     results = []
     current = start
     while current <= end:
-        log_path = logs_dir / f"{current.isoformat()}.json"
-        if log_path.exists():
+        entry = read_log_day(current.isoformat(), persona or None)
+        if entry is not None:
             try:
-                entry = json.loads(log_path.read_text())
                 entry.setdefault("date", current.isoformat())
                 # [DB-0822-06] The per-field write times tools/logger.py keeps are for
                 # dating a value in the session context, not for pattern mining across

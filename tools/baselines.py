@@ -399,21 +399,15 @@ def shuffled_null_score(
     if not anchors:
         return {}
 
-    logs_dir = _logs_dir(persona)
-    if not logs_dir.exists():
-        return {}
+    from tools.logger import list_log_days, read_log_day
 
     # Collect all available log entries as (date_str, text) pairs.
     entries: list[tuple[str, str]] = []
-    for log_file in sorted(logs_dir.glob("*.json")):
-        if log_file.name == "quality_events.json":
+    for day_str in list_log_days(persona or None):
+        data = read_log_day(day_str, persona or None)
+        if data is None:
             continue
-        try:
-            with open(log_file) as f:
-                data = json.load(f)
-            entries.append((log_file.stem, json.dumps(data)))
-        except (json.JSONDecodeError, OSError):
-            continue
+        entries.append((day_str, json.dumps(data)))
 
     if len(entries) < window_days:
         return {}
@@ -482,21 +476,14 @@ def score_against_anchors(
     except ValueError:
         return {}
 
-    logs_dir = _logs_dir(persona)
-    if not logs_dir.exists():
-        return {}
+    from tools.logger import read_log_day
 
     embeddings = []
     current = start_dt
     while current <= end_dt:
-        log_file = logs_dir / f"{current.isoformat()}.json"
-        if log_file.exists():
-            try:
-                with open(log_file) as f:
-                    data = json.load(f)
-                embeddings.append(_embed(json.dumps(data)))
-            except (json.JSONDecodeError, OSError):
-                pass
+        data = read_log_day(current.isoformat(), persona or None)
+        if data is not None:
+            embeddings.append(_embed(json.dumps(data)))
         current += timedelta(days=1)
 
     if not embeddings:
