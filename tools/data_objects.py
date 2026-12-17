@@ -1813,3 +1813,45 @@ AMEND_DATA_OBJECT_SCHEMA = {
         "required": ["object", "action"],
     },
 }
+
+
+# ---------------------------------------------------------------------------
+# Archive files and registry — readers/writers for other modules
+# ---------------------------------------------------------------------------
+
+def _archive_path_for(category: str, persona: str | None) -> Path:
+    if persona is None:
+        return _archive_file(category)
+    return persona_data_dir(persona) / "archive" / f"{category}.json"
+
+
+def list_archive_categories(persona: str | None = None) -> list[str]:
+    """Categories that have an archive file, sorted (file stems, reserved `_` ones included).
+    [] when there is no archive. persona None is the bound persona."""
+    from tools.diarist import _archive_dir
+    folder = _archive_dir() if persona is None else persona_data_dir(persona) / "archive"
+    if not folder.exists():
+        return []
+    return [p.stem for p in sorted(folder.glob("*.json"))]
+
+
+def read_archive_rows(category: str, persona: str | None = None, *, strict: bool = False):
+    """One archive category's file as stored (parsed JSON, normally a list of rows).
+
+    Missing file -> []. Unreadable / invalid JSON -> [] (non-strict) or raises OSError /
+    ValueError (strict). The caller validates the category name and the row types."""
+    from tools.store_files import read_json_file
+    data = read_json_file(_archive_path_for(category, persona), strict=strict)
+    return [] if data is None else data
+
+
+def write_archive_rows(category: str, rows, persona: str | None = None) -> None:
+    """Replace one archive category's file with `rows` — atomic, mode 600, directory created.
+    The caller holds `_locked()` when it read-modify-writes. The caller validates the category."""
+    _write_json(_archive_path_for(category, persona), rows)
+
+
+def registry_exists(persona: str | None = None) -> bool:
+    """True when the persona has a data-object registry file."""
+    path = _registry_path() if persona is None else persona_data_dir(persona) / "data_objects.json"
+    return path.exists()

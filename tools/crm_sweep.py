@@ -382,38 +382,34 @@ def day_evidence(persona: str, day: str) -> str:
     it — a proposal whose quote cannot be located is a proposal with no provenance, and
     the ledger row is the provenance record.
     """
-    from core.persona import persona_data_dir
+    from tools.conversations import read_conversation_day
+    from tools.diarist import read_journal_day
 
-    data_dir = persona_data_dir(persona)
     parts: list[str] = []
 
-    conv = data_dir / "conversations" / f"{day}.jsonl"
-    if conv.exists():
+    try:
+        conv_lines = read_conversation_day(day, persona, strict=True)
+    except OSError as exc:
+        logger.warning(f"[crm_sweep] conversation record for {day} unreadable: {exc}")
+        conv_lines = None
+    for line in conv_lines or []:
+        line = line.strip()
+        if not line.startswith("{"):
+            continue
         try:
-            for line in conv.read_text(encoding="utf-8").splitlines():
-                line = line.strip()
-                if not line.startswith("{"):
-                    continue
-                try:
-                    rec = json.loads(line)
-                except ValueError:
-                    continue
-                seq = rec.get("seq", "?")
-                user = str(rec.get("user") or "").strip()
-                resp = str(rec.get("response") or "").strip()
-                if user:
-                    parts.append(f"[{day} seq {seq} user] {user}")
-                if resp:
-                    parts.append(f"[{day} seq {seq} assistant] {resp}")
-        except OSError as exc:
-            logger.warning(f"[crm_sweep] {conv} unreadable: {exc}")
+            rec = json.loads(line)
+        except ValueError:
+            continue
+        seq = rec.get("seq", "?")
+        user = str(rec.get("user") or "").strip()
+        resp = str(rec.get("response") or "").strip()
+        if user:
+            parts.append(f"[{day} seq {seq} user] {user}")
+        if resp:
+            parts.append(f"[{day} seq {seq} assistant] {resp}")
 
-    jrn = data_dir / "journal" / f"{day}.json"
-    if jrn.exists():
-        try:
-            jdata = json.loads(jrn.read_text())
-        except (OSError, ValueError):
-            jdata = {}
+    jdata = read_journal_day(day, persona) or {}
+    if jdata:
         for entry in (jdata.get("entries") or []):
             if isinstance(entry, dict):
                 text = str(entry.get("text") or "").strip()

@@ -277,7 +277,7 @@ def _():
         "- {id: q4, title: Write a book, status: parked, revisit_on: '2027-03-01'}\n"
         "weekly:\n- {id: w1, title: Gym three times}\n")
     import core.orchestrator as ORC
-    text = ORC._goals_section(d / "config" / "goals.yaml")
+    text = ORC._goals_section(None)
     assert "Ship the app" in text and "Gym three times" in text
     assert "Being considered" in text and "q2: Learn to sail" in text
     cur = text.split("Being considered")[0]
@@ -286,7 +286,7 @@ def _():
     # Parked is no longer invisible (§ 19): one line under "On hold", never in the current YAML.
     assert "Write a book" not in cur and "### On hold" in text
     assert "- q4: Write a book — until 2027-03-01" in text.split("### On hold")[1], text
-    assert ORC.load_goals.__doc__ and "Being considered" in ORC._goals_section(d / "config" / "goals.yaml")
+    assert ORC.load_goals.__doc__ and "Being considered" in ORC._goals_section(None)
 
 
 @check("§ 4.1: declining a goal closes its open steps with that reason")

@@ -13,15 +13,20 @@ Usage is entirely passive — callers emit events; nothing here blocks.
 
 from __future__ import annotations
 
+import contextlib
 import json
+import logging
 import os
 import re
 import threading
 import time
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
+from typing import Iterator
+
+logger = logging.getLogger(__name__)
 
 # Matches absolute paths that contain /data/... and relative data/... paths,
 # both ending in a recognisable file extension.
@@ -30,6 +35,9 @@ _DATA_PATH_RE = re.compile(
 )
 
 ROOT = Path(__file__).parent.parent
+# The code tree, never patched: a failed turn's raise site is named relative to it. ROOT is
+# where traces are WRITTEN, and tests point it at a temp tree.
+_CODE_ROOT = Path(__file__).resolve().parent.parent
 
 # Thread-local storage — one trace context per thread.
 # Worker threads (parallel subagent dispatch) inherit the parent trace
@@ -198,6 +206,22 @@ class RequestTrace:
         self.request_cache: dict = {}
         self.start_mono = time.monotonic()
         self._lock = threading.Lock()  # guards pipeline/subagent list mutations from worker threads
+        # The Book (Mark 3 plan 1.6). What started this request, read from the origin its
+        # caller bound on this thread (origin_scope): the input journal id of the user's input
+        # (`ij_…`) where one exists, the client's exchange id, or the named job for scheduled
+        # work. `inputs` and `parent_trace_id` are carried by background work (a fire-and-forget
+        # specialist) so its output can be followed back to the input that caused it.
+        origin = current_origin()
+        self.journal_id: str | None = origin.get("journal_id")
+        self.exchange_id: str | None = origin.get("exchange_id")
+        self.job: str | None = origin.get("job")
+        self.inputs: list[str] = list(origin.get("inputs") or [])
+        self.parent_trace_id: str | None = origin.get("parent_trace_id")
+        # Code steps, timed with design § 9's step names (see lap()): one dict per step,
+        # {"step", "part", "at_ms", "ms"}. `_lap` is the step open now — on a failed turn, the
+        # step the turn failed in.
+        self.steps: list[dict] = []
+        self._lap: tuple[str, str, float] | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -235,6 +259,165 @@ def set_subagent_depth(depth: int) -> None:
 
 
 # ---------------------------------------------------------------------------
+# Origin — what started a request (Mark 3 plan 1.6: "traces keyed by journal id")
+# ---------------------------------------------------------------------------
+
+_ORIGIN_KEYS = ("journal_id", "exchange_id", "job", "inputs", "parent_trace_id")
+
+
+def current_origin() -> dict:
+    """The origin bound on this thread by origin_scope(), or {}. A copy."""
+    return dict(getattr(_ctx, "origin", None) or {})
+
+
+@contextlib.contextmanager
+def origin_scope(**origin) -> Iterator[None]:
+    """Bind what started the work about to run on this thread, for every trace it starts.
+
+    A scope, not a setter: the server's pools reuse threads, and an origin left bound would
+    key the next request on that thread to someone else's input. Unknown keys and empty
+    values are dropped."""
+    prev = getattr(_ctx, "origin", None)
+    _ctx.origin = {k: v for k, v in origin.items() if k in _ORIGIN_KEYS and v}
+    try:
+        yield
+    finally:
+        _ctx.origin = prev
+
+
+def adopt_origin(origin: dict | None) -> None:
+    """Bind an origin for the rest of this thread's life — ONLY for a fresh thread that ends
+    with the work it was started for (a fire-and-forget dispatch). A pooled thread uses
+    origin_scope(), which unbinds."""
+    _ctx.origin = {k: v for k, v in (origin or {}).items() if k in _ORIGIN_KEYS and v}
+
+
+def inherited_origin() -> dict:
+    """The origin that background work started from the current request carries: the same
+    starting input and job, the ids of the inputs read, and the request it came from."""
+    out = current_origin()
+    try:   # bookkeeping: evaluated as a default argument on the dispatch path, so never raise
+        t = get_trace()
+        if t is None:
+            return out
+        for key in ("journal_id", "exchange_id", "job"):
+            if getattr(t, key, None):
+                out[key] = getattr(t, key)
+        inputs = list(getattr(t, "inputs", None) or [])
+        jid = getattr(t, "journal_id", None)
+        if jid and jid not in inputs:
+            inputs.append(jid)
+        if inputs:
+            out["inputs"] = inputs
+        out["parent_trace_id"] = getattr(t, "trace_id", None)
+    except Exception:  # noqa: BLE001
+        pass
+    return out
+
+
+def set_job(job: str | None) -> None:
+    """Name the job this request runs for (a scheduled session's key). The pipeline knows it
+    more exactly than its caller, so it replaces a job the origin bound. No-op without a trace
+    or a job."""
+    t = get_trace()
+    if t is not None and job:
+        t.job = str(job)
+
+
+# ---------------------------------------------------------------------------
+# Code steps — timed, named with design § 9's vocabulary
+# ---------------------------------------------------------------------------
+#
+# STEPS — how Mark 1's pipeline maps onto the design's step names
+# (archive/plans/metatron_flow_chart_2026-12-13.md § 9). Both twins in core/orchestrator.py
+# lap at the same boundaries, so a streamed and a blocking turn read the same:
+#
+#   receive/queue               arrival to pipeline start (the server's received_at)
+#   assemble/context            pending-token and goal snapshots, scheduled kind, the
+#                               Coordinator's pre-loaded context, notes, capture start
+#   assemble/coordinator        the Coordinator's model call (§ 9: "Coordinator and context
+#                               loading" is today's assemble)
+#   assemble/resolve            corrections, misheard, schedule impact, clarification,
+#                               knowledge, logs and places resolved from the package
+#   assemble/specialists        the specialists' dispatch (model calls, parallel)
+#   apply/specialist_outputs    wisdom proposals and horizon items filed; unprompted clinical
+#                               flags dropped
+#   screen/after_specialists    code's checks over the outputs: medication, clinical
+#                               companions, the crisis line (§ 9 `screen`, agent-based today)
+#   assemble/synth_input        requests lifted, task hint, capture note, read-back, sign-off
+#                               decision, the Synthesizer's input built
+#   reply/synthesizer           the Synthesizer's model call (streamed: it includes the chunks
+#                               released as they arrive)
+#   apply/after_reply           requests committed, context block persisted, bookkeeping
+#   check/reply_checks          leak filter, pending receipt, goal and action claim amendments,
+#                               the crisis line ensured
+#   release/deliver             history, delivery, translation on the streamed path
+#   release/signoff             the sign-off reply, in place of the Synthesizer
+#
+# Not yet timed: `journal` (written by core/server.py before the trace exists), `transcribe`
+# (a separate request), and the background steps (`capture` runs on its own thread with the
+# extractor recorded as an agent; `tick`, `sweep`, `count` run in the scheduler, which is Red).
+
+def _close_lap(t: RequestTrace, now: float) -> None:
+    if t._lap is None:
+        return
+    step, part, began = t._lap
+    t.steps.append({"step": step, "part": part,
+                    "at_ms": int((began - t.start_mono) * 1000),
+                    "ms": int((now - began) * 1000)})
+    t._lap = None
+
+
+def lap(step: str, part: str = "") -> None:
+    """Close the step open now and open `step` — a lap timer, so a pipeline marks each
+    boundary with one line and nothing is re-indented. `step` is a step name from
+    archive/plans/metatron_flow_chart_2026-12-13.md § 9; `part` names the Mark 1 piece inside
+    it. The open step closes at finish or failure. Never raises: timing never fails a turn."""
+    t = get_trace()
+    if t is None:
+        return
+    try:
+        now = time.monotonic()
+        with t._lock:
+            _close_lap(t, now)
+            t._lap = (step, part, now)
+    except Exception:  # noqa: BLE001
+        logger.warning("[trace] lap failed", exc_info=True)
+
+
+def note_received(received_at: datetime | None) -> None:
+    """Record the wait between the message arriving and the pipeline starting, as the
+    `receive` step (its `at_ms` is negative: it ended when the trace began). Never raises."""
+    t = get_trace()
+    if t is None or received_at is None:
+        return
+    try:
+        waited_ms = int((datetime.now(timezone.utc) - received_at).total_seconds() * 1000)
+        if waited_ms >= 0:
+            with t._lock:
+                t.steps.append({"step": "receive", "part": "queue",
+                                "at_ms": -waited_ms, "ms": waited_ms})
+    except Exception:  # noqa: BLE001 — a naive datetime or a clock jump: no step, no failure
+        pass
+
+
+def _raise_site(exc: BaseException | None) -> str:
+    """The innermost traceback frame in this project's own code, as
+    `core/orchestrator.py:1234 _run_coordinator` — where the turn actually failed."""
+    tb = getattr(exc, "__traceback__", None)
+    site = ""
+    while tb is not None:
+        try:
+            rel = Path(tb.tb_frame.f_code.co_filename).resolve().relative_to(_CODE_ROOT)
+            if not str(rel).startswith((".venv", "tests")):
+                site = f"{rel}:{tb.tb_lineno} {tb.tb_frame.f_code.co_name}"
+        except (ValueError, OSError):
+            pass
+        tb = tb.tb_next
+    return site
+
+
+# ---------------------------------------------------------------------------
 # Lifecycle
 # ---------------------------------------------------------------------------
 
@@ -250,11 +433,53 @@ def finish_request_trace(synth_response: str) -> dict | None:
     if t is None:
         return None
     t.synth_response = synth_response
-    duration_ms = int((time.monotonic() - t.start_mono) * 1000)
-    data = _serialize(t, duration_ms)
-    _write(data, t.persona)
-    set_trace(None)
-    _set_current_agent(None)
+    data = None
+    try:
+        now = time.monotonic()
+        _close_lap(t, now)
+        data = _serialize(t, int((now - t.start_mono) * 1000))
+        _write(data, t.persona)
+    except Exception:  # noqa: BLE001 — a trace that cannot be written never fails the turn
+        logger.error("[trace] could not write the trace", exc_info=True)
+    finally:
+        set_trace(None)
+        _set_current_agent(None)
+    return data
+
+
+def fail_request_trace(exc: BaseException | None = None, outcome: str = "error") -> dict | None:
+    """Write the trace of a request that did not finish, then unbind it.
+
+    Mark 3 plan survey fact 4: a turn that raised was never traced — the pipelines only
+    unbound the trace — so the Book showed nothing for the turns most worth reading.
+    `outcome` is "error" (it raised) or "closed" (its stream was abandoned before the end).
+    The record says what was raised and where: the code step open at the time (lap()), the
+    agent running, and the raise site in this project's code. Never raises."""
+    t = get_trace()
+    if t is None:
+        return None
+    data = None
+    try:
+        now = time.monotonic()
+        agent = get_current_agent()
+        step, part = (t._lap[0], t._lap[1]) if t._lap else ("", "")
+        _close_lap(t, now)
+        data = _serialize(t, int((now - t.start_mono) * 1000))
+        data["outcome"] = outcome
+        data["error"] = {
+            "class": type(exc).__name__ if exc is not None else None,
+            "message": str(exc)[:300] if exc is not None else "",
+            "step": step,
+            "part": part,
+            "agent": agent.agent if agent is not None else None,
+            "at": _raise_site(exc),
+        }
+        _write(data, t.persona)
+    except Exception:  # noqa: BLE001
+        logger.error("[trace] could not write a failed turn's trace", exc_info=True)
+    finally:
+        set_trace(None)
+        _set_current_agent(None)
     return data
 
 
@@ -459,7 +684,18 @@ def _serialize(t: RequestTrace, duration_ms: int) -> dict:
         # that *can* retrieve did not — the state worth flagging. It is deliberately
         # NOT `any(has_tool_calls())`: see AgentRecord.is_grounded().
         "grounded": _trace_grounded(t),
+        # The Book (plan 1.6): what started this request, and its code steps timed. The
+        # scheduler's own job key wins over a job the caller bound.
+        "journal_id": getattr(t, "journal_id", None),
+        "exchange_id": getattr(t, "exchange_id", None),
+        "job": getattr(t, "scheduled_job", None) or getattr(t, "job", None),
+        "steps": list(getattr(t, "steps", None) or []),
+        "outcome": "ok",
     }
+    if getattr(t, "inputs", None):
+        data["inputs"] = list(t.inputs)
+    if getattr(t, "parent_trace_id", None):
+        data["parent_trace_id"] = t.parent_trace_id
     annotations = getattr(t, "annotations", None)
     if annotations:
         data["annotations"] = annotations

@@ -373,11 +373,9 @@ def _shape(persona: str) -> dict:
 
 def _goal_titles(persona: str) -> list[str]:
     """Titles only — never `private_why`, which no extractor input may carry."""
-    import yaml
-    from core.persona import persona_config_dir
-    path = persona_config_dir(persona) / "goals.yaml"
+    from tools.goals import load_goals
     try:
-        data = yaml.safe_load(path.read_text()) if path.exists() else {}
+        data = load_goals(persona)
     except Exception:  # noqa: BLE001
         return []
     out = []
@@ -398,11 +396,9 @@ def _task_titles(persona: str) -> list[str]:
 
 
 def _profile_lines(persona: str) -> list[str]:
-    import yaml
-    from core.persona import persona_config_dir
-    path = persona_config_dir(persona) / "profile.yaml"
+    from tools.profile import load_profile_dict
     try:
-        data = yaml.safe_load(path.read_text()) if path.exists() else {}
+        data = load_profile_dict(persona)
     except Exception:  # noqa: BLE001
         return []
     return [f"{k}: {v}" for k, v in (data or {}).items()

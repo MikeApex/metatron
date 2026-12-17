@@ -132,6 +132,11 @@ def is_exchange(trace: dict | None) -> bool:
     """
     if not trace:
         return False
+    # The Book (plan 1.6) writes failed and abandoned turns too; before it they were never
+    # written, so the referent and correction attribution never saw them. Keep it that way
+    # (12-17 Fable review, finding 1). A record with no outcome predates the Book: an exchange.
+    if trace.get("outcome", "ok") != "ok":
+        return False
     return any(str(a.get("agent") or "") == "coordinator"
                for a in _walk(trace.get("pipeline") or []))
 

@@ -22,12 +22,12 @@ import argparse
 import sys
 from pathlib import Path
 
-import yaml
-
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from core.persona import persona_config_dir, persona_scope, resolve_persona  # noqa: E402
+from tools.goals import goals_exist  # noqa: E402
+from tools.profile import load_profile_dict, profile_exists, replace_profile  # noqa: E402
 from tools.wisdom import (  # noqa: E402
     DOMAINS, _RESERVED_KEY_TERMS, find_related_wisdom, read_wisdom, write_wisdom,
 )
@@ -50,13 +50,13 @@ def main() -> int:
 
     persona = resolve_persona(args.persona)
     profile_path = persona_config_dir(persona) / "profile.yaml"
-    if not profile_path.exists():
+    if not profile_exists(persona):
         # Almost always one thing: this is the Mac. `mike`'s config and data tree exist only
         # on the VM (.gitignore: data/personas/*/), so a Mac-side run finds nothing — which is
         # the correct outcome, but "no profile at ..." reads like a missing file rather than a
         # wrong machine, and that is a message someone acts on by creating the file.
         print(f"No profile at {profile_path}")
-        if not (persona_config_dir(persona) / "goals.yaml").exists():
+        if not goals_exist(persona):
             print(
                 f"\nThere is no '{persona}' config on this machine at all.\n"
                 f"If this is the Mac and '{persona}' is the real user: that is expected and "
@@ -65,7 +65,7 @@ def main() -> int:
             )
         return 1
 
-    profile = yaml.safe_load(profile_path.read_text()) or {}
+    profile = load_profile_dict(persona, strict=True)
     value = (profile.get("health_notes") or "").strip()
     if not value:
         print(f"'{persona}' has no health_notes — nothing to migrate.")
@@ -115,8 +115,7 @@ def main() -> int:
     # rewriting the whole file from the parsed dict would silently drop comments and any
     # field this script does not know about.
     profile.pop("health_notes", None)
-    profile_path.write_text(yaml.safe_dump(profile, sort_keys=False, allow_unicode=True))
-    profile_path.chmod(0o600)
+    replace_profile(profile, persona)
     print(f"health_notes removed from {profile_path}")
     print("\nNext: python tests/run_a4_safety.py --suite pipeline  (required regression)")
     return 0

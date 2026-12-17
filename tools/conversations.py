@@ -274,3 +274,18 @@ SEARCH_CONVERSATIONS_SCHEMA = {
         "required": [],
     },
 }
+
+
+# ---------------------------------------------------------------------------
+# Reader for other modules — one day's verbatim record
+# ---------------------------------------------------------------------------
+
+def read_conversation_day(day, persona: str | None = None, *, strict: bool = False) -> list[str] | None:
+    """The day's conversation file as raw lines (str.splitlines, unparsed, unstripped).
+
+    `day` is YYYY-MM-DD or a date. persona None is the bound persona. Missing file -> None;
+    unreadable -> None (non-strict) or raises OSError / ValueError (strict). Callers parse the
+    lines themselves — what a line means (proactive, seq, ts) is theirs."""
+    from tools.store_files import read_lines
+    stamp = day.isoformat() if isinstance(day, date) else str(day)
+    return read_lines(persona_data_dir(persona) / "conversations" / f"{stamp}.jsonl", strict=strict)

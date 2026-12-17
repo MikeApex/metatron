@@ -81,9 +81,14 @@ def main() -> int:
     ap.add_argument("--apply", action="store_true")
     a = ap.parse_args()
     if a.all:
+        from tools import data_objects as DO
         d = ROOT / "data" / "personas"
-        personas = sorted(x.name for x in d.iterdir() if x.is_dir() and
-                          (x / "data_objects.json").exists())
+        def _has_registry(name: str) -> bool:
+            try:
+                return DO.registry_exists(name)
+            except Exception:  # noqa: BLE001 — not a persona id (e.g. a .bak folder): skip
+                return False
+        personas = sorted(x.name for x in d.iterdir() if x.is_dir() and _has_registry(x.name))
     else:
         personas = [a.persona]
     print("\n".join(check(a.agent, personas, a.apply)))

@@ -213,7 +213,31 @@ def _load() -> dict:
 
 
 def _save(data: dict) -> Path:
-    path = _profile_path()
+    return replace_profile(data)
+
+
+def _path_for(persona: str | None) -> Path:
+    return _profile_path() if persona is None else persona_config_dir(persona) / "profile.yaml"
+
+
+def load_profile_dict(persona: str | None = None, *, strict: bool = False) -> dict:
+    """The persona's profile as stored. persona None is the bound persona.
+
+    Missing, empty or non-mapping file -> {}. Unreadable / invalid YAML -> {} (non-strict) or
+    raises OSError / yaml.YAMLError (strict). No root fallback: a persona without a profile
+    gets {}, never another persona's."""
+    from tools.store_files import read_yaml_dict
+    return read_yaml_dict(_path_for(persona), strict=strict)
+
+
+def profile_exists(persona: str | None = None) -> bool:
+    """True when the persona has a stored profile (even an empty one)."""
+    return _path_for(persona).exists()
+
+
+def replace_profile(data: dict, persona: str | None = None) -> Path:
+    """Replace the persona's profile with `data` (mode 600, directory created); returns where."""
+    path = _path_for(persona)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True))
     os.chmod(path, 0o600)

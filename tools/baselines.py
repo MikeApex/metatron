@@ -399,21 +399,15 @@ def shuffled_null_score(
     if not anchors:
         return {}
 
-    logs_dir = _logs_dir(persona)
-    if not logs_dir.exists():
-        return {}
+    from tools.logger import list_log_days, read_log_day
 
     # Collect all available log entries as (date_str, text) pairs.
     entries: list[tuple[str, str]] = []
-    for log_file in sorted(logs_dir.glob("*.json")):
-        if log_file.name == "quality_events.json":
+    for day_str in list_log_days(persona or None):
+        data = read_log_day(day_str, persona or None)
+        if data is None:
             continue
-        try:
-            with open(log_file) as f:
-                data = json.load(f)
-            entries.append((log_file.stem, json.dumps(data)))
-        except (json.JSONDecodeError, OSError):
-            continue
+        entries.append((day_str, json.dumps(data)))
 
     if len(entries) < window_days:
         return {}
@@ -482,20 +476,16 @@ def score_against_anchors(
     except ValueError:
         return {}
 
-    logs_dir = _logs_dir(persona)
-    if not logs_dir.exists():
-        return {}
+    from tools.logger import read_log_day
 
     embeddings = []
     current = start_dt
     while current <= end_dt:
-        log_file = logs_dir / f"{current.isoformat()}.json"
-        if log_file.exists():
+        data = read_log_day(current.isoformat(), persona or None)
+        if data is not None:
             try:
-                with open(log_file) as f:
-                    data = json.load(f)
                 embeddings.append(_embed(json.dumps(data)))
-            except (json.JSONDecodeError, OSError):
+            except OSError:      # as before routing: a model that cannot load skips the day
                 pass
         current += timedelta(days=1)
 
@@ -735,3 +725,17 @@ SCORE_AGAINST_ANCHORS_SCHEMA = {
         "required": ["date_range"],
     },
 }
+
+
+# ---------------------------------------------------------------------------
+# Reader for other modules
+# ---------------------------------------------------------------------------
+
+def read_aspirational(persona: str = "", *, strict: bool = False) -> dict:
+    """The user's aspirational baseline (good_week / hard_week, in their words) as stored.
+
+    persona "" is the bound persona. Missing file, or a file that is not a JSON object -> {};
+    unreadable / invalid -> {} (non-strict) or raises OSError / ValueError (strict)."""
+    from tools.store_files import read_json_file
+    data = read_json_file(_aspirational_path(persona), strict=strict)
+    return data if isinstance(data, dict) else {}

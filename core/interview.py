@@ -214,13 +214,8 @@ def pending_config_files(persona: str) -> set[str]:
 
 
 def _goal_counts(persona: str) -> str:
-    import yaml
-    from core.persona import persona_config_dir
-    path = persona_config_dir(persona) / "goals.yaml"
-    try:
-        data = yaml.safe_load(path.read_text()) if path.exists() else {}
-    except Exception:  # noqa: BLE001
-        data = {}
+    from tools.goals import load_goals
+    data = load_goals(persona)
     parts = [f"{h} {len(v) if isinstance(v, list) else 0}"
              for h, v in (data or {}).items()]
     return ", ".join(parts) if parts else "none recorded"
@@ -315,14 +310,12 @@ def _people_fraction(persona: str) -> float:
 def _progress_line(persona: str, shape_have: int, shape_total: int, waiting: set[str]) -> str:
     """How far along the first interview is, as figures the reply can quote verbatim, and
     whether to say so this turn. Every number is computed here — the model only copies one."""
-    import yaml
-    from core.persona import persona_config_dir
+    from tools.goals import load_goals
     # Goals are graded by horizon, not "any goal saved" — one goal must not read as 100%. Only
     # the horizons the interview's timeline questions reach (Phase 4: a month to a decade);
     # weekly and daily are planning horizons, filled after it (tools/goals.py HORIZONS).
     try:
-        path = persona_config_dir(persona) / "goals.yaml"
-        goals = (yaml.safe_load(path.read_text()) if path.exists() else {}) or {}
+        goals = load_goals(persona)
         horizons = ("long", "quarterly")
         goal_frac = sum(1 for h in horizons if goals.get(h)) / len(horizons)
     except Exception:  # noqa: BLE001

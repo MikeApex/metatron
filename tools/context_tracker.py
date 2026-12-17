@@ -1072,20 +1072,11 @@ def _context_fingerprint(data: dict) -> str:
     }
     stamps: list[str] = []
     try:
-        root = persona_data_dir()
+        from tools.diarist import journal_file_stamps
+        from tools.logger import log_file_stamps
         cutoff = date.today() - timedelta(days=5)
-        for sub in ("logs", "journal"):
-            d = root / sub
-            if not d.is_dir():
-                continue
-            for f in sorted(d.iterdir()):
-                try:
-                    st = f.stat()
-                    if date.fromtimestamp(st.st_mtime) < cutoff:
-                        continue
-                    stamps.append(f"{sub}/{f.name}:{st.st_size}:{int(st.st_mtime)}")
-                except OSError:
-                    continue
+        stamps += log_file_stamps(cutoff)
+        stamps += journal_file_stamps(cutoff)
     except Exception as exc:      # a fingerprint must never break a response
         logger.warning(f"[context_tracker] fingerprint file scan skipped: {exc}")
     material["files"] = stamps
@@ -2013,3 +2004,20 @@ WRITE_CONTEXT_TRACKER_SCHEMA = {
         "required": ["patterns"],
     },
 }
+
+
+# ---------------------------------------------------------------------------
+# Reader for other modules
+# ---------------------------------------------------------------------------
+
+def read_tracker_file(persona: str | None = None, *, strict: bool = False) -> dict | None:
+    """context.json exactly as stored, for a caller that reads it directly (the per-turn context
+    block). persona None is the bound persona.
+
+    Unlike `_read_raw` this does NOT recover from `.lastgood`: a missing file is None, not a
+    recovered tracker. None also when the file is not a JSON object or (non-strict) cannot be
+    read / parsed; strict=True raises OSError / ValueError for an unreadable or invalid file."""
+    from tools.store_files import read_json_file
+    path = _tracker_path() if persona is None else persona_data_dir(persona) / "context.json"
+    data = read_json_file(path, strict=strict)
+    return data if isinstance(data, dict) else None

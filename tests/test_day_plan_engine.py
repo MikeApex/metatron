@@ -23,6 +23,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 import core.persona as P  # noqa: E402
 import tools.ambient as A  # noqa: E402
 import tools.caldav as CAL  # noqa: E402
+import tools.conversations as CONV  # noqa: E402
 import tools.day_plan as D  # noqa: E402
 import tools.day_plan_config as C  # noqa: E402
 import tools.day_shape as DS  # noqa: E402
@@ -107,7 +108,7 @@ def _fresh(name: str) -> Path:
             th.join(5)
     d = _TMP / name
     (d / "config").mkdir(parents=True, exist_ok=True)
-    for mod in (O, D, DS, L):
+    for mod in (O, D, DS, L, CONV):
         mod.persona_data_dir = lambda persona=None, _d=d: _d
     DS.persona_config_dir = lambda persona=None, _d=d: _d / "config"
     (d / "config" / "goals.yaml").write_text(_GOALS)

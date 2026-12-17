@@ -157,30 +157,30 @@ def _day_record_text(persona: str, days: tuple[str, ...]) -> str:
     the crude half of the design, which is why its output can only ever be a candidate.
     """
     parts = []
-    data_dir = persona_data_dir(persona)
+    from tools.conversations import read_conversation_day
+    from tools.logger import read_log_text
     for day in days:
-        log = data_dir / "logs" / f"{day}.json"
-        if log.exists():
+        try:
+            log_text = read_log_text(day, persona, strict=True)
+        except OSError:
+            log_text = None
+        if log_text is not None:
+            parts.append(log_text)
+        try:
+            conv_lines = read_conversation_day(day, persona, strict=True)
+        except OSError:
+            conv_lines = None
+        for line in conv_lines or []:
+            line = line.strip()
+            if not line.startswith("{"):
+                continue
             try:
-                parts.append(log.read_text())
-            except OSError:
-                pass
-        conv = data_dir / "conversations" / f"{day}.jsonl"
-        if conv.exists():
-            try:
-                for line in conv.read_text().splitlines():
-                    line = line.strip()
-                    if not line.startswith("{"):
-                        continue
-                    try:
-                        rec = json.loads(line)
-                    except ValueError:
-                        continue
-                    # The user's own words and the response both count as a reference.
-                    parts.append(str(rec.get("user") or ""))
-                    parts.append(str(rec.get("response") or ""))
-            except OSError:
-                pass
+                rec = json.loads(line)
+            except ValueError:
+                continue
+            # The user's own words and the response both count as a reference.
+            parts.append(str(rec.get("user") or ""))
+            parts.append(str(rec.get("response") or ""))
     return " ".join(parts).lower()
 
 

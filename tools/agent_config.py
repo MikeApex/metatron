@@ -241,3 +241,19 @@ READ_AGENT_CONFIG_SCHEMA = {
         "required": ["agent_name"],
     },
 }
+
+
+# ---------------------------------------------------------------------------
+# Reader for other modules
+# ---------------------------------------------------------------------------
+
+def read_agent_config_file(agent_name: str, persona: str | None = None, *, strict: bool = False):
+    """One agent's whole config file as stored (parsed JSON, normally a dict of key -> value).
+
+    persona None is the bound persona. Missing file -> None. Unreadable or invalid JSON -> None
+    (non-strict) or raises OSError / ValueError (strict) — the caller that grades from this
+    data (medication, finance budget) uses strict to tell "no profile" from "unreadable".
+    The caller checks the type. `read_agent_config` is the model-facing reader of single keys."""
+    from tools.store_files import read_json_file
+    folder = _agent_config_dir() if persona is None else persona_data_dir(persona) / "config"
+    return read_json_file(folder / f"{agent_name}.json", strict=strict)

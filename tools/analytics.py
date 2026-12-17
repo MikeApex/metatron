@@ -142,6 +142,11 @@ def rollup_day(day: str, persona: str) -> dict | None:
         # counted as neither a user nor a proactive session.
         if rec.get("source") == "capture":
             continue
+        # Since the Book (plan 1.6): a blocking-path translation writes its own small trace, and
+        # failed or abandoned turns are written. Neither was a session before; counting them
+        # would move every per-session figure (12-17 Fable review, finding 3).
+        if rec.get("source") == "translate" or rec.get("outcome", "ok") != "ok":
+            continue
 
         sessions += 1
         proactive = bool(rec.get("is_proactive"))

@@ -326,18 +326,7 @@ def _archived_names(contacts: list[dict], known: set[str]) -> dict[str, dict]:
     """Words of merged-away records that no live contact carries → the survivor."""
     out: dict[str, dict] = {}
     try:
-        archive = CRM._crm_archive_dir()
-        if not archive.exists():
-            return out
-        for path in archive.glob("*.json"):
-            if path.name.startswith("premerge_"):
-                continue
-            try:
-                rec = json.loads(path.read_text())
-            except (OSError, ValueError):
-                continue
-            if not isinstance(rec, dict) or not rec.get("merged_into"):
-                continue
+        for rec in CRM.read_merged_archive():
             survivor = _live_contact(contacts, rec.get("id") or "") or _live_contact(
                 contacts, rec["merged_into"])
             if not survivor:

@@ -1187,3 +1187,65 @@ WRITE_QUALITY_EVENT_SCHEMA = {
         "required": ["event_type", "detail"],
     },
 }
+
+
+# ---------------------------------------------------------------------------
+# Readers for other modules — the day-log files, around the owner's own read_log/write_log
+# ---------------------------------------------------------------------------
+
+def _logs_dir_for(persona: str | None) -> Path:
+    return _logs_dir() if persona is None else persona_data_dir(persona) / "logs"
+
+
+def read_log_day(day: str, persona: str | None = None, *, strict: bool = False):
+    """One day's log as stored (parsed JSON, normally a dict) — `day` is YYYY-MM-DD, no default.
+
+    persona None is the bound persona. Missing file -> None. Unreadable or invalid JSON -> None
+    (non-strict) or raises OSError / ValueError (strict). The caller checks the type, as it
+    does today; `read_log` is the dict-or-{} reader for the bound persona's ledger day."""
+    from tools.store_files import read_json_file
+    # strict: a day file holding `null` is unreadable, not "no log" — finance and the dose
+    # check refused it before routing (12-17 Fable review, finding 1)
+    return read_json_file(_logs_dir_for(persona) / f"{day}.json", strict=strict,
+                          null_is_error=strict)
+
+
+def read_log_text(day: str, persona: str | None = None, *, strict: bool = False) -> str | None:
+    """One day's log as raw text; None when missing or (non-strict) unreadable."""
+    from tools.store_files import read_text_file
+    return read_text_file(_logs_dir_for(persona) / f"{day}.json", strict=strict)
+
+
+def list_log_days(persona: str | None = None) -> list[str]:
+    """Days that have a log, ascending, as YYYY-MM-DD. [] when there are none. Files whose name
+    is not a date (quality_events.json) are not days and are left out."""
+    logs = _logs_dir_for(persona)
+    if not logs.is_dir():
+        return []
+    days = []
+    for path in logs.glob("*.json"):
+        try:
+            date.fromisoformat(path.stem)
+        except ValueError:
+            continue
+        days.append(path.stem)
+    return sorted(days)
+
+
+def log_file_stamps(cutoff: date, persona: str | None = None) -> list[str]:
+    """`logs/<name>:<size>:<mtime>` for every file in the logs directory modified on or after
+    `cutoff`, sorted by name — a change fingerprint. [] when there is no directory; a file that
+    cannot be stat'ed is skipped."""
+    logs = _logs_dir_for(persona)
+    if not logs.is_dir():
+        return []
+    out = []
+    for f in sorted(logs.iterdir()):
+        try:
+            st = f.stat()
+            if date.fromtimestamp(st.st_mtime) < cutoff:
+                continue
+            out.append(f"logs/{f.name}:{st.st_size}:{int(st.st_mtime)}")
+        except OSError:
+            continue
+    return out

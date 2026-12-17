@@ -204,21 +204,17 @@ def load_profile(persona: str | None = None) -> str:
 
     Returns the manifest alone when there is no profile, and "" when there is neither.
     """
-    import yaml as _yaml
+    from tools.profile import load_profile_dict
 
     manifest = _knowledge_manifest(persona)
 
     # No root fallback. A persona without a profile gets no profile — inheriting
     # another persona's name, city and timezone is worse than having none, and
     # that fallback was silently telling every persona it was the real user.
-    profile_path = persona_config_dir(persona) / "profile.yaml"
-
-    if not profile_path.exists():
-        return manifest
-
-    try:
-        profile = _yaml.safe_load(profile_path.read_text()) or {}
-    except Exception:
+    # Missing, empty or unreadable all give {} from the owner, and an empty profile
+    # renders no lines, so the result is the manifest alone, as before.
+    profile = load_profile_dict(persona)
+    if not profile:
         return manifest
 
     # Fields tools/profile.py marks as retrieved-on-demand are skipped here rather than being
@@ -381,12 +377,10 @@ def session_kind(user_input: str, persona: str | None = None) -> str | None:
     # data/personas/{p}/schedules.yaml carrying `session: weekly_review` — the ONE agent-written
     # shape that is a scheduled session. Other agent-written jobs stay unrecognised, as before.
     try:
-        agent_path = persona_data_dir(persona) / "schedules.yaml"
-        if agent_path.exists():
-            with open(agent_path) as f:
-                agent_jobs = yaml.safe_load(f) or {}
-            entries += [("weekly_review", e) for e in agent_jobs.values()
-                        if isinstance(e, dict) and e.get("session") == "weekly_review"]
+        from tools.schedule import read_schedules
+        agent_jobs = read_schedules(persona)
+        entries += [("weekly_review", e) for e in agent_jobs.values()
+                    if isinstance(e, dict) and e.get("session") == "weekly_review"]
     except (OSError, ValueError, yaml.YAMLError):
         pass
     for key, entry in entries:
@@ -685,7 +679,7 @@ def load_config(persona: str | None = None, kind: str | None = None) -> str:
             if content:
                 sections.append(_titled(label, content))
 
-    goals_block = _goals_section(config_dir / "goals.yaml")
+    goals_block = _goals_section(resolved)
     if goals_block:
         sections.append(goals_block)
 
@@ -731,15 +725,14 @@ def load_config(persona: str | None = None, kind: str | None = None) -> str:
     return "\n\n---\n\n".join(sections)
 
 
-def _goals_section(goals_path: Path) -> str:
+def _goals_section(persona: str | None) -> str:
     """goals.yaml as every prompt sees it — through ONE filter (goal–task network plan § 10 R6):
     current goals as YAML, proposed ones under "being considered", parked and declined never,
     vetting records never. Until 2026-11-21 the raw file was pasted, so a declined goal read as
     current to every agent. An unparseable file falls back to the raw text, as before — losing
     the goals from every prompt would be the worse failure."""
-    if not goals_path.exists():
-        return ""
-    raw = goals_path.read_text().strip()
+    from tools.goals import read_goals_text
+    raw = read_goals_text(persona).strip()
     if not raw:
         return ""
     try:
@@ -755,7 +748,7 @@ def _goals_section(goals_path: Path) -> str:
 
 def load_goals(persona: str | None = None) -> str:
     """Load only goals.yaml — for specialist agents that don't need full config."""
-    return _goals_section(persona_config_dir(persona) / "goals.yaml")
+    return _goals_section(persona)
 
 
 def _load_coordinator_context(persona: str | None = None) -> str:
@@ -783,7 +776,8 @@ def _load_coordinator_context(persona: str | None = None) -> str:
 # Not specialists: the head layer, Build's own tick root, and the Diarist, which
 # is write-only and fire-and-forget — it never answers the user, so it can never
 # be what the user is correcting.
-_HEAD_AND_ROOT_AGENTS = frozenset({"coordinator", "synthesizer", "build", "diarist"})
+_HEAD_AND_ROOT_AGENTS = frozenset({"coordinator", "synthesizer", "build", "diarist",
+                                   "translator"})   # metered since 1.6; never what is corrected
 
 
 def _corrected_agents(persona: str | None = None) -> list[str]:
@@ -1261,8 +1255,6 @@ def load_recent_context(persona: str | None = None, days: int = 5, audience: str
     from pathlib import Path
 
     data_dir = persona_data_dir(persona)
-    logs_dir = data_dir / "logs"
-    tracker_path = data_dir / "context.json"
 
     sections = []
     # (date the text was written, text) — everything a derived count could be hiding in.
@@ -1298,9 +1290,14 @@ def load_recent_context(persona: str | None = None, days: int = 5, audience: str
         _ledger = []
 
     # Context tracker (mid-term: open threads, patterns, follow-ups)
-    if tracker_path.exists():
+    tracker = None
+    try:
+        from tools.context_tracker import read_tracker_file
+        tracker = read_tracker_file(persona)
+    except Exception:
+        pass
+    if tracker is not None:
         try:
-            tracker = _json.loads(tracker_path.read_text())
             lines = [f"## Session Context (last session: {tracker.get('last_session', 'unknown')})"]
             if tracker.get("open_threads"):
                 # Entries are {"text": ..., "added": <ISO date or None>} as of the
@@ -1344,10 +1341,10 @@ def load_recent_context(persona: str | None = None, days: int = 5, audience: str
     recent_entries = []
     for i in range(days):
         d = (today - timedelta(days=i)).isoformat()
-        log_path = logs_dir / f"{d}.json"
-        if log_path.exists():
+        from tools.logger import read_log_day
+        entry = read_log_day(d, persona)
+        if entry is not None:
             try:
-                entry = _json.loads(log_path.read_text())
                 if _ledger:
                     entry = _ledger_annotate_log(entry, _ledger)
                 # [DB-0822-06] The date alone is not age. A log line reads as current state
@@ -9366,8 +9363,10 @@ def _dispatch_from_coordinator(
             def _bg(a: str = agent, d: str = directive, c: str | None = complexity,
                     o: str = own, depth: int = _tr.get_subagent_depth(),
                     spoken: list[str] = _turn.current_spoken(),
-                    tokens: list[str] = _tokens, retry_d: str = _retry_d) -> None:
+                    tokens: list[str] = _tokens, retry_d: str = _retry_d,
+                    origin: dict = _tr.inherited_origin()) -> None:
                 _tr.set_subagent_depth(depth)
+                _tr.adopt_origin(origin)    # the Book (1.6): carries the turn's input ids
                 _turn.adopt_spoken(spoken)
                 if tokens:
                     from tools import data_objects as _DO
@@ -10336,6 +10335,7 @@ def run_pipeline_session(user_input: str,
         return _guard_msg
 
     _tr.start_request_trace(user_input, persona)
+    _tr.note_received(received_at)      # the Book (1.6): queue wait, as the `receive` step
     # [DB-0827-01] What kind of turn this is, for the decline guard in tools/confirm.py:
     # a refused action may come back on a new trigger and never from carried context, and
     # inside the tool the two are indistinguishable without this. Cleared in the `finally`
@@ -10345,6 +10345,9 @@ def run_pipeline_session(user_input: str,
                  "started_at": time.time(),
                  "spoken": _turn.spoken_stamps(user_input)})
     try:
+        # The Book (1.6): code steps timed under design § 9's names — one lap per boundary,
+        # mirrored in the streaming twin. The mapping is written down in core/trace.py § STEPS.
+        _tr.lap("assemble", "context")
         # Tokens outstanding BEFORE this turn. Anything new by the end of it was raised
         # by this turn's tool calls, which is how enforce_pending_receipt() knows what
         # the reply must not claim to have finished. Compared by token rather than by
@@ -10365,6 +10368,7 @@ def run_pipeline_session(user_input: str,
         # "last scheduled run" slot would make the next brief or close read "nothing new".
         kind = None if nudge else session_kind(user_input, persona)
         _bind_turn_kind(kind, persona)
+        _tr.set_job("day_plan_nudge" if nudge else kind)   # the Book: a scheduled turn's job
         focus_block = "" if nudge else _scheduled_focus_block(kind)
 
         # Pre-load Pattern Miner insights (the one context source not in the system prompt).
@@ -10394,9 +10398,11 @@ def run_pipeline_session(user_input: str,
         # the request, used for Logistics' PREFETCHED block or dropped. Mirrors the twin.
         _cal_future = None if nudge else _speculative_calendar(persona)
         _trace("[PIPELINE] coordinator  starting")
+        _tr.lap("assemble", "coordinator")
         coord_output = _NUDGE_PACKAGE if nudge else _run_coordinator(
             coord_input, persona, provider, attachments, history)
         _trace(f"[PIPELINE] coordinator  done  ({len(coord_output)} chars)")
+        _tr.lap("assemble", "resolve")
         # Gated behind AI_TRACE (the existing debug flag) rather than always-on:
         # this fires on every scheduled job, so unconditionally it floods
         # journalctl with routing internals and buries real errors.
@@ -10437,6 +10443,7 @@ def run_pipeline_session(user_input: str,
         # Dispatch specialists from Python based on Coordinator's SPECIALISTS_TO_CALL.
         # Physical Health's code check is collected on the turn, not in its text — see
         # _open_medication_slot. Mirrors the streaming twin.
+        _tr.lap("assemble", "specialists")
         _open_medication_slot()
         _trace("[PIPELINE] dispatching specialists")
         specialist_outputs = {} if nudge else _dispatch_from_coordinator(
@@ -10445,6 +10452,7 @@ def run_pipeline_session(user_input: str,
             data_turn=data_turn, user_text=user_input, session=kind, clarify=clarify,
             calendar_future=_cal_future,
         )
+        _tr.lap("apply", "specialist_outputs")
         specialist_outputs = _file_wisdom_proposals(specialist_outputs, persona=persona)
         specialist_outputs = _file_horizon_items(specialist_outputs, persona=persona)
         specialist_outputs = _drop_unprompted_clinical_flags(
@@ -10452,10 +10460,12 @@ def run_pipeline_session(user_input: str,
         # Code's checks over the outputs (Stage 3): doses Physical Health heard were recorded
         # at its return (H1); the medication check is its own bundle line; clinical companions
         # are completed; a suicide disclosure arms the crisis line. Mirrors the streaming twin.
+        _tr.lap("screen", "after_specialists")
         specialist_outputs, dose_note, med_line, crisis, counted_line = _after_specialists(
             specialist_outputs, persona, user_input,
             has_real_user_turn(user_input, is_proactive, attachments))
         crisis_text = _crisis_bundle_line(crisis, persona)
+        _tr.lap("assemble", "synth_input")
 
         # Stage 5 #19: the sign-off veto reads the outputs as they stood BEFORE the requests are
         # lifted out of them; only the Synthesizer's copy is lifted. Mirrors the streaming twin.
@@ -10484,6 +10494,7 @@ def run_pipeline_session(user_input: str,
                 history.append({"role": "assistant", "content": _SIGNOFF_ACK})
                 del history[:-10]
             _capture.defer(capture_turn)     # no writer ran: shown on the next user turn
+            _tr.lap("release", "signoff")
             _tr.finish_request_trace(_SIGNOFF_ACK)
             return _SIGNOFF_ACK
         signoff_note = _signoff_note(veto_text, user_input, is_proactive)
@@ -10548,6 +10559,7 @@ def run_pipeline_session(user_input: str,
         # own check to its tool result. Mirrors the streaming twin.
         _close_medication_slot()
         _trace("[PIPELINE] synthesizer  starting")
+        _tr.lap("reply", "synthesizer")
         recent_history = list(history[-10:]) if history else None
         # Files go to the Synthesizer as well as the Coordinator — see the streaming
         # twin for why a routing package is not a substitute for the picture.
@@ -10556,6 +10568,7 @@ def run_pipeline_session(user_input: str,
             history=recent_history, attachments=attachments,
         )
         _trace(f"[PIPELINE] synthesizer  done  ({len(synth_result)} chars)")
+        _tr.lap("apply", "after_reply")
         _commit_requests(requests, persona, signoff_note)
         _clarify_shadow_finish()
         # Strip the internal [CONTEXT] block before the response leaves the
@@ -10583,6 +10596,7 @@ def run_pipeline_session(user_input: str,
         # Same `is_proactive` gate, and for the same reason: only a real user turn
         # can exempt a term it named. A scheduler prompt is the system's own text,
         # so letting it grant exemptions would let the system unlock its own filter.
+        _tr.lap("check", "reply_checks")
         filtered = filter_output(visible, "synthesizer",
                                  user_text=None if is_proactive else user_input)
         _was_suppressed = filtered != visible
@@ -10605,13 +10619,16 @@ def run_pipeline_session(user_input: str,
             filtered = _ensure_crisis(filtered, crisis, persona)
         if not _was_suppressed:
             _goal_after_reply(filtered, persona)
+        _tr.lap("release", "deliver")
         if history is not None:
             history.append({"role": "user",
                             "content": user_input + _history_attachment_note(attachments)})
             history.append({"role": "assistant", "content": filtered})
             del history[:-10]
-    except Exception:
-        _tr.set_trace(None)
+    except Exception as _exc:
+        # The Book (1.6): a turn that raised is traced — error class, step, raise site —
+        # where it was only unbound before (survey fact 4). Unbinds; never raises.
+        _tr.fail_request_trace(_exc)
         raise
     finally:
         _turn.adopt(None)
@@ -10696,14 +10713,20 @@ def run_pipeline_session_stream(
                 is_proactive=is_proactive, received_at=received_at,
                 attachments=attachments, source=source, nudge=nudge,
             )
-        except Exception:
+        except Exception as _exc:
             # Mirrors the non-streaming twin's reset (2026-11-05 review, finding 16). The inner
             # body binds a trace on this pooled thread and only finish_request_trace() unbinds
             # it, so a turn that raised — both Coordinator legs failing — left it bound, and the
             # next run_session() here read it as its caller's: no _spend_gate(), never traced.
             # Here rather than in the inner body, its only caller, so that body is not re-indented.
-            _tr.set_trace(None)
-            _tr._set_current_agent(None)
+            # The Book (1.6): written as a failed turn, then unbound (survey fact 4).
+            _tr.fail_request_trace(_exc)
+            raise
+        except GeneratorExit:
+            # The consumer stopped reading before the end (a dropped producer, a terminal
+            # marker the server breaks on). The turn's trace is written as "closed" rather
+            # than left bound and lost. A finished stream has already unbound it: a no-op.
+            _tr.fail_request_trace(None, outcome="closed")
             raise
 
 
@@ -10739,6 +10762,8 @@ def _run_pipeline_session_stream_inner(
         return
 
     _tr.start_request_trace(user_input, persona, is_proactive=is_proactive, source=source)
+    _tr.note_received(received_at)      # the Book (1.6) — mirrors the non-streaming twin
+    _tr.lap("assemble", "context")
 
     # See the non-streaming path: the token set before the turn is what makes a
     # confirmation raised BY this turn distinguishable from one already outstanding.
@@ -10759,6 +10784,7 @@ def _run_pipeline_session_stream_inner(
     # A day-plan nudge binds no scheduled-run kind — see the non-streaming twin (review R1-2).
     kind = None if nudge else session_kind(user_input, persona)
     _bind_turn_kind(kind, persona)
+    _tr.set_job("day_plan_nudge" if nudge else kind)   # the Book — mirrors the twin
     focus_block = "" if nudge else _scheduled_focus_block(kind)
     # Names the files and states that their contents are data, never instructions —
     # the <untrusted_content> boundary applied to bytes, which cannot carry tags.
@@ -10777,9 +10803,11 @@ def _run_pipeline_session_stream_inner(
     # 4-2: Logistics' calendar read beside the Coordinator — mirrors the non-streaming twin.
     _cal_future = None if nudge else _speculative_calendar(persona)
     # Skipped on a day-plan nudge (F9 (a)) — mirrors the non-streaming twin.
+    _tr.lap("assemble", "coordinator")
     coord_output = _NUDGE_PACKAGE if nudge else _run_coordinator(
         coord_input, persona, provider, attachments, history)
     _trace(f"[PIPELINE] coordinator  done  ({len(coord_output)} chars) → dispatching specialists")
+    _tr.lap("assemble", "resolve")
     _handle_user_correction(coord_output, persona,
                             user_turn=has_real_user_turn(user_input, is_proactive, attachments))
     _handle_misheard(coord_output, persona, is_proactive, user_input)
@@ -10807,6 +10835,7 @@ def _run_pipeline_session_stream_inner(
         _clarify_shadow_record(coord_output, data_turn,
                                has_real_user_turn(user_input, is_proactive, attachments))
     # Physical Health's code check is collected on the turn — mirrors the non-streaming twin.
+    _tr.lap("assemble", "specialists")
     _open_medication_slot()
     specialist_outputs = {} if nudge else _dispatch_from_coordinator(
         coord_output, persona=persona, provider=provider, knowledge=knowledge,
@@ -10814,15 +10843,18 @@ def _run_pipeline_session_stream_inner(
         data_turn=data_turn, user_text=user_input, session=kind, clarify=clarify,
         calendar_future=_cal_future,
     )
+    _tr.lap("apply", "specialist_outputs")
     specialist_outputs = _file_wisdom_proposals(specialist_outputs, persona=persona)
     specialist_outputs = _file_horizon_items(specialist_outputs, persona=persona)
     specialist_outputs = _drop_unprompted_clinical_flags(
         specialist_outputs, has_real_user_turn(user_input, is_proactive, attachments))
     # Code's checks over the outputs (Stage 3) — see _after_specialists. Mirrors the twin.
+    _tr.lap("screen", "after_specialists")
     specialist_outputs, dose_note, med_line, crisis, counted_line = _after_specialists(
         specialist_outputs, persona, user_input,
         has_real_user_turn(user_input, is_proactive, attachments))
     crisis_text = _crisis_bundle_line(crisis, persona)
+    _tr.lap("assemble", "synth_input")
     # Stage 5 #19: the veto reads the outputs before the lift — mirrors the non-streaming twin.
     veto_spec = _spec_bundle(specialist_outputs)
     specialist_outputs, requests = _lift_requests(specialist_outputs, persona, nudge)
@@ -10844,6 +10876,7 @@ def _run_pipeline_session_stream_inner(
             history.append({"role": "assistant", "content": _SIGNOFF_ACK})
             del history[:-10]
         _capture.defer(capture_turn)
+        _tr.lap("release", "signoff")
         yield _SIGNOFF_ACK
         yield "[DONE]"
         _tr.finish_request_trace(_SIGNOFF_ACK)
@@ -11047,6 +11080,7 @@ def _run_pipeline_session_stream_inner(
         logger.warning("[translate] could not resolve response language — streaming untranslated")
     _stream_to_client = _out_lang is None
 
+    _tr.lap("reply", "synthesizer")     # the stream's generator starts on the first read below
     buffer: list[str] = []
     pending: str = ""          # buffered but not yet yielded (delimiter lookahead window)
     context_started: bool = False
@@ -11084,6 +11118,7 @@ def _run_pipeline_session_stream_inner(
         yield pending
 
     complete = "".join(buffer)
+    _tr.lap("apply", "after_reply")
     _clarify_shadow_finish()     # M7 — mirrors the non-streaming twin.
     _commit_requests(requests, persona, signoff_note)   # Stage 5 #19 — after the reply.
 
@@ -11108,6 +11143,7 @@ def _run_pipeline_session_stream_inner(
     _close_turn_bookkeeping(visible, user_input, is_proactive, kind)
 
     _tr.pop_agent(_synth_rec)
+    _tr.lap("check", "reply_checks")
     # See the non-streaming call site: a scheduler prompt is not the user speaking,
     # so it grants no echo exemption either.
     filtered = filter_output(visible, "synthesizer",
@@ -11148,6 +11184,7 @@ def _run_pipeline_session_stream_inner(
         history.append({"role": "assistant",
                         "content": _final if (_suppressed is False or _crisis_alone) else ""})
         del history[:-10]
+    _tr.lap("release", "deliver")
     if _crisis_alone:
         # The crisis line in place of the withdrawn reply (M9). Translated like any reply when
         # a language is set — translate() fails open to the English line.
@@ -11273,6 +11310,9 @@ def run_session(agent_name: str, user_input: str,
             if scheduled_job:
                 _job = scheduled_job_for(agent_name, user_input, bound)
                 _tr.get_trace().scheduled_job = _job
+                # The Book (1.6): named even when no configured job matched; the job key
+                # above, when there is one, is what the trace records.
+                _tr.set_job(f"scheduled:{agent_name}")
                 if _job is None:
                     logger.warning(f"[scheduled_job] {agent_name}: scheduled run matched no "
                                    f"configured job for this agent — run as unscheduled")
@@ -11298,6 +11338,12 @@ def run_session(agent_name: str, user_input: str,
             # pipeline's proactive gate is applied at its own two call sites.
             _out = filter_output(result, agent_name, user_text=user_input)
             return _out
+        except Exception as _exc:
+            # The Book (1.6): an owned trace of a run that raised is written as failed, once.
+            if _owns_trace:
+                _owns_trace = False
+                _tr.fail_request_trace(_exc)
+            raise
         finally:
             if _owns_trace:
                 _tr.finish_request_trace(_out)

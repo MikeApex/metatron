@@ -449,10 +449,7 @@ def _not_yet_days(persona: str, ids: set[str], since: date) -> set[date]:
     import json
     D, O = _D(), _O()
     out: set[date] = set()
-    try:
-        lines = D._log_path(persona).read_text().splitlines()
-    except OSError:
-        return out
+    lines = D.read_log_lines(persona)
     for line in lines[-5000:]:
         if '"remind_requested"' not in line:
             continue

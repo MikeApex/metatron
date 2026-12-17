@@ -418,11 +418,9 @@ def ledger_signals(persona: str, day: date, st: dict) -> list[dict]:
                       and _day(h.get("at")) == day and h.get("costs_source") == "stated")
     replans = 0
     try:
-        log = _D()._log_path(persona)
-        if log.exists():
-            for line in log.read_text(encoding="utf-8").splitlines():
-                if f'"{key}' in line and '"reshuffle_requested"' in line:
-                    replans += 1
+        for line in _D().read_log_lines(persona):
+            if f'"{key}' in line and '"reshuffle_requested"' in line:
+                replans += 1
     except Exception:  # noqa: BLE001
         pass
     rows.append({**base, "kind": "overrides", "grade_corrections": corrections,
@@ -560,8 +558,8 @@ def has_weekly_review(persona: str | None) -> bool:
     except Exception:  # noqa: BLE001 — unreadable: assume one exists (never offer twice)
         return True
     try:
-        path = persona_data_dir(persona) / "schedules.yaml"
-        data = yaml.safe_load(path.read_text()) if path.exists() else {}
+        from tools.schedule import read_schedules
+        data = read_schedules(persona, strict=True)
         return any(isinstance(v, dict) and v.get("session") == "weekly_review"
                    for v in (data or {}).values())
     except Exception:  # noqa: BLE001

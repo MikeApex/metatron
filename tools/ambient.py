@@ -17,18 +17,14 @@ from datetime import datetime
 from pathlib import Path
 
 import requests
-import yaml
 
 _ROOT = Path(__file__).parent.parent
-from core.persona import persona_config_dir, persona_data_dir
+from core.persona import persona_data_dir
 
 
 def _ambient_path() -> Path:
     return persona_data_dir() / "ambient_context.json"
 
-
-def _profile_path() -> Path:
-    return persona_config_dir() / "profile.yaml"
 
 _MARKET_SYMBOLS = ["^GSPC", "^FTSE", "^GDAXI", "^N225", "^HSI", "GC=F", "CL=F"]
 _MARKET_NAMES = {
@@ -43,13 +39,8 @@ _MARKET_NAMES = {
 
 
 def _read_profile() -> dict:
-    path = _profile_path()
-    if path.exists():
-        try:
-            return yaml.safe_load(path.read_text()) or {}
-        except Exception:
-            pass
-    return {}
+    from tools.profile import load_profile_dict
+    return load_profile_dict()
 
 
 def _get_timezone() -> str | None:

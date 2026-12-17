@@ -100,6 +100,51 @@ _BACKENDS = {"model": _translate_vertex}
 _BACKEND = "model"
 
 
+def _metered(text: str, language: str) -> str:
+    """Run the backend as the `translator` agent, so its call is metered and traced.
+
+    Mark 3 plan 1.6 / survey fact 5: translation was unmetered. Every provider loop records a
+    call's tokens on the RUNNING agent's trace record, and that record is the one route to the
+    spend meter (core/trace.py record_turn_tokens -> core/spend_guard.record_tokens). Nothing
+    was pushed for a translation, so its tokens reached neither the spend guard nor the Book.
+    Pushed with no model: the provider loop names the model it actually called
+    (orchestrator._note_model_called) before it records tokens, so the price is the real one.
+
+    Inside a turn (the streamed path) the agent joins that turn's trace. Outside one (the
+    blocking path translates after its trace is written, by design — see the call site) it owns
+    a small trace of its own for the bound user, `source="translate"` and proactive so session
+    counts do not read it as a user turn; it carries the same journal id, since the caller's
+    origin is still bound. The record keeps tokens, never the translated text. The bookkeeping
+    never fails a translation."""
+    from core import trace as _tr
+
+    owned = rec = None
+    try:
+        if _tr.get_trace() is None:
+            from core.persona import current_persona
+            persona = current_persona()
+            if persona:
+                owned = _tr.start_request_trace("translation", persona, is_proactive=True,
+                                                source="translate")
+        rec = _tr.push_agent("translator", "gemini" if _BACKEND == "model" else _BACKEND, "")
+    except Exception:  # noqa: BLE001
+        logger.warning("[translate] could not open the translation's trace record", exc_info=True)
+    try:
+        return _BACKENDS[_BACKEND](text, language)
+    finally:
+        try:
+            if rec is not None:
+                # Tokens only: traces stay English (module docstring), so the translated text
+                # the loop put on the record is dropped from it.
+                for turn in rec.turns:
+                    turn.output_text = turn.thinking_text = ""
+                _tr.pop_agent(rec)
+            if owned is not None:
+                _tr.finish_request_trace("")
+        except Exception:  # noqa: BLE001
+            logger.warning("[translate] could not close the translation's trace", exc_info=True)
+
+
 def translate(text: str, language_code: str, language_name: str) -> str:
     """
     Translate `text` into the named language. Returns `text` unchanged on any failure.
@@ -124,7 +169,7 @@ def translate(text: str, language_code: str, language_name: str) -> str:
         return text
 
     try:
-        out = _BACKENDS[_BACKEND](text, language_name)
+        out = _metered(text, language_name)
     except Exception as exc:
         logger.warning("[translate] failed (%s: %s) — delivering untranslated", type(exc).__name__, exc)
         return text
@@ -149,18 +194,10 @@ def response_language(persona: str | None = None) -> tuple[str, str] | None:
     English: an unset profile leaves the pipeline untouched, so a deployment that has never
     heard of this feature behaves exactly as it did before.
     """
-    import yaml as _yaml
-
-    from core.persona import persona_config_dir
     from tools.profile import language_name as _name
+    from tools.profile import load_profile_dict
 
-    path = persona_config_dir(persona) / "profile.yaml"
-    if not path.exists():
-        return None
-    try:
-        profile = _yaml.safe_load(path.read_text()) or {}
-    except Exception:
-        return None
+    profile = load_profile_dict(persona)
 
     code = (profile.get("output_language") or "").strip()
     if not code:
