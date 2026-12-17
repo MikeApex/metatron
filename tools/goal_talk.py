@@ -936,9 +936,8 @@ def _practices(persona: str, goal_id: str) -> list[str]:
 def _their_week(persona: str) -> list[str]:
     lines = []
     try:
-        from tools.baselines import _aspirational_path
-        p = _aspirational_path(persona)
-        ab = json.loads(p.read_text()) if p.exists() else {}
+        from tools.baselines import read_aspirational
+        ab = read_aspirational(persona, strict=True)
         for k, label in (("good_week", "a good week, in their words"),
                          ("hard_week", "a hard week")):
             if ab.get(k):

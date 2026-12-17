@@ -64,15 +64,8 @@ _FREE_TEXT_BANDS = (("wellbeing", "mood"), ("wellbeing", "intensity"), ("health"
 
 def data_span(persona: str | None = None) -> tuple[date, date] | None:
     """(first, last) log date on file, or None when there is no log."""
-    from core.persona import persona_data_dir
-    logs = persona_data_dir(persona) / "logs"
-    days: list[date] = []
-    if logs.is_dir():
-        for f in logs.glob("*.json"):
-            try:
-                days.append(date.fromisoformat(f.stem))
-            except ValueError:
-                continue
+    from tools.logger import list_log_days
+    days: list[date] = [date.fromisoformat(d) for d in list_log_days(persona)]
     return (min(days), max(days)) if days else None
 
 

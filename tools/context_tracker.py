@@ -1072,20 +1072,11 @@ def _context_fingerprint(data: dict) -> str:
     }
     stamps: list[str] = []
     try:
-        root = persona_data_dir()
+        from tools.diarist import journal_file_stamps
+        from tools.logger import log_file_stamps
         cutoff = date.today() - timedelta(days=5)
-        for sub in ("logs", "journal"):
-            d = root / sub
-            if not d.is_dir():
-                continue
-            for f in sorted(d.iterdir()):
-                try:
-                    st = f.stat()
-                    if date.fromtimestamp(st.st_mtime) < cutoff:
-                        continue
-                    stamps.append(f"{sub}/{f.name}:{st.st_size}:{int(st.st_mtime)}")
-                except OSError:
-                    continue
+        stamps += log_file_stamps(cutoff)
+        stamps += journal_file_stamps(cutoff)
     except Exception as exc:      # a fingerprint must never break a response
         logger.warning(f"[context_tracker] fingerprint file scan skipped: {exc}")
     material["files"] = stamps
