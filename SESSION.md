@@ -1,18 +1,17 @@
 # Session Primer — Personal AI Life Manager
 
-*Updated: 2026-12-17 (log § 12-17 first). **The save-point window (W2, walkthrough) ran
-12-16 23:58 – 12-17 00:17 UTC:** copy `backups/savepoint/savepoint-pre-mirror-2026-12-16.tgz`,
-tag `savepoint-pre-mirror-2026-12-16` → `0572f01`, deployed (VM `0572f01`), v2 consent registered
-for both users, **the input journal live** (six channels counted). **Owed before W2 closes:**
-WhatsApp and location inputs (Mike, 12-17), the mail entry after 07:00, the second user's first
-message — then re-run the counts and mark W2 and step 0 done. Read for Mike:
-[save-point document](docs/save_point_pre_mirror_2026-12-16.md). **D68: phase 1's unattended
-items run ahead of the reset.** Merged: the test suite (**2,949 passed, 0 failed**) and the
-backup snapshot (the Mac's next daily pull is its first real run — watch it). **Overnight,
-unmerged:** 1.2's bypass routing (owner accessors, then three call-site workers) and 1.6 the Book,
-in worktrees; 1.9's three playbook drafts in `archive/plans/` (open questions inside); then a Fable
-check and reconcile (Mike). **Pending Mike:** the schema sitting's form (C5; leaning Fable's);
-16 other hours decisions on their rows. **AGENT LAYER FROZEN.** Plan, D47–68:
+*Updated: 2026-12-17 (log § 12-17 first and second). **The save-point window (W2, walkthrough)
+ran 12-16 23:58 – 12-17 00:17 UTC** (tag `savepoint-pre-mirror-2026-12-16` → `0572f01`, VM
+`0572f01`, the input journal live, v2 consent for both users). **Owed before W2 closes:** WhatsApp
+and location inputs (Mike), the second user's first message; mail passed. Read for Mike: the
+corrected [save-point document](docs/save_point_pre_mirror_2026-12-16.md). **D68: Phase 1's
+schema-free work ran overnight** on branch `mark3-phase1-overnight` (pushed, **not merged**, not
+deployed; 2,991 passed): 1.2's bypass routing and 1.6 the Book, both Fable-reviewed and
+reconciled. On `main`: backup fixes (proven by a real pull), suite fixes (29 tests that could not
+fail now can), 1.9's three playbook drafts, reconciled. **Decisions for Mike:** merge the branch;
+the spend-guard day argument (Red, before 01-01); the goal talk's crisis behaviour until phase 6;
+the event-lead-time window; the schema sitting's form (C5; leaning Fable's); 16 other hours
+decisions on their rows. **AGENT LAYER FROZEN.** Plan, D47–68:
 [mark3_plan](archive/plans/mark3_plan_2026-12-14.md). Caps $150/$225.*
 
 **Owed — close-outs only (Mike, 12-11):**
