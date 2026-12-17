@@ -1,6 +1,6 @@
 """
 scripts/mark3_replay/common.py — shared paths, prices and the spend ledger for the
-Mark 3 pre-0 replay test (plan § 3; archive/plans/mark3_plan_2026-12-14.md).
+Mark 3 pre-0 replay test (plan § 3; docs/mark3/mark3_plan_2026-12-14.md).
 
 DATA NEVER LIVES IN THE REPO. Every real message, reply, judge note and Mike's blind pack
 goes under backups/mark3_replay/, which is git-ignored (`backups/` in .gitignore). D57.

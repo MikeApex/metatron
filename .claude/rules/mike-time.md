@@ -1,14 +1,12 @@
 ---
 paths:
-  - "archive/plans/**"
-  - "archive/handoffs/**"
   - "docs/mark3/**"
 ---
 
 # Mike's time — screen it before it is scheduled
 
-Written 2026-12-16 (D65). **The paths above move at the reset:** `archive/` is removed in reset
-step 5, so reset step 1's path update must re-point them, or this rule goes dead the same day.
+Written 2026-12-16 (D65). **The paths above moved at the reset (12-17):** `archive/` was removed in reset
+step 5, and Mark 3's plans and prompts now live under `docs/mark3/`.
 
 **Why this exists.** The Mark 3 plan scheduled two hours of Mike's time to mark a blind 40 (W1).
 The walkthrough prompt named four decisions beside it and even wrote that the worst case "has

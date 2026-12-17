@@ -12,15 +12,15 @@ Relocated from `CLAUDE.md` on 2026-08-14, in full.
 exactly** (D3, Mike, 2026-11-23 — amending the founding "`config/` is the product; a code change for
 behaviour is a design failure"). Why: a model asked to count, look up or check what code already
 knows does it less reliably and pays a model turn for it — the 11-23 sweep found ~25 such rules
-(`archive/plans/agent_instructions_to_code_sweep_2026-11-23.md`). What to value, notice and say
+(`mark1-records-2026-12-17:archive/plans/agent_instructions_to_code_sweep_2026-11-23.md`). What to value, notice and say
 stays in `config/`; a change to *that* still means editing config, not code.
 
 **`core/orchestrator.py` carries active ownership and refactor plans** (the A8 module-split work)
-tracked in `ROADMAP.md`. Check whether a pending refactor will relocate the code being touched
+tracked in Mark 1's `ROADMAP.md` (under the tag `mark1-records-2026-12-17`; Mark 3's plan is `docs/mark3/mark3_plan_2026-12-14.md`). Check whether a pending refactor will relocate the code being touched
 before adding to it.
 
 **Domains with named hard-fail criteria** — Finance arithmetic accuracy, Mental Wellbeing clinical
-flag firing — have a designated test/validation path in `ROADMAP.md` or `tests/`. New tooling in
+flag firing — have a designated test/validation path in `tests/` (and, for Mark 3, the plan's two hard-fail checks). New tooling in
 those domains goes through that path, not around it.
 
 → Adding a module, the tool schema pattern, model-ID maintenance: `docs/CONVENTIONS.md`.

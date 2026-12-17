@@ -37,7 +37,7 @@ yet and is read from Part A's stakes. It also says whether v2 would have reshuff
 VM ONLY, DEVELOPER ONLY. It prints to the terminal and WRITES NOTHING — no file, no model call.
 CONSENT, ENFORCED HERE IN CODE: a persona is read only with a current `base_configuration`
 record (core/consent.py) — the sign-up consent whose text says the developer can read what the
-user tells Metatron (ROADMAP.md § Section 0). No developer special case.
+user tells Metatron (docs/binding_privacy_ruling.md). No developer special case.
 """
 from __future__ import annotations
 

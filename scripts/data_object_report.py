@@ -15,7 +15,7 @@ output, no model call. Run it over SSH:
 
 CONSENT, ENFORCED HERE IN CODE: a user is read only with a current `base_configuration` record
 in `data/personas/{p}/consents.json` — the sign-up consent whose text says Mike, as developer,
-can read what they tell Metatron (ROADMAP.md § Section 0). Anyone without it is named as
+can read what they tell Metatron (docs/binding_privacy_ruling.md). Anyone without it is named as
 excluded and nothing of theirs is read. No developer special case: `mike` is covered by the same
 record (seeded with `scripts/accounts.py seed-consent`).
 

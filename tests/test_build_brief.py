@@ -39,7 +39,7 @@ suite = Suite("build brief")
 check = suite.check
 
 REVIEWS = sorted(
-    (ROOT / "archive" / "plans").glob("adversarial_review_build_command_*.md"))
+    (ROOT / "tests" / "fixtures" / "build").glob("adversarial_review_build_command_*.md"))
 
 
 def _round(n: int) -> str:

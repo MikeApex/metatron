@@ -36,7 +36,7 @@ grace logic built on 2026-08-15. Clinical flag tokens (`MUST_SURFACE`, `CLINICAL
 would likewise be corrupted by translation, and they have named hard-fail criteria.
 
 WHY A MODEL ON THE EXISTING PATH RATHER THAN A TRANSLATION API: privacy, not quality. The
-Synthesizer's response is the most personal text the system produces. `ROADMAP.md` § Section 0's
+Synthesizer's response is the most personal text the system produces. `docs/binding_privacy_ruling.md`'s
 2026-08-09 clarification pre-clears **new sensitive paths of the same shape** on the ZDR Vertex
 VM without a separate ruling — a model call on the path already in use is exactly that. Google
 Cloud Translation is a *different product* under different terms (it does not store or train on

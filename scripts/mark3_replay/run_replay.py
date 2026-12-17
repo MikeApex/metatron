@@ -36,7 +36,7 @@ from common import DATA, MODELS, PULL, ROOT, append_jsonl, check_budget, read_js
 load_dotenv(ROOT / ".env")
 
 SYSTEM = (
-    (ROOT / "archive" / "plans" / "constitution_mark3_applied_2026-12-14.md").read_text()
+    (ROOT / "docs" / "mark3" / "mark3_constitution_applied_2026-12-14.md").read_text()
     + "\n\n---\n\n"
     + (Path(__file__).parent / "mirror_light_draft.md").read_text()
 )

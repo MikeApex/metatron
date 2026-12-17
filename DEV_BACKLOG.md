@@ -128,7 +128,7 @@ back-tagging the rest is `[DB-0815-10]`.
 - **[needs building]** Create an informational primer for agents containing user biographical data so tools and agents do not resolve places or context outside the user's home location in Greenwich, London.  ×2  
   `2026-12-01T21:44:04.407136Z`
 - **[bug]** First interview: the interviewer sent blank replies on 3 of 6 turns, then a raw JSON confirmation instead of a reply — so a new user sees an empty message and their answers go unsaved until a later turn catches up. Raised by Mike, 2026-12-11 (filed from the live check of the progress tracker, `522d195`; log § 12-11 second). Seen on the Mac only, cloud routing, a throwaway persona: replies 3–5 (`models/gemini-3.8-flash`) each spent 28–77 s and 120–379 output tokens, yet the trace holds no text, no tool call and an empty finish reason — the stream ended without either, so the answer was lost in reading it back (streaming loop around `core/orchestrator.py:5340`), not refused. Reply 6 then ran 372 s and ~117k input tokens over several rounds, did every missed save, and returned the `write_contact` PENDING_CONFIRMATION JSON as the reply text. Possibly kin to the machine log's "reply reached the 4-round tool limit". **Open question first: does it happen on the VM?** Close test: after deploy, five turns of a first interview on a test account in the app — no blank reply, no JSON, and turn 5 opens with the progress line. Code fix, outside the 12-11 agent-layer freeze. Test script: scratchpad `live_progress_test.py` (temp persona, real model, ≈ $0.25 a run).
-- **[discussion]** Define Metatron's ideal customer profiles (ICPs) in a fresh chat — pre-alpha is personal use and alpha or soft alpha is friends and family; beyond that the ICPs need research and definition. The ICP does not set design priorities (the design is for the big picture) but may set the order of build-out. Not a blocker. Raised by Mike in the Mark 3 architecture discussion, 2026-12-14; recorded in `archive/plans/metatron_flow_chart_2026-12-13.md` § 10 and in its research list (§ 11, topic 13).
+- **[discussion]** Define Metatron's ideal customer profiles (ICPs) in a fresh chat — pre-alpha is personal use and alpha or soft alpha is friends and family; beyond that the ICPs need research and definition. The ICP does not set design priorities (the design is for the big picture) but may set the order of build-out. Not a blocker. Raised by Mike in the Mark 3 architecture discussion, 2026-12-14; recorded in `docs/mark3/mark3_metatron_flow_chart_2026-12-13.md` § 10 and in its research list (§ 11, topic 13).
 ## Now
 
 **Ranked — position is priority.** Capped at ~10, so something enters by displacing something.
@@ -439,7 +439,7 @@ the condition has not arrived, push the date rather than closing the item.
   **2026-12-04 run (after `c6ebc9f`): `gemini-4-hydrogen`, `-neon`, `-carbon`, `-argon` all live
   on `global`.** The 12-01 "nothing newer" was blind: Gemini 4 uses named tiers, which the check
   discarded as `"other"` until `c6ebc9f`. **Mike, 12-04: models stay as they are**; Hydrogen is
-  evaluated in the before-Alpha re-run, now January with `[DB-1210-01]` (ROADMAP § 0; figures log § 12-04).
+  evaluated in the before-Alpha re-run, now January with `[DB-1210-01]` (docs/binding_privacy_ruling.md; figures log § 12-04).
   **2026-12-01 run: nothing newer callable on `global`** (23 considered, 16 in the SKU
   catalogue, 0 probed) — **wrong, see 12-04.** Date pushed a week.
   **2026-10-24 run: nothing newer callable on `global`** — 23 ids considered (walk includes
@@ -549,7 +549,7 @@ the condition has not arrived, push the date rather than closing the item.
     `spend_guard.yaml` pricing entry, and a check against the implicit-cache floor of
     4,096 tokens.
   - **Cost only (Mike, 2026-12-11).** The before-Alpha safety re-run it was paired with is
-    dropped: it tests specialists the architecture redesign replaces (ROADMAP § 0). What is left
+    dropped: it tests specialists the architecture redesign replaces (docs/binding_privacy_ruling.md). What is left
     is the interim system's model choice once 3.8 Flash's price doubles.
 
 ### Decisions — each needs one answer from Mike, not effort
@@ -1195,7 +1195,7 @@ with a date.** Nothing new joins this group open-ended.*
   writes with a `verified` marker and an unconfirmed one **writes nothing at all**.
   **The privacy ruling, and why this item does not wait on it — Mike, 2026-08-26.**
   Sending a named private individual to a research path is **not** decontextualized dispatch, so
-  it sits against `ROADMAP.md` § Section 0 rather than comfortably inside it. It was blocked on
+  it sits against `docs/binding_privacy_ruling.md` rather than comfortably inside it. It was blocked on
   that question from 2026-08-22. **Mike has now given it a pass to build despite that**, in the
   same breath as ruling that the `mike` persona keeps running on Vertex after Google refused the
   abuse-monitoring opt-out: *"Google calendar already has my plans, and Google has my email

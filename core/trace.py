@@ -329,7 +329,7 @@ def set_job(job: str | None) -> None:
 # ---------------------------------------------------------------------------
 #
 # STEPS — how Mark 1's pipeline maps onto the design's step names
-# (archive/plans/metatron_flow_chart_2026-12-13.md § 9). Both twins in core/orchestrator.py
+# (docs/mark3/mark3_metatron_flow_chart_2026-12-13.md § 9). Both twins in core/orchestrator.py
 # lap at the same boundaries, so a streamed and a blocking turn read the same:
 #
 #   receive/queue               arrival to pipeline start (the server's received_at)
@@ -371,7 +371,7 @@ def _close_lap(t: RequestTrace, now: float) -> None:
 def lap(step: str, part: str = "") -> None:
     """Close the step open now and open `step` — a lap timer, so a pipeline marks each
     boundary with one line and nothing is re-indented. `step` is a step name from
-    archive/plans/metatron_flow_chart_2026-12-13.md § 9; `part` names the Mark 1 piece inside
+    docs/mark3/mark3_metatron_flow_chart_2026-12-13.md § 9; `part` names the Mark 1 piece inside
     it. The open step closes at finish or failure. Never raises: timing never fails a turn."""
     t = get_trace()
     if t is None:

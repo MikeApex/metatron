@@ -13,14 +13,14 @@ Fable-reviewed and reconciled; 2,992 passed) — **do not deploy `main` until th
 the merge; the spend guard prices a day at its own rates (Red, `b33209f`); the goal talk keeps
 today's crisis behaviour to phase 6; social protocols' sweep sees events 3 months out. Read for
 Mike: the corrected [save-point document](docs/save_point_pre_mirror_2026-12-16.md). **AGENT
-LAYER FROZEN.** Plan, D47–68: [mark3_plan](archive/plans/mark3_plan_2026-12-14.md). Caps $150/$225.*
+LAYER FROZEN.** Plan, D47–68: [mark3_plan](docs/mark3/mark3_plan_2026-12-14.md). Caps $150/$225.*
 
 **Owed — close-outs only (Mike, 12-11):**
 1. **VM Python upgrade** (step 0 now closed) before phase 1 deploys (plan § 5 step 3; hours
    decision C16 first). **Iva's answers to her two setup questions (asked 12-15 20:45)**: read on
    the VM (log § 12-15 third).
 2. **Everything else live (WhatsApp, back-burnered: see Current state) — the 01-01 price check `[DB-0901-02]`, the 12-31 ranking review, the
-   items held under the freeze — is in [plan § 5 step 3](archive/plans/mark3_plan_2026-12-14.md)'s
+   items held under the freeze — is in [plan § 5 step 3](docs/mark3/mark3_plan_2026-12-14.md)'s
    proposed carried and closed list**, for Mike to confirm at the reset.
 
 *Non-Metatron, paused 11-18: the Founder's Associate hiring brief (`archive/plans/founders_associate_*_2026-11-18.md`).*
@@ -41,7 +41,7 @@ the homes each paragraph was already pointing at.
 | Settled | Where the reasoning is |
 |---|---|
 | **Mark 2 is ENDED; Mark 1 continues and takes new features** (Mike, 11-18). The 09-02 "Mark 1 bugfix-only" freeze and every "deferred/folded into Mark 2" are void. Items that were parked there — calendar guest management (OAuth), the Darwin key `[DB-0818-04]`, A7 checks 10/12, A8, the Goals Interviewer overhaul — need a Mark 1 home; none waits on Mark 2 | banner on `archive/plans/mark2_endeavour_plan_2026-09-02.md` |
-| **A4 safety testing SUSPENDED** (before-Alpha is the only clock) and **ZDR refused** | `ROADMAP.md` § Section 0 — both, in full |
+| **A4 safety testing SUSPENDED** (before-Alpha is the only clock) and **ZDR refused** | `docs/binding_privacy_ruling.md` — both, in full |
 | **The intake extractor is parked permanently** (priced out, not disproven); teaching `rules:` tops out at 11/33 because **a sender is not a category** (Mike). Successor `[DB-0905-01]` reads correspondence **as code, never a model judgement** | `DEV_BACKLOG.md` `[DB-0905-01]` · `archive/backlog_closed_2026-09.md`. **Do not re-derive** |
 | **No off-machine backup** — Mike declined a date twice. A recorded acceptance of a named risk, not an unfiled worry; **do not re-raise** | this line is the record. `VERTEX_CACHE_DISABLED` ON on the Mac since 09-05 (net **+$0.94**/14d) |
 | **Two items closed 09-05 as "skip, no backlog item"** — the calendar occurrence-vs-series gap, and the 2:44 check-in's conduct. **Do not file them** | `archive/log/2026-09-05-06-horizon-gate-and-two-guards-that-lied.md` |
@@ -95,8 +95,8 @@ which model runs which kind of session** (plan in Opus, review in Fable, build i
 ### In progress / next
 
 **MARK 3 (TWIN) — DESIGNED, PLANNED, COLD-CHECKED AND RECONCILED 12-14
-([plan](archive/plans/mark3_plan_2026-12-14.md), [findings](archive/plans/mark3_plan_cold_check_2026-12-14_fable-5-2.md),
-[reconcile](archive/plans/mark3_plan_reconcile_2026-12-14.md), [re-review reconcile](archive/plans/mark3_plan_rereview_reconcile_2026-12-14.md)).
+([plan](docs/mark3/mark3_plan_2026-12-14.md), [findings](docs/mark3/mark3_plan_cold_check_2026-12-14_fable-5-2.md),
+[reconcile](docs/mark3/mark3_plan_reconcile_2026-12-14.md), [re-review reconcile](docs/mark3/mark3_plan_rereview_reconcile_2026-12-14.md)).
 The agent layer stays FROZEN until Mike's go; no Mark 1 agent file is edited before phase 4.** The
 Coordinator, the subject specialists, the Synthesizer and Build are replaced by Mirror, Sibling,
 units of capability and Builder, migrated in place; the code and data layer stays and moves into
@@ -104,8 +104,8 @@ one database per user. Until the plan: no edits to `config/agents/*.md`,
 `config/modules/routing*.yaml`, the Synthesizer's injected modules, or Build. Everything below that
 tracks the old roadmap (A7, A8, A9, Mark 1 gates) is held for the reset to decide — the Finance
 quick-tier and A7 check 9 rulings lapse there unless Mike says otherwise. Design:
-[metatron_flow_chart_2026-12-13.md](archive/plans/metatron_flow_chart_2026-12-13.md); intent:
-[metatron_intent_architecture_discussion_2026-12-11.md](archive/plans/metatron_intent_architecture_discussion_2026-12-11.md);
+[mark3_metatron_flow_chart_2026-12-13.md](docs/mark3/mark3_metatron_flow_chart_2026-12-13.md); intent:
+[mark3_metatron_intent_architecture_discussion_2026-12-11.md](docs/mark3/mark3_metatron_intent_architecture_discussion_2026-12-11.md);
 literature: [docs/research/](docs/research/README.md). **Social protocols** (thank-yous, gifts, occasions, invitations) are unmet; an early unit on the new
 foundation (Mike, log § 12-14 first), carried in the plan prompt. **ICP chat** — in the Inbox, not
 a blocker.
@@ -124,14 +124,14 @@ day's plan; native push (Firebase project `metatron-push`) with Done / Not yet /
 log §§ 10-27, 10-29.
 
 **WHATSAPP INPUT — ON for `mike` since 12-15 (4 chats, live and backup); off for Iva, who has no in-app
-`whatsapp` consent text yet; walkthrough closed 12-16; BACK-BURNERED.** The nightly job doesn't start on its own and "should have come up" can't be used: one fix session, carried in [plan § 5 step 3](archive/plans/mark3_plan_2026-12-14.md).
+`whatsapp` consent text yet; walkthrough closed 12-16; BACK-BURNERED.** The nightly job doesn't start on its own and "should have come up" can't be used: one fix session, carried in [plan § 5 step 3](docs/mark3/mark3_plan_2026-12-14.md).
 Log §§ 11-23 eighth, 11-25 second, 12-16 first. Revert: `whatsapp: false` in `mike`'s `intake.yaml` on the VM. **Clean room still binds:** no transcripts; WhatsApp log entries
 only 10-30-02 and fragments titled "clean-room"; never the other phrase in a clean-room fragment's
 first heading (the write-time briefing fails closed).
 
 **BUILD — STOPPED; becomes Builder in Mark 3** (D41–42). Everything about it, including the
 uncommitted Inquiry rewrite, the four 09-24 patches and `omitClaudeMd` being ignored below
-2.1.271, is in the [lessons file](archive/plans/mark3_builder_lessons_from_build_2026-12-14.md)
+2.1.271, is in the [lessons file](docs/mark3/mark3_builder_lessons_from_build_2026-12-14.md)
 and plan § 4 W2 row 0 (committed before step 0).
 
 ---

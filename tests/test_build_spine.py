@@ -217,7 +217,7 @@ def _():
 
 @check("the verbatim reference transcript is on disk beside the fixture")
 def _():
-    reference = ROOT / "archive" / "plans" / "inquiry_reference_rsvp_2026-09-17.md"
+    reference = ROOT / "tests" / "fixtures" / "build" / "inquiry_reference_rsvp_2026-09-17.md"
     assert reference.exists(), f"{reference} is missing"
     body = reference.read_text(encoding="utf-8")
     assert "I built a filter, not a compass" in body, (

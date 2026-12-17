@@ -505,7 +505,7 @@ def account_personas(server: str) -> list[str]:
     `approved` status). [] on any failure, so an unreachable store degrades to Mike's own events
     rather than to none. Their quality events are read with Mike's, because a problem a second
     user hits is as much the backlog's as one he hits (her data carries his clearances on every
-    developer channel — ROADMAP.md § 0, amendment 2026-11-18).
+    developer channel — docs/binding_privacy_ruling.md, amendment 2026-11-18).
     """
     payload = _get_json(server, "/monitor/accounts")
     rows = payload.get("accounts") if payload else None

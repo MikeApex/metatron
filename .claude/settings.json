@@ -131,7 +131,7 @@
       "WebFetch/WebSearch are denied alongside it for one reason only: both are outbound,",
       "and a query is content. Nothing in this project's build loop needs either.",
       "",
-      "To produce a shareable document, write a FILE -- archive/plans/ is the convention.",
+      "To produce a shareable document, write a FILE -- docs/mark3/ is the convention.",
       "Lift this deliberately and per-occasion if Mike ever wants a page published; do not",
       "lift it to make a task more convenient."
     ]

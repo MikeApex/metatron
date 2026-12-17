@@ -1,7 +1,6 @@
 ---
 paths:
   - "SESSION.md"
-  - "ROADMAP.md"
   - "DEV_BACKLOG.md"
   - "CODEBASE_INDEX.md"
   - "CLAUDE.md"
@@ -29,7 +28,7 @@ and no rule about ownership — `SESSION.md` had reached 775 lines, 80% of it hi
 | `SESSION.md` | **current state only** | **replaced** | `/metatron-code` |
 | `DEV_BACKLOG.md` | **Metatron** work outside the roadmap, in priority order | `## Inbox`/`## Machine log` machine-written, rest curated — ritual in `/backlog` | **on demand** — synced every session, read only when working the backlog |
 | `ROADMAP.md` | **live** tracks, phase gates, freezes — abridged | edited | `/metatron-code` |
-| `archive/plans/phase5_to_future_roadmap_2026-06-10.md` | the full plan — completed tracks, Phase 6B/7 detail | **never edited — it is dated and static** | never — read when `ROADMAP.md` says it does not carry your area |
+| `mark1-records-2026-12-17:archive/plans/phase5_to_future_roadmap_2026-06-10.md` | the full plan — completed tracks, Phase 6B/7 detail | **never edited — it is dated and static** | never — read when `ROADMAP.md` says it does not carry your area |
 | `docs/WORKFLOW.md` | which command to fire, when, and what it costs | edited | never — read when unsure which ritual applies |
 | `docs/CONVENTIONS.md` | phase review/testing, file naming, **adding a module, the tool pattern, model-ID maintenance** | edited | never — read when doing one of those |
 | `docs/INFRASTRUCTURE.md` | **all** deploy/VM/Vertex/Tailscale/systemd/billing/env/APK detail, outage runbooks | edited | never — consult when deploying or recovering |

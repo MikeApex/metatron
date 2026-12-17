@@ -1,7 +1,7 @@
 """
 tools/input_journal.py — the input journal: everything a user puts into Metatron, append-only.
 
-Plan: archive/plans/mark3_plan_2026-12-14.md § 4 "Build first" (D19, D47, D57, D58; RS4 in
+Plan: docs/mark3/mark3_plan_2026-12-14.md § 4 "Build first" (D19, D47, D57, D58; RS4 in
 docs/research/research_data_structure_2026-12-14.md).
 
     data/personas/<p>/input_journal/<YYYY-MM-DD>.jsonl    one entry per line, mode 600

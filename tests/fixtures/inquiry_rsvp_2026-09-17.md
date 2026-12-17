@@ -2,7 +2,7 @@
 
 **Never shipped to a model.** This is a regression fixture. The operating rule the model reads is
 the abstract in `config/agents/build_inquiry.md`; the full conversation is
-`archive/plans/inquiry_reference_rsvp_2026-09-17.md`. Three forms, three jobs, deliberately kept
+`tests/fixtures/build/inquiry_reference_rsvp_2026-09-17.md`. Three forms, three jobs, deliberately kept
 apart (plan § 15).
 
 **Why the verbatim form cannot be discarded in favour of the abstract.** Its evidentiary value is

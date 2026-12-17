@@ -13,7 +13,7 @@ session opens an agent file or a routing file, which is exactly when they apply.
 **The agent layer is FROZEN (Mike, 2026-12-11), pending Mark 3.** No edits to
 `config/agents/*.md`, `config/modules/routing*.yaml`, the Synthesizer's injected modules or
 Build until Mike's go. After it, edits are allowed only where the Mark 3 plan names them
-(`archive/plans/mark3_plan_2026-12-14.md`), and no Mark 1 agent file is edited before phase 4.
+(`docs/mark3/mark3_plan_2026-12-14.md`), and no Mark 1 agent file is edited before phase 4.
 *(History: a freeze was lifted entirely on 2026-08-02 after three sessions in a row worked
 around it by exception (`archive/PROJECT_LOG.md`). The 12-11 freeze supersedes that lift;
 corrected here on 12-16 after the reset preparation found this file still said "lifted".)*

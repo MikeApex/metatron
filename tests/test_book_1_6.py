@@ -1,5 +1,5 @@
 """
-tests/test_book_1_6.py — the Book, Mark 3 plan § 6 row 1.6 (archive/plans/mark3_plan_2026-12-14.md).
+tests/test_book_1_6.py — the Book, Mark 3 plan § 6 row 1.6 (docs/mark3/mark3_plan_2026-12-14.md).
 
 Covered, all offline (the real pipeline twins over tests/support/stage3_fixtures' scripted
 provider, on a temporary persona tree; every model call and the spend meter stubbed):

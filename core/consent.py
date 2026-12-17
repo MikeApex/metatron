@@ -17,7 +17,7 @@ citing his own rulings, written on the VM by `scripts/accounts.py seed-consent` 
 
 Records are appended, never edited in place except to stamp `withdrawn_at`: the history
 of what was agreed, to which text, and when it was withdrawn is the evidence the
-ROADMAP § 0 amendment points at.
+docs/binding_privacy_ruling.md amendment points at.
 
 Stdlib only — `scripts/accounts.py` imports this on the VM.
 """

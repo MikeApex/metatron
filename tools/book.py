@@ -2,7 +2,7 @@
 tools/book.py — the Book's read side: cost per user per day, step timings, failed turns and
 the disk-use line, read from what core/trace.py and the input journal already wrote.
 
-Mark 3 plan § 6 row 1.6 (archive/plans/mark3_plan_2026-12-14.md); intent record 12-11 § 4.1.9
+Mark 3 plan § 6 row 1.6 (docs/mark3/mark3_plan_2026-12-14.md); intent record 12-11 § 4.1.9
 ("cost per user per day visible from the start"); plan § 17 Unseen (5) — per-user cost had no
 meter, because the spend guard's file is one per host for every user (survey fact 5).
 

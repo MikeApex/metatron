@@ -30,8 +30,8 @@ A voice-first personal AI life manager. A director and companion for a human lif
 No code, config, or agent-file edit happens in a session until that session has actually read:
 
 1. **`SESSION.md`** — current phase, what's in progress, what's blocked or frozen.
-2. **The active roadmap it points to** — currently [`ROADMAP.md`](ROADMAP.md), the abridged live copy: phase gates, freeze states, hard-fail criteria, scheduled refactors. If your work is in an area `ROADMAP.md` states it does not carry, read that area in the full static plan before editing.
-3. **Any file-ownership rules in effect** (e.g. `archive/plans/parallel_chats_index_*.md`) — which files are frozen, which track owns them, what "propose, don't edit" applies to.
+2. **The active roadmap it points to** — currently the Mark 3 plan, [`docs/mark3/mark3_plan_2026-12-14.md`](docs/mark3/mark3_plan_2026-12-14.md): stages, freezes, hard-fail criteria. Mark 1's `ROADMAP.md` and the full static plan were removed at the reset and are recoverable with `git show mark1-records-2026-12-17:<path>` ([the index](docs/mark1_archive_index_2026-12-17.md)).
+3. **Any file-ownership rules in effect** (e.g. a parallel-chats index, as Mark 1 kept under `archive/plans/`) — which files are frozen, which track owns them, what "propose, don't edit" applies to.
 4. **The current state of the specific file(s) about to be touched** — not a memory of what they contained earlier in this conversation or a prior one.
 
 This applies even to small, well-intentioned additions made in service of a good design
@@ -66,7 +66,7 @@ fetch them, and they cost nothing in sessions that never touch the area.
 | [`.claude/rules/agent-files.md`](.claude/rules/agent-files.md) | `config/agents/**`, `config/modules/routing*.yaml` | a named tool is a specification; One Home Per Rule Class; the freeze that was lifted; the allowlist trap |
 | [`.claude/rules/personas.md`](.claude/rules/personas.md) | `config/personas/**`, `core/persona.py` | the VM owns live persona config; fail-closed identity resolution |
 | [`.claude/rules/orchestrator.md`](.claude/rules/orchestrator.md) | `core/**`, `tools/**` | security architecture; the A8 refactor claim; privacy enforced in Python |
-| [`.claude/rules/mike-time.md`](.claude/rules/mike-time.md) | `archive/plans/**`, `archive/handoffs/**`, `docs/mark3/**` | the screen for Mike's time; a pending hours decision is raised before its work is written |
+| [`.claude/rules/mike-time.md`](.claude/rules/mike-time.md) | `docs/mark3/**` | the screen for Mike's time; a pending hours decision is raised before its work is written |
 | [`.claude/rules/deploy.md`](.claude/rules/deploy.md) | `scripts/**`, `deploy.sh`, `.claude/settings.json` | the four deploy rules bought with incidents; how to probe a permission rule |
 | [`.claude/rules/docs-and-logs.md`](.claude/rules/docs-and-logs.md) | `SESSION.md`, `DEV_BACKLOG.md`, `archive/**`, `docs/**`, `.claude/commands/**` | which file holds what; append-vs-replace; ceilings; where a new lesson goes |
 
@@ -118,12 +118,12 @@ Amber since 11-24** — is not delegated to a subagent, because there the judgem
 > `Artifact`, `WebFetch` and `WebSearch` are **Denied**. A session published a full backlog
 > inventory — carrying a real family member's first name — to a claude.ai-hosted page, proactively
 > and unasked. **"Starts private" is not "stays on the machine":** an artifact is
-> access-controlled on third-party infrastructure, which is the precise distinction § Section 0's
-> privacy ruling turns on. Worse, **no tool available here can delete one** — the contents can be
+> access-controlled on third-party infrastructure, which is the precise distinction the binding
+> privacy ruling (`docs/binding_privacy_ruling.md`) turns on. Worse, **no tool available here can delete one** — the contents can be
 > overwritten, the URL cannot be withdrawn except by Mike from claude.ai. An irreversible outbound
 > action taken on a default is why this is a deny and not an ask.
 >
-> **To produce a shareable document, write a file** — `archive/plans/` is the convention. Lift
+> **To produce a shareable document, write a file** — `docs/mark3/` is the convention (prompts: `docs/mark3/handoffs/`). Lift
 > this per-occasion if Mike asks for a published page; never to make a task more convenient.
 
 ---
@@ -295,6 +295,6 @@ first looked like the whole set. Both are merged here.
 - Scheduler daemon invokes orchestrator sessions; the orchestrator itself is stateless between sessions.
 - FAISS for memory — prevents context window limits from degrading long-term recall.
 - **Config owns judgement and policy; code owns procedure, evidence and anything a rule can decide exactly** (D3, 2026-11-23, amending "config files are the product") — a model re-deriving what code can count is slower and less reliable.
-- **Sensitive data never reaches shared cloud infrastructure — fail-closed, no fallbacks (binding ruling 2026-06-10).** Head layer and all personal-data specialists run local. Ollama down = hard error, never a cloud call. **Amendment 2026-06-18:** a dedicated VM with verified Zero Data Retention (e.g. Vertex AI ZDR) is acceptable during testing — contractual sequestration is a distinct threat model from shared cloud. North star remains architectural security on private hardware; **the VM path is explicitly temporary.** **Clarification 2026-08-09:** that amendment is the project-wide default for the single-user development phase, not a per-feature exception — new sensitive paths on the ZDR VM (e.g. correspondence-derived tone extraction) need no separate ruling. Fail-closed, the north star and the expiry condition are unchanged, and the clarification additionally lapses if the deployment stops being single-user. **Amendment 2026-10-26:** extended to a second user on her informed consent, given in the app and recorded per user (`data/personas/{p}/consents.json`) — it lapses for any user without the same record. **Amendment 2026-11-18:** her data carries exactly the assumptions and clearances `mike`'s does, universally — every developer channel included; the consent records still gate their paths for every user. Full text: `ROADMAP.md` § Section 0.
+- **Sensitive data never reaches shared cloud infrastructure — fail-closed, no fallbacks (binding ruling 2026-06-10).** Head layer and all personal-data specialists run local. Ollama down = hard error, never a cloud call. **Amendment 2026-06-18:** a dedicated VM with verified Zero Data Retention (e.g. Vertex AI ZDR) is acceptable during testing — contractual sequestration is a distinct threat model from shared cloud. North star remains architectural security on private hardware; **the VM path is explicitly temporary.** **Clarification 2026-08-09:** that amendment is the project-wide default for the single-user development phase, not a per-feature exception — new sensitive paths on the ZDR VM (e.g. correspondence-derived tone extraction) need no separate ruling. Fail-closed, the north star and the expiry condition are unchanged, and the clarification additionally lapses if the deployment stops being single-user. **Amendment 2026-10-26:** extended to a second user on her informed consent, given in the app and recorded per user (`data/personas/{p}/consents.json`) — it lapses for any user without the same record. **Amendment 2026-11-18:** her data carries exactly the assumptions and clearances `mike`'s does, universally — every developer channel included; the consent records still gate their paths for every user. Full text: `docs/binding_privacy_ruling.md`.
 - **Archive-on-merge:** data is never deleted — it is moved to archive with a `merged_into` pointer.
 - `age` encryption in Phase 6 — not before real sensitive data accumulates. Until then, file permissions (`600`) are the protection.
