@@ -2685,13 +2685,9 @@ async def internal_session(req: InternalSessionRequest, request: Request) -> dic
     try:
         # The default pool, not _INDEX_EXECUTOR: a multi-minute review must not hold up
         # every user's memory writes behind it.
-        # The Book (plan 1.6): named as the scheduler's job; run_session replaces it with the
-        # configured job key when the prompt matches one.
         response = await loop.run_in_executor(
-            None, _with_origin(
-                lambda: run_session(req.agent, req.input, persona=persona, proactive=True,
-                                    scheduled_job=True),
-                job=f"internal:{req.agent}"))
+            None, lambda: run_session(req.agent, req.input, persona=persona, proactive=True,
+                                      scheduled_job=True))
     except Exception as e:
         logger.exception(f"[internal_session] persona={persona} agent={req.agent}")
         raise HTTPException(status_code=500, detail=str(e))

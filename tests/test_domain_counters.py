@@ -401,9 +401,15 @@ def _():
             T.turn_scope(user_turn=True):
         out = run_subagent("physical_health", "check their sleep")
     assert "COUNTED SIGNALS" in out and "SLEEP_ACUTE" in out, out
-    # (b) the weekly review: run_session, no turn, its own proactive trace
+    # (b) the weekly review: run_session, no turn, its own proactive trace. The short night is
+    # one the user recorded earlier: the review's own write is the system's and never counts
+    # (tools/domain_counters.py). Until the Book (plan 1.6) this part passed only because 9c's
+    # abandoned stream left its user-turn trace bound on the thread, so the review ran inside it.
+    # The review writes nothing here: its own write would re-stamp the night as the system's.
     seen.clear()
-    with sandbox(), pipeline(s), patched([(ORC, "_counters_return", spy)]):
+    with sandbox() as sb, pipeline(Script({"physical_health": "SCAN: ok"})), \
+            patched([(ORC, "_counters_return", spy)]):
+        sleep(sb, date.today(), hours=3.0)
         assert T.current() is None
         out = ORC.run_session("physical_health", "weekly review", persona=PERSONA,
                               provider="openai", proactive=True)

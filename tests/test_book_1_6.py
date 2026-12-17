@@ -168,6 +168,18 @@ def test_a_scheduled_turn_carries_its_job_name():
     assert [r["job"] for r in recs] == ["morning_brief", "day_plan_nudge"], recs
 
 
+def test_a_scheduled_single_agent_run_is_named_even_when_no_job_matches():
+    with sandbox() as sb, pipeline(Script({})), \
+            patched([(ORC, "scheduled_job_for", lambda *a, **k: None)]):
+        ORC.run_session("physical_health", "weekly review", persona=PERSONA, proactive=True,
+                        scheduled_job=True)
+        with patched([(ORC, "scheduled_job_for", lambda *a, **k: "physical_review")]):
+            ORC.run_session("physical_health", "weekly review", persona=PERSONA,
+                            proactive=True, scheduled_job=True)
+        recs = _traces(sb)
+    assert [r["job"] for r in recs] == ["scheduled:physical_health", "physical_review"], recs
+
+
 def test_background_work_inherits_the_inputs_of_the_turn_that_started_it():
     with sandbox():
         with TR.origin_scope(journal_id="ij_start", exchange_id="ex-9"):

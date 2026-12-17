@@ -11313,6 +11313,9 @@ def run_session(agent_name: str, user_input: str,
             if scheduled_job:
                 _job = scheduled_job_for(agent_name, user_input, bound)
                 _tr.get_trace().scheduled_job = _job
+                # The Book (1.6): named even when no configured job matched; the job key
+                # above, when there is one, is what the trace records.
+                _tr.set_job(f"scheduled:{agent_name}")
                 if _job is None:
                     logger.warning(f"[scheduled_job] {agent_name}: scheduled run matched no "
                                    f"configured job for this agent — run as unscheduled")
