@@ -376,3 +376,39 @@ def test_disk_use_counts_journal_attachments_and_traces_per_persona():
         (d / "unrelated.json").write_bytes(b"x" * 99999)
         use = BOOK.disk_use(PERSONA)
     assert use == {"input_journal": 150, "attachments": 1000, "traces": 7, "total": 1157}
+
+
+# --- 12-17 Fable review: readers of trace files keep what they saw before the Book ------------
+
+def test_a_failed_or_abandoned_turn_is_not_the_exchange_before_this_one():
+    """Before the Book a failed turn was never written, so the referent block and correction
+    attribution never saw it; they must not start reading it now (review finding 1)."""
+    from tools.turn_referent import is_exchange
+    turn = {"pipeline": [{"agent": "coordinator"}]}
+    assert is_exchange(turn) is True                          # written before the Book
+    assert is_exchange({**turn, "outcome": "ok"}) is True
+    assert is_exchange({**turn, "outcome": "error"}) is False
+    assert is_exchange({**turn, "outcome": "closed"}) is False
+
+
+def test_the_translator_is_never_the_agent_a_correction_is_attributed_to():
+    assert "translator" in ORC._HEAD_AND_ROOT_AGENTS          # review finding 2
+
+
+def test_translation_and_failed_turns_are_not_counted_as_sessions(tmp_path, monkeypatch):
+    """A blocking-path translation's own trace, and failed or abandoned turns, were never
+    sessions before the Book; counting them would move every per-session figure (finding 3)."""
+    import tools.analytics as AN
+    monkeypatch.setattr(AN, "_persona_dir", lambda p, *a, **k: tmp_path / p)
+    d = tmp_path / "ann" / "traces"
+    d.mkdir(parents=True)
+    rows = [
+        {"is_proactive": False, "duration_ms": 10, "pipeline": [], "outcome": "ok"},
+        {"is_proactive": True, "duration_ms": 5, "pipeline": [], "source": "translate"},
+        {"is_proactive": False, "duration_ms": 5, "pipeline": [], "outcome": "error"},
+        {"is_proactive": False, "duration_ms": 5, "pipeline": [], "outcome": "closed"},
+    ]
+    (d / "2026-12-17.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n")
+    row = AN.rollup_day("2026-12-17", "ann")
+    assert row["sessions"] == 1, row
+    assert row["user_sessions"] == 1 and row["proactive_sessions"] == 0, row

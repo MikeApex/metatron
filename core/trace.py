@@ -296,18 +296,22 @@ def inherited_origin() -> dict:
     """The origin that background work started from the current request carries: the same
     starting input and job, the ids of the inputs read, and the request it came from."""
     out = current_origin()
-    t = get_trace()
-    if t is None:
-        return out
-    for key in ("journal_id", "exchange_id", "job"):
-        if getattr(t, key, None):
-            out[key] = getattr(t, key)
-    inputs = list(getattr(t, "inputs", None) or [])
-    if t.journal_id and t.journal_id not in inputs:
-        inputs.append(t.journal_id)
-    if inputs:
-        out["inputs"] = inputs
-    out["parent_trace_id"] = t.trace_id
+    try:   # bookkeeping: evaluated as a default argument on the dispatch path, so never raise
+        t = get_trace()
+        if t is None:
+            return out
+        for key in ("journal_id", "exchange_id", "job"):
+            if getattr(t, key, None):
+                out[key] = getattr(t, key)
+        inputs = list(getattr(t, "inputs", None) or [])
+        jid = getattr(t, "journal_id", None)
+        if jid and jid not in inputs:
+            inputs.append(jid)
+        if inputs:
+            out["inputs"] = inputs
+        out["parent_trace_id"] = getattr(t, "trace_id", None)
+    except Exception:  # noqa: BLE001
+        pass
     return out
 
 

@@ -776,7 +776,8 @@ def _load_coordinator_context(persona: str | None = None) -> str:
 # Not specialists: the head layer, Build's own tick root, and the Diarist, which
 # is write-only and fire-and-forget — it never answers the user, so it can never
 # be what the user is correcting.
-_HEAD_AND_ROOT_AGENTS = frozenset({"coordinator", "synthesizer", "build", "diarist"})
+_HEAD_AND_ROOT_AGENTS = frozenset({"coordinator", "synthesizer", "build", "diarist",
+                                   "translator"})   # metered since 1.6; never what is corrected
 
 
 def _corrected_agents(persona: str | None = None) -> list[str]:
