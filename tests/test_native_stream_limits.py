@@ -17,6 +17,8 @@ from __future__ import annotations
 
 import sys
 import time
+
+_REAL_SLEEP = time.sleep   # restored at the end of the file; see there
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -591,6 +593,13 @@ def _():
     finally:
         _TR._set_current_agent(None)
     assert len(lines) == 1 and '"CHAIN_LIMIT_REACHED"' in lines[0], lines
+
+
+# `O.time` IS the stdlib time module, so `_reset()` above replaced time.sleep for the whole
+# process. Run alone that ended with the process; in one pytest process it made every later
+# sleep instant, and test_capture_fidelity.py's slow-extractor check (a 0.6 s sleep that must
+# outlast a 0.05 s join) failed by finishing early (plan 1.2, 2026-12-16).
+time.sleep = _REAL_SLEEP
 
 
 if __name__ == "__main__":

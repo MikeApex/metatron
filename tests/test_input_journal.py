@@ -62,7 +62,11 @@ def _pdd(persona=None):
     return TMP / "personas" / P.resolve_persona(persona)
 
 
-for _m in list(sys.modules.values()):
+# Project modules only: under the one-process suite a third-party lazy module (transformers)
+# is loaded, and getattr on it imports a missing optional package instead of returning None.
+for _name, _m in list(sys.modules.items()):
+    if not _name.startswith(("core.", "tools.", "scripts.")):
+        continue
     if getattr(_m, "persona_data_dir", None) is _ORIG_PDD:
         _m.persona_data_dir = _pdd
 P.persona_data_dir = _pdd

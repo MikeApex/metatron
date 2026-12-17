@@ -76,9 +76,22 @@ def _run() -> None:
           f"{sim('Anna','Hannah'):.2f} vs {sim('Stephen','Steven'):.2f}")
 
     # --- the gate ----------------------------------------------------------------
+    # Since 2026-12-01 (Mike's decision 2: "show a card for new people to confirm spelling
+    # and details", tools/crm.py) EVERY new contact asks first, not only a near-match. This
+    # suite still expected an ungated first create and crashed at the rename checks below
+    # with one contact on disk; updated 2026-12-16 (plan 1.2). What distinguishes the
+    # near-match card now is that it names the similar existing contact.
     r1 = CRM.write_contact(name="Steven Ashworth", how_met="gym")
-    check("a create with no near match is ungated", "PENDING" not in r1, r1[:80])
-    check("  and it saved", len(contacts_on_disk()) == 1, str(len(contacts_on_disk())))
+    check("a create with no near match asks too (12-01), with no similar contact named",
+          "PENDING_CONFIRMATION" in r1 and "Similar existing contact" not in r1, r1[:120])
+    check("  and nothing is saved before the tap", len(contacts_on_disk()) == 0,
+          str(len(contacts_on_disk())))
+    if "PENDING_CONFIRMATION" in r1:
+        t1 = json.loads(r1)["confirm_token"]
+        CF.approve(t1)
+        CF.execute(t1)
+    check("  and it saved once approved", len(contacts_on_disk()) == 1,
+          str(len(contacts_on_disk())))
 
     r2 = CRM.write_contact(name="Stephen Ashworth", how_met="gym")
     gated = "PENDING_CONFIRMATION" in r2
@@ -91,7 +104,8 @@ def _run() -> None:
     payload = json.loads(r2)
     token = payload["confirm_token"]
     check("  the description names the existing contact, so the user can answer it",
-          "Steven Ashworth" in payload["description"], payload["description"][:120])
+          "Similar existing contact" in payload["description"]
+          and "Steven Ashworth" in payload["description"], payload["description"][:200])
 
     # --- the model is not in the consent path ------------------------------------
     r3 = CRM.write_contact(name="Stephen Ashworth", how_met="gym", confirm_token=token)
@@ -181,7 +195,22 @@ def _run() -> None:
 
 
 def main() -> int:
-    _run()
+    # _run() points three modules at a temp dir and binds a persona in os.environ. Under
+    # pytest this file runs in the same process as every other suite, so both are put back
+    # whatever happens — the early `return` in _run() used to skip its own restore.
+    import core.persona as PERSONA
+    import tools.confirm as CF
+    import tools.crm as CRM
+    saved = (PERSONA.persona_data_dir, CRM.persona_data_dir, CF.persona_data_dir)
+    saved_env = os.environ.get("METATRON_PERSONA")
+    try:
+        _run()
+    finally:
+        PERSONA.persona_data_dir, CRM.persona_data_dir, CF.persona_data_dir = saved
+        if saved_env is None:
+            os.environ.pop("METATRON_PERSONA", None)
+        else:
+            os.environ["METATRON_PERSONA"] = saved_env
     passed = sum(1 for _, ok, _ in _results if ok)
     for name, ok, detail in _results:
         print(f"  {'PASS' if ok else 'FAIL'}  {name}")

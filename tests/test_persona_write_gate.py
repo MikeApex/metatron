@@ -499,21 +499,6 @@ def test_m5_the_schema_offers_both_modes_with_replace_the_default():
         or "With `replace`, include every preference" in props["content"]["description"]
 
 
-if __name__ == "__main__":
-    failures = []
-    for name, fn in sorted(globals().items()):
-        if name.startswith("test_") and callable(fn):
-            try:
-                fn()
-                print(f"  PASS  {name}")
-            except Exception as exc:
-                failures.append(name)
-                print(f"  FAIL  {name}: {type(exc).__name__}: {exc}")
-    print()
-    print(f"{len(failures)} failed" if failures else "all passed")
-    sys.exit(1 if failures else 0)
-
-
 def test_a_one_word_rule_is_never_a_home():
     """`prompt: "Check in."` scored 1.000 against anything mentioning a check-in.
 
@@ -532,14 +517,9 @@ def test_a_one_word_rule_is_never_a_home():
     assert score < 0.4, f"a one-word rule still out-ranks everything: {score}"
 
 
-def test_the_floor_leaves_genuine_short_rules_alone():
-    """Three content words, not more: a real short rule must still be able to be a home."""
-    from core.rule_classes import Rule, similarity
-    short = Rule("Do not tell the user to enjoy things.", "config/agents/synthesizer.md",
-                 "agent", 82)
-    restated = Rule("Never tell me to enjoy something.", "<new>", "persona")
-    assert len(short.words) >= 3, short.words
-    assert similarity(restated, short) >= 0.4, similarity(restated, short)
+# test_the_floor_leaves_genuine_short_rules_alone was deleted at the 1.2 suite merge
+# (2026-12-17, plan § 6 1.2): its premise, a word count, was wrong. What it protected is
+# covered by tests/test_rule_restatement_gate.py (the write-gate fix, b8c5aa2..7e304ec).
 
 
 def test_shared_rules_covers_the_modules_conduct():
@@ -548,3 +528,30 @@ def test_shared_rules_covers_the_modules_conduct():
     from core.rule_classes import shared_rules
     sources = {r.source for r in shared_rules(None)}
     assert any("config/modules/" in s for s in sources), sorted(sources)
+
+
+# The runner sits at the END of the file (moved 2026-12-16, plan 1.2): it used to sit above
+# the last three tests, so `python3 tests/test_persona_write_gate.py` exited before they were
+# defined and never ran them — which is how the short-rule failure above was seen only
+# under pytest. A test marked xfail is reported, not counted, as pytest does.
+if __name__ == "__main__":
+    failures = []
+    for name, fn in sorted(globals().items()):
+        if name.startswith("test_") and callable(fn):
+            xfail = any(m.name == "xfail" for m in getattr(fn, "pytestmark", []))
+            try:
+                fn()
+                if xfail:
+                    failures.append(name)
+                    print(f"  XPASS {name} — expected to fail; remove its xfail")
+                else:
+                    print(f"  PASS  {name}")
+            except Exception as exc:
+                if xfail:
+                    print(f"  XFAIL {name}: {type(exc).__name__}: {exc}")
+                else:
+                    failures.append(name)
+                    print(f"  FAIL  {name}: {type(exc).__name__}: {exc}")
+    print()
+    print(f"{len(failures)} failed" if failures else "all passed")
+    sys.exit(1 if failures else 0)

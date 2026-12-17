@@ -73,7 +73,23 @@ class _StubSentenceTransformer:
 
 _stub_module = types.ModuleType("sentence_transformers")
 _stub_module.SentenceTransformer = _StubSentenceTransformer
-sys.modules["sentence_transformers"] = _stub_module
+_SAVED_ST: list = []
+
+
+# Installed for this file's tests and removed after them (plan 1.2, 2026-12-16). It was set
+# once at import: under one pytest process every file collected later (test_wisdom_relevance.py
+# installs its own stub) replaced it before these tests ran, and later files got this one.
+def setup_module(module=None):
+    _SAVED_ST.append(sys.modules.get("sentence_transformers"))
+    sys.modules["sentence_transformers"] = _stub_module
+
+
+def teardown_module(module=None):
+    prev = _SAVED_ST.pop() if _SAVED_ST else None
+    if prev is None:
+        sys.modules.pop("sentence_transformers", None)
+    else:
+        sys.modules["sentence_transformers"] = prev
 
 
 @contextlib.contextmanager
@@ -466,6 +482,7 @@ def test_post_internal_carries_index_and_search_bodies_over_https():
 
 
 if __name__ == "__main__":
+    setup_module()
     failures = []
     for name, fn in sorted(globals().items()):
         if name.startswith("test_") and callable(fn):

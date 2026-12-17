@@ -67,6 +67,7 @@ class _StubSentenceTransformer:
 
 _stub = types.ModuleType("sentence_transformers")
 _stub.SentenceTransformer = _StubSentenceTransformer
+_REAL_ST = sys.modules.get("sentence_transformers")   # put back at the end of the file
 sys.modules["sentence_transformers"] = _stub
 
 from core import memory  # noqa: E402
@@ -230,6 +231,15 @@ def _schema():
     props = WIS.READ_WISDOM_SCHEMA["input_schema"]["properties"]
     assert props.get("query", {}).get("type") == "string"
     assert "query" not in WIS.READ_WISDOM_SCHEMA["input_schema"]["required"]
+
+
+# Every check above has run (they run at import). Under one pytest process the stub would
+# otherwise stay in sys.modules for every later file — test_one_model_copy.py counted its own
+# stub's constructions and found 0 (plan 1.2, 2026-12-16).
+if _REAL_ST is None:
+    sys.modules.pop("sentence_transformers", None)
+else:
+    sys.modules["sentence_transformers"] = _REAL_ST
 
 
 if __name__ == "__main__":

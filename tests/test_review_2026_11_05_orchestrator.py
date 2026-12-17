@@ -300,6 +300,12 @@ def test_failed_stream_turn_leaves_no_trace_and_the_next_session_is_gated():
             for name, fn in stubs.items():
                 stack.enter_context(mock.patch.object(orch, name, fn))
             stack.enter_context(mock.patch.object(_tr, "finish_request_trace", lambda *a: None))
+            # The turn starts the capture extractor on a background thread, which outlived
+            # this `with` and made a REAL model call once the stubs above were gone: the suite's
+            # network guard refused it (Ollama, in the local routing) two files later
+            # (plan 1.2, 2026-12-16). Capture is not what this test is about; it stays off.
+            from tools import capture as _capture
+            stack.enter_context(mock.patch.object(_capture, "start", lambda *a, **k: None))
 
             raised = False
             try:

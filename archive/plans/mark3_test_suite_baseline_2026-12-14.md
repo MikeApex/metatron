@@ -1,5 +1,9 @@
 # Test-suite baseline (plan 1.2, N15), 2026-12-14
 
+> **Superseded 2026-12-16 by § 1.2 suite work at the end of this file:** one pytest process now
+> passes, 2,876 passed, 0 failed. The command is `.venv/bin/python -m pytest`. The 12-14 text
+> below is kept as the "before".
+
 **The answer.** The suite **cannot spend**. Run one file per process, which is how its files
 were written, it gives **2,873 passed, 4 failed, 2 skipped, 0 errors**, across all 202
 `tests/test_*.py` files, in 8 minutes. The 4 failures are real and listed below; nothing was
@@ -91,3 +95,232 @@ Tests did write untracked scratch persona folders under `data/personas/` (severa
 first), which `.gitignore` covers. Nothing was restored because nothing needed restoring.
 
 **Cost:** $0 of models (guarded). About 55 minutes of local CPU across the runs.
+
+## 1.2 suite work, 2026-12-16
+
+**The answer.** **One pytest process now passes: 2,876 passed, 0 failed, 2 skipped, 13
+deselected, 1 xfailed, in about 5 minutes.** On 12-14, one process gave 405 failures. Today the
+unchanged configuration no longer finishes at all: it **hangs for good** at about item 1,750
+(`test_interview_mode.py`), with 174 failures before that point. Every one of those failures is
+cleared, and none of them by a skip. The xfail is the one real behaviour failure below. The 13
+deselected items are the live runners. **The suite still cannot spend, and now proves
+it:** the guard reports every refusal by test, line and thread, and the final run refused
+nothing. The one attempt the earlier runs made was found and stubbed (§ What it refused).
+
+### The commands
+
+```bash
+cd ~/Desktop/multi-model-mcp
+.venv/bin/python -m pytest                                  # THE suite: one process, ~5 min, cannot spend
+METATRON_TEST_ISOLATION=0 .venv/bin/python -m pytest        # the same with per-file isolation off, to see leaks
+.venv/bin/python -m pytest -m live tests/run_x.py           # a live runner. It still needs METATRON_ALLOW_NETWORK=1
+                                                            #   and METATRON_LIVE=1, and most need arguments:
+                                                            #   `python3 tests/run_x.py --persona ...` is the normal way in
+```
+
+The per-file loop from 12-14 is no longer needed. A plain `python3 tests/test_x.py` still works
+as before for every file.
+
+### What changed, by class
+
+**1. The live runners are marked and deselected without being imported**
+(`pytest.ini`, `tests/conftest.py` § 4).
+
+- `python_files` now also matches `run_*.py`. Each of the 13 runners becomes one item marked
+  `live`, which the default `-m "not live"` deselects and counts.
+- The file is **never imported to do it.** Collection imports a file, and deselection comes
+  after collection, so marking an ordinarily collected runner would already have run its top
+  level.
+- Selecting one takes three deliberate steps: `-m live`, the network guard's
+  `METATRON_ALLOW_NETWORK=1`, and `live_gate`'s `METATRON_LIVE=1`.
+- The old `--ignore-glob` is gone. It hid the runners instead of marking them.
+
+**2. Two holes in the spend guard, closed** (`tests/conftest.py` § 1,
+`tests/support/netguard/sitecustomize.py`).
+
+- **Child processes had no socket guard,** and about 20 suites start a child Python. Every
+  child now loads the same refusal at startup, through `PYTHONPATH`, and logs what it refuses
+  to the parent's summary.
+- **Application Default Credentials survived the credential blanking.** With
+  `GOOGLE_APPLICATION_CREDENTIALS` blank, `google.auth` falls back to gcloud's ADC file, which
+  exists on the Mac. `CLOUDSDK_CONFIG` now points at an empty directory for the run.
+- **Each refusal now names its test, the code line and the thread.**
+
+**3. Shared state leaking between files: the 405** (`tests/support/file_isolation.py`, wired in
+`tests/conftest.py` § 3).
+
+The probe measured it. **64 files change shared state when imported and 11 more when their tests
+run,** and none of them put it back:
+
+- module attributes (`persona_data_dir`, `server.DB_PATH`, `core.build.jobs.*`, stubbed model
+  calls);
+- `os.environ` (`METATRON_PERSONA` in 7 files, `METATRON_AUTH_PASSWORD`, `DEPLOYMENT_MODE`);
+- whole modules replaced in `sys.modules`.
+
+**Why it is fixed in the collector, not in 75 files.** Pytest imports **every** file before it
+runs **any** test. So file B's import-time checks ran under file A's stubs, and file A's own
+test functions ran last, under every later file's stubs. No edit inside one file fixes that
+ordering, short of converting ~125 import-time scripts into fixtures. So the collector gives
+each file what it was written for, its own process's state:
+
+- each file's import is bracketed: project-module attributes, `sys.modules` entries for
+  project modules, `os.environ` and the cwd are captured before and restored after;
+- the file's changes are kept as its delta, and put back on around that file's own tests;
+- every `core/` and `tools/` module is imported once up front, so each has a clean copy to
+  return to. `core.server` cannot be, because it needs `METATRON_AUTH_PASSWORD`, and is left
+  to the first file that imports it;
+- variables a *library* sets for itself (`KMP_*`, `OMP_*`, `TORCH*` …) are never restored.
+  The first run under this mechanism aborted inside faiss because `KMP_DUPLICATE_LIB_OK` had
+  been taken away.
+
+**What it carries, measured.** With every per-file fix below in place and only this mechanism
+switched off (`METATRON_TEST_ISOLATION=0`), the run gives **406 failed, 2 errors, across 71
+files**. That is the 12-14 figure. With it on, 0. So this mechanism clears the 405, and the
+per-file fixes clear the 11 failures and the hang that remain once it is on.
+
+**The trade-off.** A new file that leaks state is not caught, because under this mechanism its
+leak breaks nothing. The leaks stay harmless only while the mechanism stays. The
+`METATRON_TEST_ISOLATION=0` run is how to see them. It is a diagnostic, not a gate: the 406
+known leaks would drown a new one.
+
+**4. Leaks the collector cannot see, fixed in the file that leaks** (8 of the 11 failures left
+after class 3):
+
+| What broke | The leak | Fixed in |
+|---|---|---|
+| `test_confirmation_gate.py::test_expiry`, `test_capture_fidelity.py`'s slow-extractor check, 2 in `test_prefetch.py`, 2 in `test_recipient_context.py`: every check that needs real time to pass | `O.time.sleep = lambda s: None` replaced **the stdlib's** `time.sleep` for the whole process | `test_native_stream_limits.py` restores it after its checks |
+| `test_one_model_copy.py` ×2: its stub model was never constructed | two files each put a stub `sentence_transformers` into `sys.modules` at import, and the later one won | `test_wisdom_relevance.py` restores the entry after its checks; `test_one_model_copy.py` installs its stub only for its own tests (`setup_module`) |
+
+**5. A hang, now a failure with a deadline.** `test_interview_mode.py` read the websocket with
+no timeout, so a missing message blocked the run forever. That is why the unchanged
+configuration never finishes today. Its reads now give up after 15 s. `pytest.ini` also sets
+`faulthandler_timeout = 600` with exit, so any future hang dumps every thread and ends the run.
+The slowest test today takes 28 s.
+
+**6. A test that read real data** (the other 3). `test_ws_corrected_reply_saved.py` reached the real
+`data/conversations/metatron.db` through the socket's recent-attachments read
+(`core/server.py:1003`). It only read, but it failed wherever that file is absent: a fresh
+checkout, a worktree. It now uses a throwaway database.
+
+**7. The four known failures.** Two were test problems and are fixed:
+
+- `test_task_ledger_consult.py` now dates its events relative to today;
+- `test_contact_dedup_gate.py` was written before Mike's 12-01 decision that **every** new
+  contact asks first. It now approves the first card, then tests the near-match card. 22/22
+  pass, and the rename checks that never ran now run. Its main now restores the three patched
+  modules and `METATRON_PERSONA`.
+
+The two behaviour failures are below. One turned out to be a test problem too.
+
+Also fixed in passing: `test_persona_write_gate.py`'s standalone runner sat above its last
+three tests, so `python3 tests/test_persona_write_gate.py` never ran them. That is why the
+short-rule failure was only ever seen under pytest.
+
+### The two behaviour failures
+
+**1. The leak filter does not fire on a short phrase. It was the test that was wrong, and
+the test is fixed.** The check is `test_instruction_leak_filter.py`, "a span below the n-gram
+threshold does not fire".
+
+- *How the filter counts.* It counts words the way it tokenises them, `[0-9a-z]+`
+  (`core/orchestrator.py:2566`; shingles are built the same way at `:2162`). So "trade-off"
+  and "long-term" are two words each.
+- *How the test counted.* It cut its "nine-word" span with `str.split()`. After the 12-01 edits
+  to `config/agents/synthesizer.md`, mid-file reads "…themselves. However: a conscious
+  trade-off still carries a long-term". That is nine whitespace words and **eleven filter
+  words**.
+- *So the filter was right.* At eleven words it fired correctly at its threshold of 10
+  (`_INSTRUCTION_NGRAM`, `:2111`). Nothing a user could see was wrong.
+- *The fix.* The check now takes a real 10-word shingle from the file. The whole span must
+  fire and its 9-word prefix must not, so the boundary is pinned on both sides.
+- **No product change is proposed.** One observation: contractions and hyphens split, so a
+  visible phrase of 7–9 words can be 10 filter words. That is applied the same way on both
+  sides and is still verbatim reproduction. If it ever suppresses a good reply, the fix is to
+  tokenise on `[0-9a-z]+(?:['’-][0-9a-z]+)*` in both places.
+
+**2. Restating a rule: broader than the baseline said, and it includes genuine new
+preferences being refused.** The test is
+`test_persona_write_gate.py::test_the_floor_leaves_genuine_short_rules_alone`. It is now
+`xfail(strict=True)`: it fails today, and the day it passes it becomes an error, which means
+the marker is removed.
+
+*Why the test fails.* `"user"`, `"users"`, `"thing"` and `"things"` are in `STOPWORDS`
+(`core/rule_classes.py:131-132`). So "Do not tell the user to enjoy things." has **two**
+content words, `{tell, enjoy}`, not the four the `similarity()` docstring claims (`:187-188`).
+Only the test's first assert, `len(words) >= 3`, fails.
+
+*What a user sees.* This was measured through the real write-path check `_existing_home()`
+(`tools/persona.py:121-180`, bar `NEAR_DUPLICATE = 0.40` at `tools/rule_audit.py:51`) against
+today's rule corpus. In that corpus a rule is the **whole bolded paragraph**, for example
+`config/agents/synthesizer.md:101`, not the short sentence. `similarity()` divides the overlap
+by the smaller set (`:195`), so a short user preference that happens to share two or three
+common words with any long paragraph scores 0.5–1.0:
+
+| The user says | Today | Should be |
+|---|---|---|
+| "Never tell me to enjoy something." | refused, citing **`goals_interviewer.md:296`** ("Stopping and finishing"). A 0.75 three-way tie on `never/tell/something`, broken by file order | refused, citing `synthesizer.md:101` |
+| "Please never tell me to enjoy anything." | refused, citing **`logistics.md:259`** (0.60) | refused, citing `synthesizer.md:101` |
+| "Stop telling me to enjoy things." | **written: a duplicate.** "telling" ≠ "tell", 0.33 | refused, citing `synthesizer.md:101` |
+| "Don't tell me to enjoy things." | refused, citing `synthesizer.md:101` | same |
+| "Call me by my first name." | **refused: "already in force" at `logistics.md:145`. Nothing written** | written |
+| "Keep replies under three sentences." | **refused at `physical_health.md:96`. Nothing written** | written |
+
+**The last two rows are the more serious defect.** A genuine new preference is lost, and the
+user is told it already exists. The tool's own rule is *warn, never block*, unless the
+instruction demonstrably exists.
+
+*Proposed fix* (product code, `core/rule_classes.py` and `tools/persona.py:162-164`; not
+applied, nothing outside `tests/` was edited):
+
+1. **Compare against the rule's bolded lead sentence**, the rule itself, not the whole
+   paragraph of rationale under it. Fall back to the full text where there is no bold lead
+   (scheduler prompts).
+2. **Drop polarity and filler words from `content_words()`:** what `NEGATIVE` matches
+   (`never`, `stop`, `avoid`, `don't` …), plus `something`, `anything`, `please` and `me`.
+   `contradicts()` already judges polarity on its own.
+3. **Fold simple inflections** (`-ing`, `-ed`, `-s`), so "telling" meets "tell".
+4. **Break ties on Jaccard, not file order.**
+5. **Fix the docstring's "four content words".** Change this test's fixture to the corpus
+   form, and add the table's rows as regression cases.
+
+Measured in a scratch script against today's corpus, nothing edited. Fixes 1–4 make all six
+rows above come out as "Should be". Of the controls, "Use metric units." stays written, and
+"Don't ask me how I'm feeling every morning." becomes a 0.40 borderline refusal against
+`config/templates/scheduler.yaml:34`, which may be a true match. **Before shipping:** re-run
+`tools/rule_audit.py` against its 2026-08-03 duplicate set, because fix 1 changes every score
+it relies on.
+
+### What it refused, and what was stubbed because of it
+
+Each full run made **exactly one** attempt to reach a model, and the guard refused it: Ollama,
+from a background thread named `capture`, reported under `test_ritual_focus_gate.py`. The new
+attribution traced it to `test_review_2026_11_05_orchestrator.py`'s failed-stream test. That
+test runs a real pipeline turn, and the turn **starts the capture extractor on a background
+thread** (`core/orchestrator.py:10774`, `tools/capture.py:828`; capture is `enabled: true` in
+`config/modules/capture.yaml`). The thread outlived the test's `mock.patch` block and made a
+real model call two files later.
+
+- In the worktree, with no `.env`, routing is local, so the call went to Ollama.
+- On the Mac checkout, with `DEPLOYMENT_MODE=cloud`, the same call would go to Vertex. There it
+  meets blank credentials, hidden ADC and the guard, so **nothing was ever spent**. It was
+  nonetheless a live meter left unstubbed.
+
+That test, and `test_interview_mode.py` (whose interviewer turns start the same extractor), now
+keep capture off. **After the fix the run refuses nothing, in-process or in a child.**
+
+### Anything left
+
+1. **`core.server` is not imported up front.** It refuses to import without
+   `METATRON_AUTH_PASSWORD`, so the first file that imports it gets no clean copy to restore.
+   No failure comes from this today. If one ever does, set a test password in the conftest
+   before `preimport()`.
+2. **What the isolation cannot see.** It cannot see state mutated in place, class attributes,
+   the stdlib, third-party `sys.modules` entries, files on disk, or threads. Each of those bit
+   at most once today and was fixed in its own file. A new suite that patches `time.sleep` or
+   stubs a library module must put it back. **The guard summary is the check for threads:** a
+   refusal reported "on thread" points at one.
+3. **About 650 warnings** remain: deprecations (`datetime.utcnow`, FastAPI `on_event`) and the leak
+   filter's intended `UserWarning`s. None is a failure, and the count is noise rather than
+   signal until somebody triages it.
+4. **The per-file loop was not re-run.** It is not needed now that one process passes. Every
+   edited file was run alone, both as `python3 tests/x.py` and under pytest.

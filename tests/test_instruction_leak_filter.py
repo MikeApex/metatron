@@ -92,7 +92,22 @@ def main() -> int:
 
     # A span one word shorter than the threshold must NOT fire — this is what
     # keeps the tier from creeping into ordinary phrase matching.
-    short = " ".join(words[len(words) // 2: len(words) // 2 + _INSTRUCTION_NGRAM - 1])
+    #
+    # Counted in the FILTER'S words, not whitespace-split ones (fixed 2026-12-16, plan 1.2).
+    # The filter tokenises on [0-9a-z]+, so "trade-off" and "long-term" are two words each;
+    # the old span was nine whitespace words from mid-file, which after the 12-01 edits to
+    # synthesizer.md landed on "…a conscious trade-off still carries a long-term" — eleven
+    # filter words, so it fired correctly and the check failed. Taken here from a real shingle,
+    # so the boundary is pinned on both sides: the full span fires, its prefix does not.
+    import re as _re
+    from core.orchestrator import _normalise_for_filter
+    toks = _re.findall(r'[0-9a-z]+', _normalise_for_filter(src))
+    start = next(i for i in range(len(toks) // 2, len(toks))
+                 if tuple(toks[i:i + _INSTRUCTION_NGRAM]) in grams)
+    full = " ".join(toks[start:start + _INSTRUCTION_NGRAM])
+    short = " ".join(toks[start:start + _INSTRUCTION_NGRAM - 1])
+    check("a span at the n-gram threshold fires",
+          filter_output(full, "synthesizer") == _CANNED_FALLBACK)
     check("a span below the n-gram threshold does not fire",
           filter_output(short, "synthesizer") != _CANNED_FALLBACK)
 
