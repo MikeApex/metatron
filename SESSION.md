@@ -11,10 +11,14 @@ records are under the tag `mark1-records-2026-12-17`.*
 Mark 3's in `docs/mark3/`; both CLAUDE.md files are redlined and now bounded by words and bold
 spans, not lines (`check_claude_md_claims.py` § 4c); Mike is running his own efficiency pass on
 them. **The VM runs Python 3.14 since 12-18 (W24 done), so deploys are unblocked.** **Phase 1:**
-bypass routing (1.2), the Book (1.6) and the backup fix (1.7) are merged to `main` and **not
-deployed** — the deploy is Mike's next step; watch the first VM backup run. The three playbooks
-(1.9) await his approval at the weekly sitting (W13). The schema sitting (W4) gates 1.3, 1.5 and
-then 1.8: the next large unattended overnight build. **The agent layer stays FROZEN until
+bypass routing (1.2) and the Book (1.6) are merged to `main` and **not deployed** — the deploy
+is Mike's next step (pre-deploy check 12-18: code only, nothing to change on the VM first). The
+backup fix (1.7) is a Mac-side script, live since it merged. **Next sessions, both prompts
+written:** the schema sitting (W4,
+[prompt](docs/mark3/handoffs/2026-12-18-w4-schema-sitting-prompt.md)) gates 1.3, 1.5 and then 1.8,
+the next large unattended overnight build; the first weekly sitting (W13,
+[prompt](docs/mark3/handoffs/2026-12-18-w13-first-weekly-sitting-prompt.md); form C15, ruled 12-18)
+approves the interview method, which must precede 2.9. **The agent layer stays FROZEN until
 phase 4**, except the edits the plan names.
 
 ---
@@ -30,12 +34,12 @@ closed. Spend caps $150/$225 until both cut-overs.
 | 1.1 schema sitting (W4, walkthrough) | **Next, gates 1.3, 1.5, 1.8.** Hybrid form (C5): live on five hard-to-undo decisions, the other six by number, 1.0–1.25 h. Proposal: [mark3_schema_sitting_proposal](docs/mark3/mark3_schema_sitting_proposal_2026-12-14.md) |
 | 1.2 bypass routing | Merged, not deployed. Sweep check that blocks new bypasses still to build; Red `scheduler.py` sites await a session with Mike (W17) |
 | 1.3 migration + reverse export | Waits on 1.1 |
-| 1.4 database move window (W5) | Waits on 1.3 and 1.7 deployed; hours decision C6 pending |
+| 1.4 database move window (W5) | Waits on 1.3; hours decision C6 pending (raised at the end of W4) |
 | 1.5 write ids (journal id on every write) | Waits on 1.1 |
 | 1.6 the Book (trace keys, cost per user per day) | Merged, not deployed. Gaps listed in plan § 6 |
-| 1.7 backups (online snapshot of each database) | Merged, not deployed. First real run is the Mac's next daily pull; the first VM run proves the GNU-tar path: watch it |
+| 1.7 backups (online snapshot of each database) | **Live** (a Mac-side script, `scripts/metatron-backup.sh`; its VM step uses the system `python3`, untouched by the Python switch). Proven by real pulls 12-17 08:19 and 12:39 |
 | 1.8 restore check | Waits on 1.3, 1.5 |
-| 1.9 three playbooks | Drafted and reviewed (`docs/mark3/mark3_playbook_*_draft_2026-12-17.md`); awaiting Mike's approval, W13 |
+| 1.9 three playbooks | Drafted and reviewed (`docs/mark3/mark3_playbook_*_draft_2026-12-17.md`). Approval points (C15, 12-18): interview method at the first W13 (before 2.9); social protocols at W9; Sibling's diagnosis at 5.1 |
 
 **VM Python 3.14.11 since 12-18 09:04 (W24 done).** The rollback environment `.venv-311` (3.2 GB;
 disk 77%) and the 3.11-compatibility guard go ≈12-25: [DEV_BACKLOG.md](DEV_BACKLOG.md) Now.

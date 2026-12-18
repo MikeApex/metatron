@@ -73,3 +73,21 @@ wrap). Mike's own efficiency analysis follows. Commit `ef337f8`.
 **Found:** the Mac's Tailscale VPN was disconnected on 12-17 (the "VM unreachable" warning; users
 unaffected); back by 12-18. Mike's task export corrected: the 12-17 check-in item belongs to
 someone else, per what he told Metatron that day. Nothing deployed.
+
+**12-18, after the archive (`60808b2`).** **Pre-deploy check** for 1.2 and 1.6 (VM `0572f01` →
+`main`): code only — no unit, config, requirements or data change; on the new Python the deploy's
+torch pin and requirements install are already satisfied (dry run); a clean fast-forward; the
+removed Mark 1 Build files are loaded by no runtime code. **Wrong before today:** `SESSION.md` held
+the backup fix (1.7) as undeployed — it is a Mac-side script, live since it merged (pulls 12-17
+08:19, 12:39); its VM step uses the system `python3`. **C15 ruled (Mike, as rec — Fable's
+second opinion, asked for by Mike):** the weekly sitting is a digest answered by line; the
+interview method is approved at the first sitting and in any case before 2.9; social protocols
+at its dry run (W9), Sibling's diagnosis at 5.1 — a ruling change to 1.9, recorded there — with
+social protocols Q2, Q3, Q5 and the landing folder kept in the first sitting, because phase 2's
+build is shaped by them first. **Rejected:** my first recommendation, which moved those questions
+out with their playbooks (answered after the code) and kept a spend line nothing produces before
+2.14 (the verify's "D61 spend line"; no code enforces the $100 cap yet). Plan lines still
+carrying the closed count checks, and the worktree row, corrected. Prompts written:
+`docs/mark3/handoffs/2026-12-18-w4-schema-sitting-prompt.md` (adds a question the proposal missed:
+the shared concept table would pool each user's own words, and a word can be personal) and
+`…-w13-first-weekly-sitting-prompt.md` (`8868eba`). Mike deploys next.
