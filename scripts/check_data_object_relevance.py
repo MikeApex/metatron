@@ -19,7 +19,7 @@ to `relevant_agents`; nothing is removed. Private, archived and merged logs, and
 stores themselves, are skipped.
 
 The agent must already be in `TAGGABLE_AGENTS` and have an italic remit line in its agent file
-(docs/CONVENTIONS.md § Adding a new module, step 5).
+(.claude/rules/agent-files.md § Adding a Mark 1 agent module, step 5).
 """
 from __future__ import annotations
 

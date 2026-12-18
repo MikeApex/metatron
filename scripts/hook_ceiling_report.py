@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
-PostToolUse hook — report a line count against its ceiling after `CLAUDE.md` or a
-`.claude/rules/*.md` file changes.
+PostToolUse hook — report a file's size against its ceiling after `CLAUDE.md` or a
+`.claude/rules/*.md` file changes: words and bold spans for the two CLAUDE.md files
+(since 2026-12-18), lines for the rest.
 
 **What this retires: `scripts/hook_agent_tools.py`** (Mark 3 reset, plan § 5 step 9,
 2026-12-17). That hook carried two jobs: the agent-tool guard, archived at the reset
@@ -43,6 +44,27 @@ def _ceilings() -> dict:
         return {}
 
 
+def _word_and_attention():
+    """The two CLAUDE.md files' word and emphasis ceilings, and their measures (12-18).
+
+    Returns (WORD_CEILINGS, ATTENTION_CEILINGS, word_count, attention_count), or
+    empty tables if the owning script cannot be imported.
+    """
+    try:
+        sys.path.insert(0, str(ROOT / "scripts"))
+        from check_claude_md_claims import (ATTENTION_CEILINGS, WORD_CEILINGS,
+                                            attention_count, word_count)
+        return dict(WORD_CEILINGS), dict(ATTENTION_CEILINGS), word_count, attention_count
+    except Exception:
+        return {}, {}, None, None
+
+
+def _against(n: int, unit: str, ceiling: int) -> str:
+    over = n - ceiling
+    return (f"{n} {unit} against a ceiling of {ceiling} — **{over} over**" if over > 0
+            else f"{n} {unit} against a ceiling of {ceiling} ({ceiling - n} spare)")
+
+
 def _has_paths_frontmatter(p: Path) -> bool:
     """True if a rule file declares `paths:` — i.e. it is path-triggered, not always-on."""
     try:
@@ -60,6 +82,9 @@ def _regrowth_note(p: Path, parts: str) -> str:
     is_root_claude = p.name == "CLAUDE.md"
     is_rule = "/.claude/rules/" in parts and p.suffix == ".md"
     ceilings = _ceilings()
+    words_c, attn_c, word_count, attention_count = _word_and_attention()
+    # Every registered key counts for matching; the value is looked up per table below.
+    ceilings = {**ceilings, **{k: None for k in words_c if k not in ceilings}}
     # Any other file with a registered ceiling reports too (Fable review of reset step 9,
     # 2026-12-17): `config/agents/mirror.md` got a ceiling at the reset, and without this
     # an edit crossing it was silent here, while qa_sweep only warns, behind --verbose.
@@ -69,9 +94,10 @@ def _regrowth_note(p: Path, parts: str) -> str:
         return ""
 
     try:
-        lines = len(p.read_text(errors="ignore").splitlines())
+        text = p.read_text(errors="ignore")
     except OSError:
         return ""
+    lines = len(text.splitlines())
 
     # Matched by path suffix, longest key first, not by a path relative to ROOT: a
     # worktree lives under `.claude/worktrees/<name>/` inside the main tree, so the
@@ -87,11 +113,14 @@ def _regrowth_note(p: Path, parts: str) -> str:
         except ValueError:
             rel = p.name
 
-    if ceiling:
-        over = lines - ceiling
-        verdict = (f"{lines} lines against a ceiling of {ceiling} — **{over} over**."
-                   if over > 0 else
-                   f"{lines} lines against a ceiling of {ceiling} ({ceiling - lines} spare).")
+    if rel in words_c and word_count:
+        # The two CLAUDE.md files: words stand in for tokens, bold spans for competing
+        # rules. A line count is not reported for them — joining lines met it while
+        # the file grew (check_claude_md_claims.py § 4c).
+        verdict = (_against(word_count(text), "words", words_c[rel]) + "; "
+                   + _against(attention_count(text), "bold spans", attn_c[rel]) + ".")
+    elif ceiling:
+        verdict = _against(lines, "lines", ceiling) + "."
     else:
         verdict = (f"{lines} lines, no ceiling registered for this path — add one to "
                    f"CEILINGS in scripts/check_claude_md_claims.py in this commit.")

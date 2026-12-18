@@ -2,24 +2,17 @@
 
 This file is loaded into every Claude Code session. It describes the project architecture, conventions, and key design principles for the developer (Claude Code). It is NOT the runtime system — that is `core/orchestrator.py`.
 
-> **Ceiling: 300 lines** — a hard limit with deliberate headroom (Mike, 2026-08-14), set when the
-> always-on tier was split (810 lines on 08-13, 554 before the split; 279 after). Anthropic's
-> stated target is 200; this file's binding keep-list does not fit under it, and a ceiling the
-> file permanently violates trains you to ignore the warning. Length does not merely cost more:
-> the documented effect is **reduced adherence to the rules already here**, which made this file
-> a plausible cause of the under-surveyed edits it was written to prevent. The headroom is for
-> recording a new binding rule — not for letting area detail drift back in.
->
-> **Nothing was deleted in that split — it moved to `.claude/rules/` with its rationale intact.**
-> Before adding here, ask: *is this binding-everywhere, or area-specific?* Area-specific goes to
-> the rule file for the area (index below). Only what must survive `/compact` belongs here —
-> path-scoped rules are **not** re-injected after compaction; root `CLAUDE.md` is.
+> **Every rule here costs adherence to every other, so this file has ceilings in words and bold
+> spans** (`scripts/check_claude_md_claims.py` § 4c). Before adding, ask: *binding everywhere, or
+> area-specific?* Area-specific goes to its rule file (index below); only what must survive
+> `/compact` belongs here. Why, and where a new lesson goes:
+> [`.claude/rules/docs-and-logs.md`](.claude/rules/docs-and-logs.md).
 
 ---
 
 ## What This Project Is
 
-A voice-first personal AI life manager. A director and companion for a human life, not a scheduler or task manager. Built on a thin Python harness with all behavior living in editable config files.
+A voice-first personal AI life manager. A director and companion for a human life, not a scheduler or task manager. **Mark 3 since the 2026-12-17 reset:** Mirror is the one voice and the one decider, Sibling the background observer; units of capability and Builder replace Mark 1's agent graph, migrated in place, with one database per user.
 
 **Core principle (amended 2026-11-23, D3):** config owns judgement and policy; code owns procedure, evidence and anything a rule can decide exactly — because a model asked to count, look up or check what code already knows does it less reliably, and pays a model turn for it.
 
@@ -29,26 +22,19 @@ A voice-first personal AI life manager. A director and companion for a human lif
 
 No code, config, or agent-file edit happens in a session until that session has actually read:
 
-1. **`SESSION.md`** — current phase, what's in progress, what's blocked or frozen.
+1. **`SESSION.md`** — current phase, what's in progress, what's blocked or frozen, and any file-ownership rules in effect (which files are frozen, which track owns them, what "propose, don't edit" applies to).
 2. **The active roadmap it points to** — currently the Mark 3 plan, [`docs/mark3/mark3_plan_2026-12-14.md`](docs/mark3/mark3_plan_2026-12-14.md): stages, freezes, hard-fail criteria. Mark 1's `ROADMAP.md` and the full static plan were removed at the reset and are recoverable with `git show mark1-records-2026-12-17:<path>` ([the index](docs/mark1_archive_index_2026-12-17.md)).
-3. **Any file-ownership rules in effect** (e.g. a parallel-chats index, as Mark 1 kept under `archive/plans/`) — which files are frozen, which track owns them, what "propose, don't edit" applies to.
+3. **What a recent session deliberately did to the same file** — `git log --oneline -- <file>`, its log entry, and `git show <sha>~1:<file>`. Say in the plan what the check confirmed and what it killed.
 4. **The current state of the specific file(s) about to be touched** — not a memory of what they contained earlier in this conversation or a prior one.
 
 This applies even to small, well-intentioned additions made in service of a good design
 discussion. If `SESSION.md` or the roadmap doesn't clearly resolve whether a file is safe to
 edit right now, ask before editing — don't infer permission from the fact that the conversation
-reached an implementation-shaped request. **Area-specific cautions — the lifted agent-file
-freeze, the `core/orchestrator.py` refactor claim, the domains with named hard-fail criteria —
-are in the rule file for each area** and arrive when you read one of its files.
+reached an implementation-shaped request. **Area-specific cautions — the agent-layer freeze,
+the domains with named hard-fail criteria — are in the rule file for each area** and arrive when
+you read one of its files.
 
-> **This check is now also enforced mechanically.** `scripts/hook_context_gate.py`
-> (`PreToolUse` on `Write|Edit`) briefs you on the file you are about to change — its tier,
-> governing rule file, open backlog items, recent commits and `docs/mark3/log/` decision history —
-> **once per file**, and still warns once per session when `SESSION.md` is
-> unread. It **warns, never blocks**: refusing an edit to enforce a reading habit would
-> discard work the user asked for, which is the worse failure. It resolves the repo root
-> from the *target path*, so worktree edits are covered — they silently were not until
-> 2026-08-14. The prose above is still the rule; the hook is what stops it being skimmed past.
+> `scripts/hook_context_gate.py` briefs you once per file at the edit (tier, rule file, open items, commits, `docs/mark3/log/` history) and warns once if `SESSION.md` is unread. It **warns, never blocks**, and checks only two of the four reads above, so the prose is still the rule.
 
 ---
 
@@ -63,68 +49,45 @@ fetch them, and they cost nothing in sessions that never touch the area.
 
 | Rule file | Governs | Carries |
 |---|---|---|
-| [`.claude/rules/agent-files.md`](.claude/rules/agent-files.md) | `config/agents/**`, `config/modules/routing*.yaml` | a named tool is a specification; One Home Per Rule Class; the freeze that was lifted; the allowlist trap |
+| [`.claude/rules/agent-files.md`](.claude/rules/agent-files.md) | `config/agents/**`, `config/modules/routing*.yaml` | a named tool is a specification; One Home Per Rule Class; the agent-layer freeze; the allowlist trap |
 | [`.claude/rules/personas.md`](.claude/rules/personas.md) | `config/personas/**`, `core/persona.py` | the VM owns live persona config; fail-closed identity resolution |
-| [`.claude/rules/orchestrator.md`](.claude/rules/orchestrator.md) | `core/**`, `tools/**` | security architecture; the A8 refactor claim; privacy enforced in Python |
+| [`.claude/rules/orchestrator.md`](.claude/rules/orchestrator.md) | `core/**`, `tools/**` | security architecture; privacy enforced in Python and never narrated; the tool pattern |
+| [`.claude/rules/tests-and-spend.md`](.claude/rules/tests-and-spend.md) | `tests/**`, spend guard, routing, model checks, `scripts/new_worktree.sh` | live-test cost approval; stub every live meter; three kinds of "tokens"; adopting a model |
+| [`.claude/rules/python.md`](.claude/rules/python.md) | `**/*.py` | coding style |
+| [`.claude/rules/whatsapp-clean-room.md`](.claude/rules/whatsapp-clean-room.md) | the WhatsApp intake and its Android screens | the clean room: what a session may never read |
 | [`.claude/rules/mike-time.md`](.claude/rules/mike-time.md) | `docs/mark3/**` | the screen for Mike's time; a pending hours decision is raised before its work is written |
 | [`.claude/rules/deploy.md`](.claude/rules/deploy.md) | `scripts/**`, `deploy.sh`, `.claude/settings.json` | the four deploy rules bought with incidents; how to probe a permission rule |
 | [`.claude/rules/docs-and-logs.md`](.claude/rules/docs-and-logs.md) | `SESSION.md`, `DEV_BACKLOG.md`, `archive/**`, `docs/**`, `.claude/commands/**` | which file holds what; append-vs-replace; ceilings; where a new lesson goes |
 
-**Two limits worth knowing, because they are when the map matters more than the territory.**
-
-1. **High-level structural work may never open a governed file**, so no rule fires. If you are
-   doing architecture, refactor planning or cross-cutting review, read the relevant rule file
-   deliberately — one tool call. Knowing what you have *not* been shown is what prevents the
-   confident wrong decision.
-2. **`/compact` drops path-scoped rules and does not re-inject them.** They reload the next time
-   a matching file is read. This index survives, because root `CLAUDE.md` is re-injected — so
-   after a compaction, treat the rules as absent until you re-read one.
-
-A second, later net catches what both miss: `scripts/hook_context_gate.py` briefs you at the
-moment of a `Write`/`Edit` with that specific file's tier, governing rule file, open backlog
-items, commits and `docs/mark3/log/` history. Rules arrive when you walk into the room; the
-briefing taps you on the shoulder as you pick up the pen.
-
-→ Which command to fire and when: [docs/WORKFLOW.md](docs/WORKFLOW.md).
+**When the map matters more than the territory:** delivery fires on `Read` only — a `grep`
+survey or a blind write triggers nothing — and `/compact` drops these rules until a matching file
+is read again. Architecture, refactor planning or cross-cutting review may never open a governed
+file, so read the relevant rule file deliberately: one tool call.
 
 ---
 
 ## Change tiers — what needs Mike's approval
 
-**`.claude/settings.json` is the authority, not this table.** It is machine-enforced; a second
-copy here would go stale and the stale copy would keep being read. Read it there. In summary:
+**`.claude/settings.json` is the authority:** `deny` blocks (Denied), `ask` prompts on `Edit` only
+(Red; a `Bash` `ask` is ignored, so `git push` runs ungated). Anything that must never happen
+unattended belongs in `deny`; how the rules behave and how to probe one:
+[`.claude/rules/deploy.md`](.claude/rules/deploy.md).
 
-| Tier | Roughly | Behaviour |
-|---|---|---|
-| **Green / Amber** | `tests/`, `scripts/`, `docs/`, `tools/`, most of `core/`, `config/agents/*.md`, `routing*.yaml` (Amber since 2026-11-24) | applied without a prompt |
-| **Red** | `core/{router,persona,scheduler,spend_guard}.py`, `git push` | prompts every time — **except `git push`, see below** |
-| **Denied** | `config/constitution.md`, `config/personas/mike*`, `data/personas/**`, `.env`, `vertex-key.json`, **`./deploy.sh`** | blocked; must be lifted explicitly |
-
-> **`ask` is honoured for `Edit` rules here and ignored for `Bash` ones** (measured in both
-> harnesses by hand, 2026-08-14) — split by **tool family**, not by interactivity. So the Red
-> row's file edits prompt; `git push` runs silently. `deny` is enforced for both families.
-> **`./deploy.sh` is therefore Denied** (Mike, 2026-08-14) — the only ungated irreversible action.
->
-> **Anything that must never happen unattended belongs in the Denied row.** Rule probing, `git push`'s
-> inert Red, and why **a hook cannot lift a deny** (probed; the plan-scoped lift was retired — a
-> Denied edit is Mike's to make or lift): [`.claude/rules/deploy.md`](.claude/rules/deploy.md).
-
-The Denied row turns two standing prose rules into mechanism: the constitution is Tier 0, and
+The Denied rules turn two standing prose rules into mechanism: the constitution is Tier 0, and
 **the VM owns live persona config** ([`.claude/rules/personas.md`](.claude/rules/personas.md)).
 Red is also the line for *who builds*: Red-tier work — **and agent files and routing, though
 Amber since 11-24** — is not delegated to a subagent, because there the judgement is the work.
+Red is drawn where a wrong change is quiet: a broken script fails at once and loudly, while a
+wrong line in an agent file changes how Metatron talks to you for weeks without anything erroring.
+
+**Plan and build on the Opus line, review cold on the Fable line (Mike, 09-24): independence,
+not capability.** Current versions: the Mark 3 plan § 18.
 
 > **Nothing about this project leaves this machine without Mike saying so first (2026-08-18).**
-> `Artifact`, `WebFetch` and `WebSearch` are **Denied**. A session published a full backlog
-> inventory — carrying a real family member's first name — to a claude.ai-hosted page, proactively
-> and unasked. **"Starts private" is not "stays on the machine":** an artifact is
-> access-controlled on third-party infrastructure, which is the precise distinction the binding
-> privacy ruling (`docs/binding_privacy_ruling.md`) turns on. Worse, **no tool available here can delete one** — the contents can be
-> overwritten, the URL cannot be withdrawn except by Mike from claude.ai. An irreversible outbound
-> action taken on a default is why this is a deny and not an ask.
->
-> **To produce a shareable document, write a file** — `docs/mark3/` is the convention (prompts: `docs/mark3/handoffs/`). Lift
-> this per-occasion if Mike asks for a published page; never to make a task more convenient.
+> `Artifact`, `WebFetch` and `WebSearch` are **Denied**: a published page cannot be withdrawn by
+> any tool here. To share a document, write a file in `docs/mark3/` (prompts:
+> `docs/mark3/handoffs/`); a lift is per occasion, on Mike's ask, never for convenience. The
+> incident: [`.claude/rules/deploy.md`](.claude/rules/deploy.md).
 
 ---
 
@@ -135,11 +98,13 @@ Use precise names. Avoid pronouns and generic terms.
 | Term | Meaning |
 |---|---|
 | **Claude Code** | The development interface — the CLI/IDE tool used to build this project. Not the runtime. |
-| **Orchestrator** | `core/orchestrator.py` — the runtime brain. Loads config, calls a model API, dispatches tools. |
+| **Mirror / Sibling / unit / Builder** | Mark 3: the one voice and decider; the background observer; a unit of capability; the part that builds and repairs units. Names from the Mark 3 plan. |
+| **Orchestrator** | `core/orchestrator.py` — Mark 1's runtime brain, until phase 4 retires its agent layer. Loads config, calls a model API, dispatches tools. |
 | **[Model name]** | The specific AI model called at runtime. Always by the exact name `config/modules/routing*.yaml` gives it. Never "Claude" as a generic runtime label. |
-| **[Agent name]** | The instruction file loaded for a session. Always by name: Time Director, Goals Interviewer, Diarist. Not "the agent" generically. |
+| **[Agent name]** | A Mark 1 instruction file, until phase 4. Always by name: Goals Interviewer, Diarist, Coordinator. Not "the agent" generically. |
 | **Anthropic / OpenAI / Gemini API** | Cloud APIs for those vendors' models. Name the API, not "the cloud". |
-| **Ollama** | Local model server at `localhost:11434`. Runs models like qwen3:14b locally. |
+| **Ollama** | Local model server at `localhost:11434`; the local development path only. |
+| **The app** | `static/index.html`, the same file inside the APK (`android/`). `~/Desktop/chat`, an additional working directory, is Chorus, an unrelated app (an exploration once reported on the wrong one, 08-20). |
 
 The `--provider` flag in the Orchestrator CLI is a code-level routing argument. In documentation and comments, name the specific API or model instead.
 
@@ -147,7 +112,9 @@ The `--provider` flag in the Orchestrator CLI is a code-level routing argument. 
 plain language, then the `[DB-XXXX-XX]` id: *"specialists claim an email was sent that never was
 `[DB-0810-13]`"*, not *"`[DB-0810-13]`, ease 2, Red tier"*. Applies everywhere the id appears —
 ordinary chat, triage tables, cluster plans, close-outs. A bare code makes Mike look the item up
-before he can judge it, and in a ten-item table that cost lands ten times.
+before he can judge it, and in a ten-item table that cost lands ten times. **Mark 3's codes the
+same way:** plain name first, then the code and its kind — *"the save-point window (W2,
+walkthrough)"*, *"the VM Python upgrade (C16, hours decision)"* — and a § always names its file.
 
 ---
 
@@ -165,7 +132,7 @@ fallback. Table, owners and fail-closed resolution:
 | Tier | Examples | Storage | Analysis |
 |---|---|---|---|
 | Open | Research, general queries with no personal context | Cloud OK | Cloud LLM |
-| Sensitive | All goal data (`private_why`, `shareable_what`), activity logs, health, finances, prime directive, mission | Local only | Local LLM only |
+| Sensitive | All goal data (`private_why`, `shareable_what`), activity logs, health, finances, prime directive, mission | as the binding ruling allows (below) | as the binding ruling allows |
 
 The semi-sensitive tier has been collapsed into sensitive. Empirical testing showed that `shareable_what` (instrumental goals) carries sufficient inferential signal to reconstruct `private_why` when combined with behavioral patterns — the privacy boundary between them does not hold in practice. All personal context is now sensitive-tier by default. Cloud LLMs are used only for fully decontextualized tasks: generic research, writing, or advice with no personal context attached. Enforce at the tool layer, not in prompts.
 
@@ -175,30 +142,18 @@ The semi-sensitive tier has been collapsed into sensitive. Empirical testing sho
 
 ## Design Principles
 
-**Discretion between layers.** Users see output, not process. When building agents, interviews, or inter-model features: the methodology is infrastructure. Never surface which model was called, which framework shaped a question, or how a recommendation was derived — unless that transparency is an explicit design goal of the feature. This applies to agent config files, tool implementations, and orchestrator routing alike.
-
-**Privacy between layers.** Sensitive data routing (local vs. cloud LLMs) is enforced in Python tool code and is never narrated, leaked across agents, or exposed in user-facing output. Agents must not reference their own model identity, data tier, or routing decisions in responses. The system enforces privacy silently.
-
-**The tool surfaces hypotheses, not verdicts.** Interviews, check-ins, and audits produce a working hypothesis about who the user is and what they want — a first draft that gets verified or falsified through daily use and regular re-interviews. Build features with this in mind: output should invite correction, not foreclose it. This framing is internal to the development context and is never surfaced to users.
-
-See `config/constitution.md` for the runtime expression of these principles. *(A companion
-config/frameworks.md — unbackticked deliberately, so `scripts/check_claude_md_claims.py` does not
-read it as a live path — is **planned, not present**, and has never existed. Do not send a session
-to read it; re-add the backticks in the commit that creates it.)*
+The product principles live where they are enforced (moved at the reset, 12-17): discretion and
+the hypothesis frame in `config/constitution.md` and the Mark 3 intent register; privacy between
+layers in [`.claude/rules/orchestrator.md`](.claude/rules/orchestrator.md), with the code.
 
 ---
 
 ## Coding Conventions
 
-- Python 3.11+
-- No frameworks beyond what's needed (FastAPI for server, FAISS for memory, anthropic SDK)
-- Flat, readable functions — no premature abstraction
-- Type hints on all public functions
-- Config files: Markdown for narrative content, YAML for structured settings, JSON for data records
-- All sensitive data paths must be enforced in Python tool code, never in prompts
-
-→ Adding a module, the tool schema pattern, model-ID maintenance, phase review and testing
-conventions, generated-file naming: [docs/CONVENTIONS.md](docs/CONVENTIONS.md).
+**Python versions:** the Mac and, since the switch on 12-18 (W24), the VM run 3.14. Code stays
+3.11-compatible until the VM's rollback environment `.venv-311` is removed (≈12-25) — 3.11 has
+refused syntax 3.12 accepts, silently switching off three features for two weeks. Style:
+[`.claude/rules/python.md`](.claude/rules/python.md).
 
 ### Deploy safety
 
@@ -207,7 +162,10 @@ Four rules bought with real incidents, each with its incident:
 One is repeated here because it binds **any** session that commits, including one that never
 opens a script: **`git diff` every file before you stage it** — staging by filename does not
 protect you from another session's lines inside that file, and two chats often run against this
-one working tree.
+one working tree. **Before any commit, run `git diff --cached --stat` as its own tool call and
+read it**, never chained to `git commit`: another window's staged files ride into a commit that
+names only yours (three times: 11-23 twice, 12-14, each with the check chained). If anything
+staged is not yours, stop and ask Mike. The commit guard only advises on such files.
 
 ---
 
@@ -262,39 +220,33 @@ rule, 2026-09-02). Whenever a session surfaces or depends on one: name it explic
 **propose an instructional walkthrough session** — steps prepared in advance, Mike executing
 live with guidance. An (M) item standing with no proposed session is the failure this rule
 exists to prevent. **Before writing one, raise any pending hours decision and run the screen** in
-[`.claude/rules/mike-time.md`](.claude/rules/mike-time.md) (D65, 12-16).
+[`.claude/rules/mike-time.md`](.claude/rules/mike-time.md) (D65, 12-16). Every VM command in a
+walkthrough comes with the tunnel command from the MacBook, in both forms (tunnel in, then the
+command; and one-shot `--command`) (Mike, 11-24).
 
 ---
 
 ## Chat Archiving
 
-**Run `/archive`** — five steps in `.claude/commands/archive.md`, executed rather than
-remembered. Two rules bind every session: **`docs/mark3/PROJECT_LOG.md` is appended** — and it is
-**generated** from `docs/mark3/log/` fragments, so write a fragment, never edit the log — while
-**`SESSION.md` is replaced**: detail to the log, current state only in the primer. Transcripts:
-`~/.claude/tools/archive_chats.py`, run mid-session at the trigger points, **never reported as
-partial**. The rest: [`.claude/rules/docs-and-logs.md`](.claude/rules/docs-and-logs.md).
+Close with `/archive`. The log is generated from `docs/mark3/log/` fragments — write a fragment,
+never edit `docs/mark3/PROJECT_LOG.md` (`qa_sweep.sh` fails a hand edit). The rest:
+[`.claude/rules/docs-and-logs.md`](.claude/rules/docs-and-logs.md).
 
 ---
 
 ## Key Design Decisions (don't revisit without good reason)
 
-**This is the only list of these.** `SESSION.md` carried a second one under an almost
-identical heading until 2026-08-03; the two had different contents, so whichever you found
-first looked like the whole set. Both are merged here.
-
-> **Decision-level statements never name a model provider.** This list said *"Orchestrator
-> calls Claude API directly"* long after the runtime moved to Vertex Gemini — and rewriting it
-> to say "Vertex" would go stale again the moment routing moves back to self-hosted, which is
-> the stated North Star. Providers belong in `config/modules/routing*.yaml`, which is the only
-> copy the running system reads. This is the standing *"don't write down values with a short
-> half-life"* rule applied one layer up, to decisions.
+**The only list of these** (a second copy in `SESSION.md` diverged from it until 08-03). **They
+never name a model provider:** providers live only in `config/modules/routing*.yaml`, the copy
+the running system reads — this list once said "Claude API" long after the runtime moved.
 
 - **The Orchestrator calls a model API directly** — it does not spawn Claude Code sessions at runtime. Which provider answers is a routing-config choice, not an architectural one.
 - **Tools are plain Python functions** registered as tool schemas — no separate MCP server processes at runtime.
 - Scheduler daemon invokes orchestrator sessions; the orchestrator itself is stateless between sessions.
 - FAISS for memory — prevents context window limits from degrading long-term recall.
 - **Config owns judgement and policy; code owns procedure, evidence and anything a rule can decide exactly** (D3, 2026-11-23, amending "config files are the product") — a model re-deriving what code can count is slower and less reliable.
-- **Sensitive data never reaches shared cloud infrastructure — fail-closed, no fallbacks (binding ruling 2026-06-10).** Head layer and all personal-data specialists run local. Ollama down = hard error, never a cloud call. **Amendment 2026-06-18:** a dedicated VM with verified Zero Data Retention (e.g. Vertex AI ZDR) is acceptable during testing — contractual sequestration is a distinct threat model from shared cloud. North star remains architectural security on private hardware; **the VM path is explicitly temporary.** **Clarification 2026-08-09:** that amendment is the project-wide default for the single-user development phase, not a per-feature exception — new sensitive paths on the ZDR VM (e.g. correspondence-derived tone extraction) need no separate ruling. Fail-closed, the north star and the expiry condition are unchanged, and the clarification additionally lapses if the deployment stops being single-user. **Amendment 2026-10-26:** extended to a second user on her informed consent, given in the app and recorded per user (`data/personas/{p}/consents.json`) — it lapses for any user without the same record. **Amendment 2026-11-18:** her data carries exactly the assumptions and clearances `mike`'s does, universally — every developer channel included; the consent records still gate their paths for every user. Full text: `docs/binding_privacy_ruling.md`.
+- **Sensitive data never reaches shared cloud infrastructure — fail-closed, no fallbacks (binding ruling 2026-06-10).** Ollama down = hard error, never a cloud call. **Current basis:** the dedicated Vertex VM is the project-wide default during testing (06-18, 08-09) — **explicitly temporary**, the north star being private hardware — and covers the second user exactly as it covers `mike` on her consent recorded in `data/personas/{p}/consents.json` (10-26, 11-18); it lapses for any user without that record. Every amendment and expiry condition: `docs/binding_privacy_ruling.md`.
 - **Archive-on-merge:** data is never deleted — it is moved to archive with a `merged_into` pointer.
+- **A mechanism that a later, larger decision made obsolete is retired, not kept as a fallback** (Mike, 09-24: otherwise "the tail wags the dog"), and **retired means archived, never deleted** (Mike, 12-14: "No code should ever be deleted").
+- **No off-machine backup — an accepted risk, for both users (Mike, 09-04, 09-05; kept 12-17).** Every backup sits on the Mac's internal disk; only losing the Mac and the VM's data together loses everything. Do not re-raise it.
 - `age` encryption in Phase 6 — not before real sensitive data accumulates. Until then, file permissions (`600`) are the protection.

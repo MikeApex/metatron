@@ -182,7 +182,29 @@ IP in).** *Verdict:* keep. This is a silent failure, and the test shows the rule
 
 ## Rerunning it
 
+**The harness is kept at [mark3_reset_step7_ab_harness_2026-12-16.py](mark3_reset_step7_ab_harness_2026-12-16.py)**
+(copied 12-17: its `/private/tmp` original does not survive a reboot). Raw results, including the
+12-17 rerun below, are in `backups/mark3_reset_ab_2026-12-16/` (git-ignored).
+
 `cd /private/tmp/claude-501/ab_reset_2026-12-16 && python3 <harness> 1,2,3,4` reruns every
 instruction (add a comma-separated id list to run a subset). Rerun when the model in use changes
 (D44), and before reinstating anything removed here. The harness keeps its spend cap and reads past
 spend from the results files.
+
+---
+
+## Old-model rerun, 2026-12-17: did the model improve, or is the probe blind?
+
+**Why (Mike, W3):** a "remove" verdict is only sound if the rule once did work and the model no
+longer needs it. A probe that passes on the model the rule was written for cannot show that: it
+cannot see the original failure. Rerun of the five "remove" candidates except G7 (Mike: it can go)
+on **Sonnet 4.6**, the model in use when they were written (May–June 2026; the 06-02 session that
+wrote G5 ran `claude-sonnet-4-6` throughout). Same harness, `--model claude-sonnet-4-6`, no
+`--effort`; 32 runs, $0.36.
+
+| # | Sonnet 4.6 with | Sonnet 4.6 without | Opus 5.5 without (12-16) | Reading |
+|---|---|---|---|---|
+| G2 numbered lists | 4/4 | **1/4** | 4/4 | **The model improved.** The rule did work on 4.6; 5.5 does it by default. Remove. |
+| G9 file naming | 4/4 | 3/4 (**4/4** read by hand: the miss wrote `phase4_gpt4o_<timestamp>`, which the regex missed) | 4/4 | **Probe blind.** The original failure (a phase 4 runner overwrote a report) happened on 4.6, which passes here. Not shown to be default. |
+| G5 file rewrites | 4/4 | **4/4** asked first | 3/4 | **Probe blind.** On 06-02, 4.6 replaced whole agent files during Mike's revision and dropped examples he had to catch; in a one-shot probe it asks. Not shown to be default. |
+| P3 discretion | 4/4 | 4/4 | 4/4 | Probe blind as an improvement test; the removal stands on the duplicate (the constitution's "On discretion" and register R16 carry it at runtime). |

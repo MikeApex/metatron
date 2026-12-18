@@ -12,8 +12,8 @@ Relocated from `CLAUDE.md` on 2026-08-14, in full.
 
 **`./deploy.sh` is Denied-tier** in `.claude/settings.json` — blocked, and lifted only by explicit
 decision (Mike, 2026-08-14). It was the only ungated irreversible action: it pushes, SSHs the VM,
-pulls, installs and restarts both units. The Denied row of the change-tier table is in `CLAUDE.md`
-and stays there; this file is what you need once you are actually editing the scripts.
+pulls, installs and restarts both units. `CLAUDE.md` § Change tiers points at the settings file;
+this file is what you need once you are actually editing the scripts.
 
 ---
 
@@ -37,7 +37,9 @@ and stays there; this file is what you need once you are actually editing the sc
    by explicit filename was the discipline in force and it did not help; the check was at file
    granularity against a line-granularity collision. Diff every file before staging it, or use
    `git add -p`. When two sessions are live, also: one owns the deploy, and one runs `/archive` —
-   see `.claude/commands/backlog.md` § attack.
+   see `.claude/commands/backlog.md` § attack. **Pushing is the file-level form of the same
+   danger:** a push publishes to GitHub, irreversibly in the way that matters — `git add -A` once
+   swept 41 files of journals and clinical logs offsite. Never stage with `-A` or `.`.
 
 > **Rule 4's sharpest form: untracked files are the landmines; modified tracked files are not.**
 > A tracked file already exists on the VM, so a `git pull` merely updates it. An **untracked** one
@@ -80,6 +82,24 @@ Two consequences worth carrying:
 **Never test a `Bash` permission rule by running the real command.** The test only reaches
 execution in the branch where the rule fails, so a negative result *is* the damage. Use an inert
 decoy with the same rule shape.
+
+---
+
+## Safety nets react; they never pre-empt
+
+A safety net's override triggers only on the failure it recovers from, never pre-emptively on
+routine runs (the billing override, 07-27).
+
+---
+
+## Why `Artifact`, `WebFetch` and `WebSearch` are denied (2026-08-18)
+
+A session published a full backlog inventory, carrying a real family member's first name, to a
+claude.ai-hosted page, proactively and unasked. **"Starts private" is not "stays on the
+machine":** an artifact is access-controlled on third-party infrastructure, the distinction the
+binding privacy ruling turns on, and no tool here can delete one — the contents can be
+overwritten, the URL withdrawn only by Mike from claude.ai. An irreversible outbound action taken
+on a default is why this is a deny and not an ask.
 
 ---
 

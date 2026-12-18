@@ -220,21 +220,9 @@ def check_named_paths() -> None:
 # these WARN rather than fail, matching how the prose describes them.
 
 CEILINGS = {
-    # 250 -> 300 on 2026-08-14 (Mike's decision), with the .claude/rules/ split.
-    #
-    # Anthropic's stated target is 200 and the file landed at 279, NOT the ~180
-    # the plan projected: the plan's own keep-list (infrastructure traps, change
-    # tiers, terminology, four-tier hierarchy, privacy tiers, design decisions)
-    # sums past 200 on its own, and that arithmetic was never done when the
-    # target was set. Rather than delete safety-binding content to hit a number
-    # -- the ratchet this project's conventions warn against -- the ceiling is
-    # set at 300: a hard limit the file is genuinely under, with room to record
-    # a new binding rule without the next session having to argue one out first.
-    #
-    # A ceiling the file permanently violates is the failure mode this codebase
-    # documents repeatedly: a standing WARN teaches the reader to skip the
-    # output, and then it catches nothing. 300 warns only on real regrowth.
-    "CLAUDE.md": 300,
+    # The two CLAUDE.md files are NOT here since 2026-12-18 -- see WORD_CEILINGS
+    # and ATTENTION_CEILINGS below. (Root CLAUDE.md was 250 -> 300 lines on
+    # 2026-08-14; the global file 215 lines from 2026-12-17.)
     "SESSION.md": 200,
     # DEV_BACKLOG.md is NOT here -- see ITEM_CEILINGS below. [DB-0810-06]
     # 100 -> 150 on 2026-08-15 (Mike's decision). The file had been over the
@@ -270,6 +258,12 @@ CEILINGS = {
     # Added 2026-12-16 (D65) at 77 lines: the screen for Mike's time, and the
     # rule that a pending hours decision is raised before its work is written.
     ".claude/rules/mike-time.md": 90,
+    # Three created at the reset's step 7 (2026-12-17), set just above what they
+    # measured (72, 17, 30): rules re-homed from the two never-loaded docs files
+    # and from SESSION.md, which step 10 rewrote.
+    ".claude/rules/tests-and-spend.md": 90,
+    ".claude/rules/python.md": 30,
+    ".claude/rules/whatsapp-clean-room.md": 45,
     # Mirror's instruction file (Mark 3 plan 2.1; D24, D40), added at the reset
     # (2026-12-17) before the file exists -- check_ceilings() skips a missing path.
     # 150 is a PLACEHOLDER: neither the plan nor the step-7 proposal names a
@@ -278,6 +272,56 @@ CEILINGS = {
     # Vertex's 4,096-token cache floor (CLAUDE.md § Infrastructure traps, 6).
     "config/agents/mirror.md": 150,
 }
+
+# --- 4c. The always-on files are bounded by WORDS and by EMPHASIS, not lines ----
+# Mike, 2026-12-18: what the model pays for is tokens, and adherence is "likely tied
+# to the number of things requiring attention, rather than the word count". Lines
+# were a proxy for tokens that only holds while line length is constant, and these
+# files mix hard-wrapped and single-line paragraphs. It failed the day before: the
+# global file met its 215-line ceiling by joining lines while its words GREW
+# 2,690 -> 2,821. Joining lines saves nothing; these two measures cannot be met
+# that way.
+#
+# WORDS stand in for tokens (a whitespace-split count; no tokenizer is installed
+# and none would match Anthropic's exactly -- the ratio is what matters).
+#
+# ATTENTION is the number of **bold** spans outside tables and code fences: the
+# places where the file itself says "attend to this". It is a proxy for the number
+# of competing rules, chosen because the way to game it -- un-bolding something --
+# really does lower the competition for attention, which joining lines never did.
+# Tables are excluded because their bold is labels (terms, file names), not
+# directives. What it misses: an unbolded rule is not counted, so words stay
+# beside it.
+#
+# Both set just above the 2026-12-18 measurement (project 2,928 words / 45 spans;
+# global 2,655 / 50), the same "never at the measured value" precedent as every
+# ceiling above. Root CLAUDE.md's history: 810 lines on 08-13, 300 -> 283 -> 252
+# lines across 12-17/18; Anthropic's stated target is 200 lines. The global file
+# binds every project, so a new global rule should displace an old one.
+_GLOBAL_CLAUDE = str(Path.home() / ".claude" / "CLAUDE.md")
+WORD_CEILINGS = {
+    "CLAUDE.md": 3000,
+    _GLOBAL_CLAUDE: 2700,
+}
+ATTENTION_CEILINGS = {
+    "CLAUDE.md": 50,
+    _GLOBAL_CLAUDE: 55,
+}
+
+_BOLD = re.compile(r"\*\*[^*\n]+?\*\*")
+_FENCE = re.compile(r"```.*?```", re.S)
+
+
+def word_count(text: str) -> int:
+    """Whitespace-split words: the stand-in for tokens."""
+    return len(text.split())
+
+
+def attention_count(text: str) -> int:
+    """Bold spans outside tables and code fences: what the file marks as needing attention."""
+    text = _FENCE.sub("", text)
+    return sum(len(_BOLD.findall(line)) for line in text.splitlines()
+               if not line.lstrip().startswith("|"))
 
 # --- 4a. The backlog is bounded by ITEMS, not lines --------------------------
 # Mike, 2026-08-15 ([DB-0810-06]), raised while deciding a trim on a 922/450
@@ -333,6 +377,15 @@ def check_ceilings() -> list[str]:
         lines = len(path.read_text().splitlines())
         if lines > ceiling:
             warnings.append(f"{rel}: {lines} lines, ceiling {ceiling}")
+    for table, measure, unit in ((WORD_CEILINGS, word_count, "words"),
+                                 (ATTENTION_CEILINGS, attention_count, "bold spans")):
+        for rel, ceiling in table.items():
+            path = ROOT / rel
+            if not path.exists():
+                continue
+            n = measure(path.read_text())
+            if n > ceiling:
+                warnings.append(f"{rel}: {n} {unit}, ceiling {ceiling}")
     for rel, ceiling in ITEM_CEILINGS.items():
         path = ROOT / rel
         if not path.exists():
@@ -406,7 +459,7 @@ def main() -> int:
     warnings = check_ceilings()
 
     if warnings:
-        print("WARN — line ceilings crossed (move something out; not a failure):")
+        print("WARN — ceilings crossed (move something out; not a failure):")
         for w in warnings:
             print(f"  {w}")
         print()

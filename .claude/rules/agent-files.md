@@ -69,12 +69,6 @@ Why it existed still holds: a rule you have to remember is not a control — the
 split happened *inside a single commit* and survived a week because nothing re-checked the two
 halves against each other.
 
-**The hook was scoped to what changed, deliberately.** An agent-file edit reported on that agent. A routing
-edit read the uncommitted diff and reported only the agents whose block actually moved. The
-unscoped version emitted 37 findings on every grant edit — the volume that teaches you to skip
-the output, which is the same reason this guard was deliberately **not** wired into the
-quality-event stream or `DEV_BACKLOG.md`.
-
 > **Known limit, so nobody over-trusts a clean report.** Detection is regex over backticked
 > `lower_snake_case` names, gated on evidence that a name is a *tool* — a call paren, a leading
 > bullet, or an invocation verb — because these files are full of parameter names and JSON keys
@@ -168,3 +162,16 @@ point, not a verdict — lexical scores at this scale picked the wrong partner t
 The flagged preference is the reliable part. `CLASSES` in `core/rule_classes.py` is incomplete by
 construction; add a class when a duplicate slips through rather than treating a clean report as
 proof.
+
+---
+
+## Adding a Mark 1 agent module (retires with this file at phase 4)
+
+Moved from the never-loaded docs file CONVENTIONS at the reset (2026-12-17). Frozen today; for when the plan names one.
+1. `config/agents/{module}.md`; 2. tools in `tools/{module}.py` (the tool pattern:
+`.claude/rules/orchestrator.md`); 3. `config/modules/{module}.yaml` if it needs settings;
+4. register the tools in `core/orchestrator.py` → `register_tools()`; 5. if it should know about
+the user's logs (R26): add it to `TAGGABLE_AGENTS` in `tools/data_objects.py`, give its agent file
+an italic one-line remit under the title, then on the VM run
+`.venv/bin/python scripts/check_data_object_relevance.py --agent {module} --all` (a dry run,
+≈ $0.0005 a log) and again with `--apply`.

@@ -27,15 +27,12 @@ and no rule about ownership — `SESSION.md` had reached 775 lines, 80% of it hi
 | `.claude/rules/*.md` | area rules and their full rationale | edited | on read of a matching path |
 | `SESSION.md` | **current state only** | **replaced** | `/metatron-code` |
 | `DEV_BACKLOG.md` | **Metatron** work outside the roadmap, in priority order | `## Inbox`/`## Machine log` machine-written, rest curated — ritual in `/backlog` | **on demand** — synced every session, read only when working the backlog |
-| `ROADMAP.md` | **live** tracks, phase gates, freezes — abridged | edited | `/metatron-code` |
-| `mark1-records-2026-12-17:archive/plans/phase5_to_future_roadmap_2026-06-10.md` | the full plan — completed tracks, Phase 6B/7 detail | **never edited — it is dated and static** | never — read when `ROADMAP.md` says it does not carry your area |
-| `docs/WORKFLOW.md` | which command to fire, when, and what it costs | edited | never — read when unsure which ritual applies |
-| `docs/CONVENTIONS.md` | phase review/testing, file naming, **adding a module, the tool pattern, model-ID maintenance** | edited | never — read when doing one of those |
 | `docs/INFRASTRUCTURE.md` | **all** deploy/VM/Vertex/Tailscale/systemd/billing/env/APK detail, outage runbooks | edited | never — consult when deploying or recovering |
 | `CODEBASE_INDEX.md` | where things are | edited | on demand |
 | `docs/mark3/PROJECT_LOG.md` | dated history, reasoning, rejected options | **appended, never rewritten** | never — consult deliberately |
-| `archive/backlog_closed_YYYY-MM.md` | closed backlog items with the evidence that closed them | appended, rolls monthly | never — consult before re-filing anything |
-| `archive/sessions/` | **historical — pre-2026-08-09 per-session writeups** | no longer written; the log entry replaced it | never |
+| `docs/mark3/` | the Mark 3 plan: stages, freezes, hard-fail criteria; dated decision and review docs | the plan edited, records dated | the plan via `/metatron-code`; records on demand |
+| `docs/mark3/backlog_closed_YYYY-MM.md` | closed backlog items with the evidence that closed them (Mark 1's: under the tag `mark1-records-2026-12-17`) | appended, rolls monthly | never — consult before re-filing anything |
+| `docs/mark1_archive_index_2026-12-17.md` | how to recover any Mark 1 record from the tag | never edited | on demand |
 
 **The rule in one line: `SESSION.md` has a 200-line ceiling.** Below it, grow freely — recording a
 new blocker is exactly what it is for. Crossing it means history is accumulating in the primer
@@ -102,6 +99,15 @@ something out, not a licence to trim something useful.
 The authority is `CEILINGS` in `scripts/check_claude_md_claims.py` — read the numbers there, not
 from prose.
 
+**Why root `CLAUDE.md` has one** (moved from its header, 12-18). Set 2026-08-14 when the always-on
+tier was split (810 lines on 08-13; 279 after), with headroom: Anthropic's stated target is 200,
+the binding keep-list did not fit under it, and a ceiling the file permanently violates trains you
+to ignore the warning. Length does not merely cost more — the documented effect is reduced
+adherence to the rules already there, which made the file a plausible cause of the under-surveyed
+edits it was written to prevent. The headroom is for a new binding rule, not area detail drifting
+back. **Since 12-18 the two CLAUDE.md files are measured in words and bold spans, not lines**
+(Mike): a line count met by joining lines saves nothing — see `check_claude_md_claims.py` § 4c.
+
 **`DEV_BACKLOG.md` is the exception: it is bounded by ITEMS, not lines** (`ITEM_CEILINGS` in the
 same file; Mike's call 2026-08-15, applied 2026-08-18). Item count bounds the **workload** — which
 is why `## Now`'s real cap was always its 10-item limit. A line count instead pressures a session to
@@ -110,7 +116,7 @@ acted on from its own description, which only works if the description says what
 when. The 2026-08-18 inventory measured the real cause of growth — **finished work with no exit**,
 11 of 43 items awaiting one ordinary use — which a line ceiling cannot distinguish from verbosity.
 
-→ Which command to fire and when: `docs/WORKFLOW.md`.
+→ Which command to fire and when: each command's own description, listed in every session.
 
 ---
 
@@ -136,5 +142,6 @@ everything written up to that moment, which is the intended result — **do not 
 is partial, that the tail is missing, or that it should be re-run after the session closes.** That
 reminder fires on every run, so it distinguishes nothing.
 
-*(No per-session writeup since 2026-08-09; `archive/sessions/` is history. Why, and how the global
-`~/.claude/CLAUDE.md` five-step ritual reconciles with this one: `mark1-records-2026-12-17:archive/PROJECT_LOG.md`.)*
+*(No per-session writeup since 2026-08-09, in any project since 12-17. `archive/sessions/` keeps only
+its git-ignored `.txt` history. **A clean-room fragment's first heading never carries the fenced
+phrase** — `.claude/rules/whatsapp-clean-room.md` rule 3.)*

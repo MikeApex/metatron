@@ -109,13 +109,12 @@ GOVERNED = (
 
     (("core/*.py", "core/**"),
      "the runtime harness",
-     ".claude/rules/orchestrator.md. core/orchestrator.py "
-     "carries the A8 module-split refactor — check whether pending work relocates this "
-     "code before adding to it. Behaviour changes belong in config/, not core/."),
+     ".claude/rules/orchestrator.md. Config owns judgement and policy; code owns "
+     "procedure, evidence and anything a rule can decide exactly (D3)."),
 
     (("tools/*.py", "tools/**"),
      "MCP tool implementations",
-     ".claude/rules/orchestrator.md and docs/CONVENTIONS.md § the tool pattern. Sensitive-data routing is enforced here, "
+     ".claude/rules/orchestrator.md (§ the tool pattern). Sensitive-data routing is enforced here, "
      "in Python — never in prompts."),
 
     (("scripts/*", "scripts/**", "deploy.sh", ".claude/settings.json", ".claude/hooks/**"),
@@ -129,17 +128,17 @@ GOVERNED = (
      "project records",
      ".claude/rules/docs-and-logs.md. PROJECT_LOG.md is appended and SESSION.md is "
      "replaced; history in the primer is the failure this split exists to prevent. Each "
-     "of these files has a line ceiling — see CEILINGS in scripts/check_claude_md_claims.py."),
+     "of these files has a ceiling — see CEILINGS in scripts/check_claude_md_claims.py."),
 
     (("config/modules/*.yaml", "config/modules/*.yml"),
      "module configuration",
-     "config/ is the product — behaviour changes belong here, not in core/. "
-     "docs/CONVENTIONS.md covers adding a module. (Routing files are additionally "
-     "governed by .claude/rules/agent-files.md.)"),
+     "Judgement and policy belong in config (D3). Adding a Mark 1 module: "
+     ".claude/rules/agent-files.md. (Routing files are additionally governed by "
+     ".claude/rules/agent-files.md and .claude/rules/tests-and-spend.md.)"),
 
     (("tests/*", "tests/**"),
      "tests",
-     "docs/CONVENTIONS.md § phase review and testing conventions. Domains with named "
+     ".claude/rules/tests-and-spend.md: live-test cost approval, stub every live meter. Domains with named "
      "hard-fail criteria (Finance arithmetic, Mental Wellbeing clinical flags) have a "
      "designated validation path — new tooling goes through it, not around it."),
 )

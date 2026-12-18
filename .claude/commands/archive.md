@@ -34,8 +34,7 @@ Mike has that reminder already and it fires on every run, so it distinguishes no
 
 **Never hand-edit `docs/mark3/PROJECT_LOG.md` — it is GENERATED** by
 `scripts/build_project_log.py` from `docs/mark3/log/`, and an edit there is silently discarded by
-the next build. *(This step said "append at the top of the file" until 2026-08-14, three
-sessions after the file became generated.)* Write:
+the next build. Write:
 
 ```
 docs/mark3/log/YYYY-MM-DD-NN-<slug>.md   # NN = next free number that date
@@ -69,7 +68,9 @@ what made this step expensive.
 **A rule that has been promoted does not stay here** — once something is written into
 `CLAUDE.md` or a `docs/` file, cut it and leave the pointer. Same rule `CLAUDE.md`
 applies to persona files, turned on the primer. Likewise anything with a `[DB-…]` id: carry the
-id and a one-line status, never the evidence, which `DEV_BACKLOG.md` holds in full.
+id and a one-line status, never the evidence, which `DEV_BACKLOG.md` holds in full. **A correction
+Mike has made twice becomes a rule in its home** (global, project, area rule or command), not a
+memory note: memory reaches a session as one index line, labelled possibly stale (D44, 12-17).
 
 **Ceiling: 200 lines — but the number to watch is the volatile part.** Both come from
 `python3 scripts/check_claude_md_claims.py`, run it directly: these are warnings, and
@@ -88,15 +89,16 @@ python3 scripts/backlog_close_scan.py
 
 It ranks `## Now`/`## Later` against this session's diff and prints the evidence. **Read every
 candidate against the diff** — the scan only decides what to read; an entry naming a file is often
-about a different fault in it. Fully done → move to `archive/backlog_closed_YYYY-MM.md` (current month) with the
-commit or `file:line`. Partly done → **stays open**, retitled to what is left (built but undeployed
-is open). Untouched → leave it; do not re-word an item because you read it. *(Replaced a filename
-grep 2026-08-18 — it only found items that *name a file*, missing incidental closures entirely.
-Worked example: the script's docstring.)*
+about a different fault in it. Fully done → move to `docs/mark3/backlog_closed_YYYY-MM.md` (current
+month) with the commit or `file:line`. Partly done → **stays open**, retitled to what is left (built
+but undeployed is open). Untouched → leave it; do not re-word an item because you read it. **A fix
+is confirmed in the session that makes it, or time-gated with the date it becomes checkable** —
+finished work with no exit is what grew the list.
 
 **Then file — but only what clears the bar: a user would notice, or the roadmap is blocked.**
-An incidental code nit is fixed on the spot or dropped, not filed. This is the whole reason the
-list used to grow every session and shrink in none.
+An incidental code nit is fixed on the spot or dropped, not filed. **Never file a
+"consider / link / decide" item from a discussion unless Mike says to** — mention it in the
+close-out instead (reverted twice: `4559b91`, `f65836c`).
 
 **File as a fragment: `.claude/backlog_inbox/<slug>.md`**, with a one-line provenance naming who
 raised it. The sync folds it into `## Inbox`, so no id is minted here and no ranked section is
@@ -116,8 +118,9 @@ list stops being read. The count is the signal; `/backlog` is where a pass happe
 
 ## 5. Commit the close-out
 
-Stage an explicit manifest: `SESSION.md`, `docs/mark3/PROJECT_LOG.md`, `DEV_BACKLOG.md`,
-the current month's `archive/backlog_closed_YYYY-MM.md`. Never `git add -A`,
+Stage an explicit manifest: `SESSION.md`, `docs/mark3/PROJECT_LOG.md`, this session's
+`docs/mark3/log/` fragment, `DEV_BACKLOG.md`, the current month's
+`docs/mark3/backlog_closed_YYYY-MM.md`. Never `git add -A`,
 never a glob. **`git diff` each file before staging** — two windows run against this tree, and
 `git add <path>` stages that file's whole current content, a parallel session's uncommitted
 lines included (CLAUDE.md § Deploy safety, rule 4). Then `git push origin main` — the offsite
@@ -134,7 +137,7 @@ reported; pulling or merging to clear it entangles two sessions' work.
 *"I ran the push"* and *"the commits are offsite"* are not the same claim, and only the loud
 failure was ever handled — `origin/main` once sat 11 commits behind local, one of them an
 `Archive:` commit, so this step had silently lost its push more than once. Full cost:
-`mark1-records-2026-12-17:archive/PROJECT_LOG.md` § 2026-08-13. Only after `offsite: ok`, open the report to Mike with the word **Archived** in bold (Mike, 2026-12-16), so he can see the close-out finished at a glance. Before that point, or if a step failed, say **not archived** and name the step.
+`mark1-records-2026-12-17:archive/PROJECT_LOG.md` § 2026-08-13. Only after `offsite: ok`, open the report to Mike with the word **Archived** in bold (Mike, 2026-12-16), so he can see the close-out finished at a glance. Before that point, or if a step failed, say **not archived** and name the step. The report says whether the work needs a deploy (`core/` and `config/` go to the VM, the client to the APK, Mac-only tools need none), and gives counts as before → after, never bare: with two windows open a single count is a snapshot of an unknown moment.
 
 **Lines this session did not write stop the commit.** Name them, stage nothing: you cannot tell
 your own edits from a parallel window's (`[DB-0805-05]`, open), so raising it is the step.

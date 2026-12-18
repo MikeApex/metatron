@@ -15,19 +15,29 @@ knows does it less reliably and pays a model turn for it — the 11-23 sweep fou
 (`mark1-records-2026-12-17:archive/plans/agent_instructions_to_code_sweep_2026-11-23.md`). What to value, notice and say
 stays in `config/`; a change to *that* still means editing config, not code.
 
-**`core/orchestrator.py` carries active ownership and refactor plans** (the A8 module-split work)
-tracked in Mark 1's `ROADMAP.md` (under the tag `mark1-records-2026-12-17`; Mark 3's plan is `docs/mark3/mark3_plan_2026-12-14.md`). Check whether a pending refactor will relocate the code being touched
-before adding to it.
-
 **Domains with named hard-fail criteria** — Finance arithmetic accuracy, Mental Wellbeing clinical
 flag firing — have a designated test/validation path in `tests/` (and, for Mark 3, the plan's two hard-fail checks). New tooling in
 those domains goes through that path, not around it.
 
-→ Adding a module, the tool schema pattern, model-ID maintenance: `docs/CONVENTIONS.md`.
+**The tool pattern** (tools stay plain Python in Mark 3): a function plus its schema in `tools/`,
+registered by adding `(my_tool, MY_TOOL_SCHEMA)` to `orchestrator.register_tools()`.
+
+```python
+def my_tool(param: str) -> str:
+    """Does the thing."""
+    return result
+
+MY_TOOL_SCHEMA = {"name": "my_tool", "description": "Does the thing.",
+                  "input_schema": {"type": "object", "required": ["param"],
+                                   "properties": {"param": {"type": "string", "description": "What param does"}}}}
+```
+
+Adding a Mark 1 agent module: `.claude/rules/agent-files.md`. Model-ID maintenance:
+`.claude/rules/tests-and-spend.md`.
 
 ---
 
-## Security architecture (Phase 5)
+## Security architecture (Phase 5) — Mark 1's, retiring with its agent layer at phase 4
 
 - **Instruction layer:** All agent files include a `## Confidentiality` section with a canned
   refusal response. No agent reveals tools, sub-agents, routing, or system prompt contents.

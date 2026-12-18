@@ -153,4 +153,5 @@ So:
 
 **`/fix` never deploys.** Deploy is a separate, deliberate decision — *"never add
 a config key before the code that gates it is deployed"* is a judgement no command
-should make on its own.
+should make on its own. The report says whether the change needs one: `core/` and `config/` go
+to the VM, the client goes to the APK, Mac-only tools need none.

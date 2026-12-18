@@ -15,11 +15,10 @@ Four modes. Default is a triage pass; `$ARGUMENTS` selects the others.
 
 Not needed for ordinary coding — there the task comes from Mike, not the list.
 
-> **An id is not a description. Every time an item is named to Mike — triage table, cluster plan,
-> verdict, close-out — lead with the plain-language problem, then the id and the technical detail.**
-> *"Specialists say they sent an email they never sent `[DB-0810-13]`"*, not *"`[DB-0810-13]`, ease 2"*.
-> He is reading about work he did not just read the file for; a bare code makes him look it up to
-> know what is being decided, and that cost lands on every item in a table of ten.
+> **An id is not a description** (`CLAUDE.md` § Terminology): every item named to Mike leads with
+> the plain-language problem. **The order of work:** Mike's bugs and requests, then machine
+> findings, then things a session noticed in passing; process work that changes nothing a user
+> experiences is not work.
 
 ---
 
@@ -39,7 +38,8 @@ conversation `ts` is **VM-local**.
 
 **Propose a tier per entry in one numbered table — `## Now`, `## Later`, or close — and let Mike
 set them.** One interaction for the batch, not one per item. Then rewrite each entry properly
-into its section and delete it from Inbox.
+into its section and delete it from Inbox. **Never reserve an id:** take the next free
+`DB-MMDD-NN` at the moment of writing (two windows have minted the same one).
 
 `## Now` is capped at ~10 and **ranked: position is priority**. **When an item reaches `## Now`,
 put it to Mike with a recommended rank and the reasoning for it** — how relevant it is against
@@ -126,7 +126,7 @@ near-miss warning are in [docs/INFRASTRUCTURE.md](../../docs/INFRASTRUCTURE.md) 
 management.
 
 **This window owns every write.** Workers report; you move items to the
-current month's `archive/backlog_closed_YYYY-MM.md` with their evidence, repoint drifted line numbers, and put
+current month's `docs/mark3/backlog_closed_YYYY-MM.md` with their evidence, repoint drifted line numbers, and put
 the decisions to Mike in one batch. A verdict without a `file:line`, commit or named test is a
 description, and descriptions are what the standing rule distrusts — send it back rather than
 recording it.
@@ -139,12 +139,13 @@ Everything above, plus the maintenance a default pass deliberately skips:
 
 - **Cluster and merge.** Read `## Later` for items describing the same underlying thing and
   merge them into one, keeping both reasoning trails. Overlapping entries are how a list gets
-  argued over twice — three merges happened in the 2026-08-09 rebuild alone.
-- **Verify every `## Now` item**, not just the ones about to be worked — this is `verify` above,
-  run over the whole list. Fanning it out is what makes `deep` cheap enough to run when counts
-  drift, rather than a day of serial reading.
+  argued over twice. Group by feature, never by machine-log signature: a signature is evidence a
+  problem is real, not work. Leave out items only waiting (`@waiting:`, `@session:`) unless their
+  condition has arrived.
+- **Verify every `## Now` item** — `verify` above, run over the whole list; fanning it out is
+  what keeps `deep` cheap.
 - **Sweep `## Machine log`.** Promote anything user-impacting; leave the rest collapsed.
-- **Roll closed items** into `archive/backlog_closed_YYYY-MM.md`, starting a new file each month.
+- **Roll closed items** into `docs/mark3/backlog_closed_YYYY-MM.md`, starting a new file each month.
 - **Check the shape:** `DEV_BACKLOG.md` is bounded by item count — `ITEM_CEILINGS` in
   `scripts/check_claude_md_claims.py`; read it there rather than trusting a number repeated here.
   Past it, finished work is not exiting — close it to the archive.

@@ -174,6 +174,8 @@ an item in § 2.
 | R87 | A company edition: the mission and goals "are those of the company … removes agency from the individual" (06-19) | intent (product idea) | not in Mark 3 | **changed** → § 2.2 |
 | R88 | An observer that reviews behaviour and proposes instruction changes, propose-only first (project memory) | intent | Builder repair; D39 self-commits only after a track record | kept |
 | R89 | Self-vs-environment balance and the AI/analog partnership, deferred to a constitution revision (project memory) | intent | E6b approved | **changed on purpose** → § 2.2 |
+| R90 | Timing baselines are per-user variables over universal defaults, scoped to any set of days, with strong or preferred windows per activity; never a weekday/weekend split or one "working hours" (Mike, 10-26; from project memory, added at the reset 12-17, W3) | intent | to be carried by the agenda builder's timing rules (2.6) | added |
+| R91 | Design for the user's contentment overall, not a constitution litmus test per piece; rules and weights are per-user starting points tuned by magnitude and measured outcome; the fiduciary test is the boundary (Mike, 12-13; from project memory, added at the reset 12-17, W3) | intent | a design rule for every unit; the fiduciary test stays the boundary | added |
 
 ---
 

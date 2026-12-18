@@ -10,10 +10,9 @@ the start of any session to orient without re-reading all files.*
 
 | File | Description | Status |
 |---|---|---|
-| [CLAUDE.md](CLAUDE.md) | Primary developer context — architecture, terminology, design principles, file ownership, change tiers, infrastructure *traps*. Auto-loaded every session. **Slimmed 810 → 507 lines on 2026-08-13**: operational infrastructure detail moved to `docs/INFRASTRUCTURE.md`, module/tool/model-ID recipes to `docs/CONVENTIONS.md`. It holds judgement; the `docs/` files hold reference. | Current |
-| [~/.claude/CLAUDE.md](~/.claude/CLAUDE.md) | Global Claude Code instructions — session logging, commit style, file references, numbered lists, terminal command explanations. | Current |
+| [CLAUDE.md](CLAUDE.md) | Primary developer context — architecture, terminology, design principles, file ownership, change tiers, infrastructure *traps*. Auto-loaded every session. **Slimmed 810 → 507 lines on 2026-08-13**: operational infrastructure detail moved to `docs/INFRASTRUCTURE.md`, module/tool/model-ID recipes to `docs/CONVENTIONS.md`, re-homed into `.claude/rules/` at the 2026-12-17 reset. It holds judgement; the `docs/` files hold reference. | Current |
+| [~/.claude/CLAUDE.md](~/.claude/CLAUDE.md) | Global Claude Code instructions — archiving, file references, terminal command explanations, reporting level, plans and costs, Mike's time. | Current |
 | ~~STATUS.md~~ | **Deleted 2026-08-13.** Retirement had been pending since 2026-06-09, flagged in the roadmap and three sessions. It was worse than stale: its own line 3 told every session to read it while this row said not to — two files in the repo giving opposite instructions about the same file. Recover with `git show HEAD~1:STATUS.md` if ever needed. | Removed |
-| [docs/WORKFLOW.md](docs/WORKFLOW.md) | Which dev command to fire, when, and what it costs — decision table, per-command cards, worked example week. Read on demand; not loaded by default. | Current |
 | [config/constitution.md](config/constitution.md) | Tier 0 — Tool Constitution. Read-only at runtime. Never edit without explicit user instruction. Loaded into every agent context. | Current |
 | [config/prime_directive.md](config/prime_directive.md) | Tier 1 — User terminal values. Blank until Goals Interview runs. Sensitive tier — local only. | Blank |
 | [config/mission.md](config/mission.md) | Tier 2 — Current life chapter. Blank until Goals Interview runs. Sensitive tier. | Blank |
@@ -126,7 +125,7 @@ runtime, and not invoked from the command line in normal use:
 | [scripts/hook_context_gate.py](scripts/hook_context_gate.py) | PreToolUse (Write\|Edit) | Per-file briefing (tier, governing rule, recent commits, log history) plus warn-only check that `SESSION.md` was read this session — the mechanism behind § Mandatory Pre-Edit Context Check in `CLAUDE.md` |
 | [scripts/hook_agent_spawn.py](scripts/hook_agent_spawn.py) | PreToolUse (Agent) | Records worker spawn — narration that replaced the ~800 approval prompts removed when subagent tool use stopped requiring confirmation |
 | [scripts/hook_commit_guard.py](scripts/hook_commit_guard.py) | PreToolUse (Bash) + PostToolUse (Write\|Edit) | Blocks a commit that would sweep up another session's uncommitted work in a shared tree (the 2026-08-09 incident: session A's `routing*.yaml` edit swept into session B's commit) |
-| [scripts/hook_ceiling_report.py](scripts/hook_ceiling_report.py) | PostToolUse (Write\|Edit) | After an edit to `CLAUDE.md` or a `.claude/rules/*.md` file, reports its line count against `CEILINGS`. Split out of the agent-tool guard (`hook_agent_tools.py`), which the Mark 3 reset archived (2026-12-17) |
+| [scripts/hook_ceiling_report.py](scripts/hook_ceiling_report.py) | PostToolUse (Write\|Edit) | After an edit to `CLAUDE.md` or a `.claude/rules/*.md` file, reports its size against its ceiling (words and bold spans for the two CLAUDE.md files, lines otherwise). Split out of the agent-tool guard (`hook_agent_tools.py`), which the Mark 3 reset archived (2026-12-17) |
 | [scripts/hook_session_tokens.py](scripts/hook_session_tokens.py) | Stop | Reports the session's real billed token total |
 | [scripts/hook_subagent_gate.py](scripts/hook_subagent_gate.py) | SubagentStop | A worker may not report done until `qa_sweep.sh` passes |
 

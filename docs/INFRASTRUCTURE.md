@@ -908,4 +908,4 @@ time in `core/router.py`, not at import, so `.env` load order does not matter.
 | `local` or unset | `config/modules/routing.yaml` | sensitive agents → Ollama (qwen3:14b); open agents → cloud |
 
 Current assignments live in those files. Updating model IDs:
-[docs/CONVENTIONS.md](CONVENTIONS.md) § Model version maintenance.
+`.claude/rules/tests-and-spend.md` § Adopting or checking a model.
