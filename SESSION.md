@@ -1,193 +1,98 @@
-# Session Primer — Personal AI Life Manager
+# Session Primer — Personal AI Life Manager (Mark 3)
 
-*Updated: 2026-12-17 (log § 12-17 fifth). **Step 0 is CLOSED** (the save-point window, W2,
-walkthrough — tag `savepoint-pre-mirror-2026-12-16`, VM `0572f01`; WhatsApp and mail passed live;
-**carried to the next weekly sitting as count checks:** a location zone change and the second
-user's first `chat/message`). **The VM's Tailscale key expired 12-17 10:14–13:15 UTC (both users
-cut off); re-approved, expiry now disabled.** The schema sitting's form (C5) is ruled: hybrid,
-1.0–1.25 h, decision 11 (the obligation mark — it already exists as `kind`) added to the proposal.
-**Next:** [the reset with W3](archive/handoffs/2026-12-17-mark3-w3-reset-and-redlines-prompt.md).
-**Phase 1's schema-free work is MERGED on `main`** (D68; 1.2 bypass routing, 1.6 the Book,
-Fable-reviewed and reconciled; 2,992 passed) — **do not deploy `main` until the VM Python upgrade
-(W24; C16 pending)**: the VM runs 3.11, the code was tested on 3.14. Ruled 12-17 (Mike, as rec):
-the merge; the spend guard prices a day at its own rates (Red, `b33209f`); the goal talk keeps
-today's crisis behaviour to phase 6; social protocols' sweep sees events 3 months out. Read for
-Mike: the corrected [save-point document](docs/save_point_pre_mirror_2026-12-16.md). **AGENT
-LAYER FROZEN.** Plan, D47–68: [mark3_plan](docs/mark3/mark3_plan_2026-12-14.md). Caps $150/$225.*
+*Updated: 2026-12-18. Volatile: the handoff paragraph and `## Current state`. Everything below
+`## Reference` stays closed unless a session made it wrong. History is in
+[docs/mark3/PROJECT_LOG.md](docs/mark3/PROJECT_LOG.md) (generated from `docs/mark3/log/`); Mark 1's
+records are under the tag `mark1-records-2026-12-17`.*
 
-**Owed — close-outs only (Mike, 12-11):**
-1. **VM Python upgrade** (step 0 now closed) before phase 1 deploys (plan § 5 step 3; hours
-   decision C16 first). **Iva's answers to her two setup questions (asked 12-15 20:45)**: read on
-   the VM (log § 12-15 third).
-2. **Everything else live (WhatsApp, back-burnered: see Current state) — the 01-01 price check `[DB-0901-02]`, the 12-31 ranking review, the
-   items held under the freeze — is in [plan § 5 step 3](docs/mark3/mark3_plan_2026-12-14.md)'s
-   proposed carried and closed list**, for Mike to confirm at the reset.
+## Handoff
 
-*Non-Metatron, paused 11-18: the Founder's Associate hiring brief (`archive/plans/founders_associate_*_2026-11-18.md`).*
+**The reset is done** (12-17/18). Mark 1's records are under the tag `mark1-records-2026-12-17`,
+Mark 3's in `docs/mark3/`; both CLAUDE.md files are redlined and now bounded by words and bold
+spans, not lines (`check_claude_md_claims.py` § 4c); Mike is running his own efficiency pass on
+them. **The VM runs Python 3.14 since 12-18 (W24 done), so deploys are unblocked.** **Phase 1:**
+bypass routing (1.2), the Book (1.6) and the backup fix (1.7) are merged to `main` and **not
+deployed** — the deploy is Mike's next step; watch the first VM backup run. The three playbooks
+(1.9) await his approval at the weekly sitting (W13). The schema sitting (W4) gates 1.3, 1.5 and
+then 1.8: the next large unattended overnight build. **The agent layer stays FROZEN until
+phase 4**, except the edits the plan names.
 
-*Standing rules, each earned twice and both invisible to `qa_sweep`: **a test that exercises a seam
-for real must stub every live meter it ends in**, and **a live gate run dirties TRACKED
-fixture-persona files** (`data/personas/danny_park/…`) — `git checkout HEAD --` them before
-generating a patch.*
+---
 
-## ⛔ Do not re-open — settled, with its evidence elsewhere
+## Current state — Mark 3, phase 1 (foundations; invisible to users)
 
-**This is an INDEX, not the record.** Each line is a ruling a session would otherwise re-derive
-or re-propose; the reasoning lives in the file named beside it and is read on demand. Compressed
-from eight full paragraphs on 2026-09-19, when the primer crossed both its ceilings and its own
-note said the next addition must move a section out — the content did not change, it went back to
-the homes each paragraph was already pointing at.
+Plan: [mark3_plan_2026-12-14.md](docs/mark3/mark3_plan_2026-12-14.md) (§ 1 the sequence, § 6 phase
+1, § 15 the walkthroughs, § 19 what stays open). Step 0 (the save point, W2) and the reset are
+closed. Spend caps $150/$225 until both cut-overs.
 
-| Settled | Where the reasoning is |
+| Item | State |
 |---|---|
-| **Mark 2 is ENDED; Mark 1 continues and takes new features** (Mike, 11-18). The 09-02 "Mark 1 bugfix-only" freeze and every "deferred/folded into Mark 2" are void. Items that were parked there — calendar guest management (OAuth), the Darwin key `[DB-0818-04]`, A7 checks 10/12, A8, the Goals Interviewer overhaul — need a Mark 1 home; none waits on Mark 2 | banner on `archive/plans/mark2_endeavour_plan_2026-09-02.md` |
-| **A4 safety testing SUSPENDED** (before-Alpha is the only clock) and **ZDR refused** | `docs/binding_privacy_ruling.md` — both, in full |
-| **The intake extractor is parked permanently** (priced out, not disproven); teaching `rules:` tops out at 11/33 because **a sender is not a category** (Mike). Successor `[DB-0905-01]` reads correspondence **as code, never a model judgement** | `DEV_BACKLOG.md` `[DB-0905-01]` · `archive/backlog_closed_2026-09.md`. **Do not re-derive** |
-| **No off-machine backup** — Mike declined a date twice. A recorded acceptance of a named risk, not an unfiled worry; **do not re-raise** | this line is the record. `VERTEX_CACHE_DISABLED` ON on the Mac since 09-05 (net **+$0.94**/14d) |
-| **Two items closed 09-05 as "skip, no backlog item"** — the calendar occurrence-vs-series gap, and the 2:44 check-in's conduct. **Do not file them** | `archive/log/2026-09-05-06-horizon-gate-and-two-guards-that-lied.md` |
-| **Items closed 09-05 are not to be re-raised** | `archive/backlog_closed_2026-09.md`, their only home |
-| **The graph is four layers** (Mike, 09-24): Coord → ~12 category agents, which route only → tier-3 agent → Synthesizer. `request_build` granted to the eight, `run_subagent` not; the 16 class-3 advisories are the rollout marker | `archive/PROJECT_LOG.md` § 2026-09-24 |
+| 1.1 schema sitting (W4, walkthrough) | **Next, gates 1.3, 1.5, 1.8.** Hybrid form (C5): live on five hard-to-undo decisions, the other six by number, 1.0–1.25 h. Proposal: [mark3_schema_sitting_proposal](docs/mark3/mark3_schema_sitting_proposal_2026-12-14.md) |
+| 1.2 bypass routing | Merged, not deployed. Sweep check that blocks new bypasses still to build; Red `scheduler.py` sites await a session with Mike (W17) |
+| 1.3 migration + reverse export | Waits on 1.1 |
+| 1.4 database move window (W5) | Waits on 1.3 and 1.7 deployed; hours decision C6 pending |
+| 1.5 write ids (journal id on every write) | Waits on 1.1 |
+| 1.6 the Book (trace keys, cost per user per day) | Merged, not deployed. Gaps listed in plan § 6 |
+| 1.7 backups (online snapshot of each database) | Merged, not deployed. First real run is the Mac's next daily pull; the first VM run proves the GNU-tar path: watch it |
+| 1.8 restore check | Waits on 1.3, 1.5 |
+| 1.9 three playbooks | Drafted and reviewed (`docs/mark3/mark3_playbook_*_draft_2026-12-17.md`); awaiting Mike's approval, W13 |
 
-**Open, each owned by its id — the sync's `⚠ due:` line is the live list, not this file.**
-Batched invitations, unbuilt. Thread expiry `[DB-0814-02]`, owes one observation not a deploy.
-B4 max-chain-depth `[DB-0804-02]`, needs the 3-round limit in code first. Mike's 09-07
-auto-invite rule, untriaged in the Inbox. **Evidence for all four is in `DEV_BACKLOG.md`.**
+**VM Python 3.14.11 since 12-18 09:04 (W24 done).** The rollback environment `.venv-311` (3.2 GB;
+disk 77%) and the 3.11-compatibility guard go ≈12-25: [DEV_BACKLOG.md](DEV_BACKLOG.md) Now.
 
-**Ceilings owed:** run `python3 scripts/check_claude_md_claims.py` — it is the authority, and a
-number copied here goes stale the next time anything is edited.
-
-> **This file is replaced, not appended to.** Each session rewrites the paragraph above and
-> updates the state below; the detail goes to [archive/PROJECT_LOG.md](archive/PROJECT_LOG.md).
-> **Ceiling: 200 lines, and a 120-line budget on the volatile part** — this paragraph plus
-> `## Current state` and `## Recent sessions`, which are the only sections a close-out rewrites.
-> Everything below them is reference; leave it closed unless the session made it wrong.
-> Both numbers come from `python3 scripts/check_claude_md_claims.py`. Growing a little is fine —
-> a new blocker is worth a line; see `.claude/rules/docs-and-logs.md`.
-
----
-
-## What this is
-
-A voice-first personal AI life manager — a director and companion for a human life, not a scheduler or task manager. Built on a thin Python harness (`core/orchestrator.py`) with judgement and policy in editable config files. Config owns judgement and policy; code owns procedure, evidence and anything a rule can decide exactly (D3, 2026-11-23).
+**Other live state.**
+- **Phone notifications for workers:** Claude Code's own push with Remote Control on when Mike
+  steps away. FCM dropped.
+- **WhatsApp input:** ON for the first user since 12-15, back-burnered. One phone-side fix session
+  (W25, hours decision C17 pending) is in the intake. Clean-room rules:
+  [whatsapp-clean-room.md](.claude/rules/whatsapp-clean-room.md).
+- **Pending hours decisions (C-codes in plan § 15)** are raised as their work comes up, before its
+  walkthrough is written: [mike-time.md](.claude/rules/mike-time.md).
+- **Backlog:** [DEV_BACKLOG.md](DEV_BACKLOG.md) is the fresh Mark 3 intake (9 items); the old
+  backlog is at `git show ae0bef0:DEV_BACKLOG.md`.
 
 ---
 
-## Read these before doing anything
+## Reference
 
-1. **[CLAUDE.md](CLAUDE.md)** — architecture, conventions, terminology, design principles. Auto-loaded into every session but read actively on first session.
-2. **[ROADMAP.md](ROADMAP.md)** — the current execution plan, abridged to what is still live: the binding privacy ruling, open Track A items (A7/A8), all of Track B (Security) and Track D (Infrastructure), phase gates, and pre-Alpha streaming items. Start here for any planning or build work. The **full** plan — including completed Track A detail and Tracks C/E/F for Phase 6B onward — is the static, never-edited [archive/plans/phase5_to_future_roadmap_2026-06-10.md](archive/plans/phase5_to_future_roadmap_2026-06-10.md); read it before starting work in any area `ROADMAP.md` says it does not carry.
-3. **[~/.claude/projects/-Users-md-homefolder-Desktop-multi-model-mcp/memory/MEMORY.md](~/.claude/projects/-Users-md-homefolder-Desktop-multi-model-mcp/memory/MEMORY.md)** — working preferences and project memory index. Read to understand decisions already made and how to collaborate.
+### Read these first
 
-If you need to find a specific file, tool, or planning document: **[CODEBASE_INDEX.md](CODEBASE_INDEX.md)**.
-For **why** something was built the way it is — reasoning, rejected options, corrections —
-[archive/PROJECT_LOG.md](archive/PROJECT_LOG.md). For deploy, recovery or rebuild detail:
-[docs/INFRASTRUCTURE.md](docs/INFRASTRUCTURE.md). For which command to fire and when — **and
-which model runs which kind of session** (plan in Opus, review in Fable, build in Opus — Mike,
-2026-09-24; Red never delegated): [docs/WORKFLOW.md](docs/WORKFLOW.md). None of the three is loaded by
-`/metatron-code`.
+1. **[Mark 3 plan](docs/mark3/mark3_plan_2026-12-14.md)** — stages, freezes, hard-fail criteria, the walkthrough table.
+2. **[Save-point document](docs/save_point_pre_mirror_2026-12-16.md)** — what was frozen at step 0 and how to get back to it.
+3. **[Mark 1 archive index](docs/mark1_archive_index_2026-12-17.md)** — how to recover any Mark 1 record from the tag.
 
----
+Rules and architecture: [CLAUDE.md](CLAUDE.md) (auto-loaded; its index lists the area rules).
+Where is X: [CODEBASE_INDEX.md](CODEBASE_INDEX.md). Deploy, recovery, VM, billing:
+[docs/INFRASTRUCTURE.md](docs/INFRASTRUCTURE.md). Why something was decided:
+[docs/mark3/PROJECT_LOG.md](docs/mark3/PROJECT_LOG.md). Privacy ruling:
+[docs/binding_privacy_ruling.md](docs/binding_privacy_ruling.md). Design intent:
+[flow chart](docs/mark3/mark3_metatron_flow_chart_2026-12-13.md),
+[intent discussion](docs/mark3/mark3_metatron_intent_architecture_discussion_2026-12-11.md),
+literature in [docs/research/](docs/research/README.md). Builder's lessons from Mark 1's Build:
+[lessons file](docs/mark3/mark3_builder_lessons_from_build_2026-12-14.md).
 
-## Current state — Phase 5 (close)
+### What this is
 
-**Phase 5 intent:** Coordinator Agent + Specialist Modules
+A voice-first personal AI life manager: a director and companion for a human life, not a
+scheduler or task manager. Mark 3 replaces the Coordinator, subject specialists, Synthesizer and
+Build with Mirror, Sibling, units of capability and Builder, migrated in place; the code and data
+layer stays and moves into one database per user. Config owns judgement and policy; code owns
+procedure and evidence (D3).
 
-### In progress / next
-
-**MARK 3 (TWIN) — DESIGNED, PLANNED, COLD-CHECKED AND RECONCILED 12-14
-([plan](docs/mark3/mark3_plan_2026-12-14.md), [findings](docs/mark3/mark3_plan_cold_check_2026-12-14_fable-5-2.md),
-[reconcile](docs/mark3/mark3_plan_reconcile_2026-12-14.md), [re-review reconcile](docs/mark3/mark3_plan_rereview_reconcile_2026-12-14.md)).
-The agent layer stays FROZEN until Mike's go; no Mark 1 agent file is edited before phase 4.** The
-Coordinator, the subject specialists, the Synthesizer and Build are replaced by Mirror, Sibling,
-units of capability and Builder, migrated in place; the code and data layer stays and moves into
-one database per user. Until the plan: no edits to `config/agents/*.md`,
-`config/modules/routing*.yaml`, the Synthesizer's injected modules, or Build. Everything below that
-tracks the old roadmap (A7, A8, A9, Mark 1 gates) is held for the reset to decide — the Finance
-quick-tier and A7 check 9 rulings lapse there unless Mike says otherwise. Design:
-[mark3_metatron_flow_chart_2026-12-13.md](docs/mark3/mark3_metatron_flow_chart_2026-12-13.md); intent:
-[mark3_metatron_intent_architecture_discussion_2026-12-11.md](docs/mark3/mark3_metatron_intent_architecture_discussion_2026-12-11.md);
-literature: [docs/research/](docs/research/README.md). **Social protocols** (thank-yous, gifts, occasions, invitations) are unmet; an early unit on the new
-foundation (Mike, log § 12-14 first), carried in the plan prompt. **ICP chat** — in the Inbox, not
-a blocker.
-
-**Deployed 12-17 (VM at `0572f01`):** the input journal, v2 consent texts and the persona write-gate fix (W2). **Earlier, 12-11:** the off-chat handoff check and `satisfaction_gap`. Signs:
-a `source_agent: handoff_guard` request in the Inbox; looked-forward-to vs turned-out rows in
-`ranking_signals.jsonl`. **The interview progress line is owed one in-app check, which also answers
-the blank-reply question** (Inbox, filed 12-11): a Mac live run got blank replies on 3 of 6
-interviewer turns and a raw JSON reply — five turns on a test account in the app; pass = no blank
-or JSON reply, turn 5 opens with the progress line (log § 12-11 third).
-
-**DAY PLANNER — every switch on (2026-10-29); live checks passed and closed (`[DB-1029-01]`, 11-26);
-the open delivery fault is textless notifications, `[DB-1126-01]`.** Code keeps the
-day's plan; native push (Firebase project `metatron-push`) with Done / Not yet / Skipped; `nudges` or
-`owns_checkins` off restores fixed check-ins. Plan: [day_planner_plan_2026-10-24.md](archive/plans/day_planner_plan_2026-10-24.md);
-log §§ 10-27, 10-29.
-
-**WHATSAPP INPUT — ON for `mike` since 12-15 (4 chats, live and backup); off for Iva, who has no in-app
-`whatsapp` consent text yet; walkthrough closed 12-16; BACK-BURNERED.** The nightly job doesn't start on its own and "should have come up" can't be used: one fix session, carried in [plan § 5 step 3](docs/mark3/mark3_plan_2026-12-14.md).
-Log §§ 11-23 eighth, 11-25 second, 12-16 first. Revert: `whatsapp: false` in `mike`'s `intake.yaml` on the VM. **Clean room still binds:** no transcripts; WhatsApp log entries
-only 10-30-02 and fragments titled "clean-room"; never the other phrase in a clean-room fragment's
-first heading (the write-time briefing fails closed).
-
-**BUILD — STOPPED; becomes Builder in Mark 3** (D41–42). Everything about it, including the
-uncommitted Inquiry rewrite, the four 09-24 patches and `omitClaudeMd` being ignored below
-2.1.271, is in the [lessons file](docs/mark3/mark3_builder_lessons_from_build_2026-12-14.md)
-and plan § 4 W2 row 0 (committed before step 0).
-
----
-
-## Useful context to pull as needed
-
-**[CODEBASE_INDEX.md](CODEBASE_INDEX.md) answers "where is X".** It already indexes every agent
-file, every tool, `config/modules/routing*.yaml`, `archive/security/`, `tests/`, and
-`archive/plans/future_phases.md` — the lookup table that sat here restated eleven of its rows and
-was cut on 2026-08-14. The three docs pointers it does not own are in **Read these** above.
-
-One row survived, because no other file carries it:
-
-| Question | Where to look |
-|---|---|
-| Agent enhancement backlogs | **[AGENT_ENHANCEMENTS.md](AGENT_ENHANCEMENTS.md) at the project root — the only copy**, one section per agent. Moved out of the agent files 2026-08-27 (they were shipping to the model in every prompt); the `DEV_BACKLOG.md` and roadmap mirrors were deleted 2026-08-03. Do not re-add these sections to `config/agents/*.md` |
-
----
-
-## Quick start
+### Quick start
 
 ```bash
 cd ~/Desktop/multi-model-mcp && source .venv/bin/activate
 python core/server.py --persona mike --port 8001
+PATH="$PWD/.venv/bin:$PATH" bash scripts/qa_sweep.sh   # the sweep; passing output only under --verbose
+python3 scripts/check_claude_md_claims.py   # ceilings (the authority; do not copy the numbers)
+python3 scripts/sync_dev_backlog.py         # refresh the backlog (needs the Mac's Tailscale to the VM)
 ```
 
-Running on `DEPLOYMENT_MODE=cloud` (Vertex; no Ollama needed). **Everything else** — the
-port-8001 kill, running one agent directly, the scheduler daemon, Vertex credentials, the GCP
-project, and the sleep/launchd steps that must precede any switch to local Ollama —
-[docs/INFRASTRUCTURE.md](docs/INFRASTRUCTURE.md) § Local dev mode.
+Runs on `DEPLOYMENT_MODE=cloud` (Vertex; no Ollama). Local dev, the port-8001 kill, scheduler and
+Ollama switchover: [docs/INFRASTRUCTURE.md](docs/INFRASTRUCTURE.md) § Local dev mode. Models:
+`config/modules/routing*.yaml` is the only copy.
 
----
+### Key design decisions
 
-## Model IDs (updated 2026-09-01)
-
-| Provider | Model | ID | Notes |
-|---|---|---|---|
-| Anthropic | Sonnet 5 (orchestrator fallback) | `claude-sonnet-5` | Only used inside `run_model_conference`'s unused `anthropic` branch — not on the live routing path (cloud/local routing is all Gemini/Ollama). Bumped 2026-07-27 from `claude-sonnet-4-6`. |
-| Anthropic | Opus 5 (`ask_claude` MCP alias `opus`) | `claude-opus-5` | Added 2026-07-27 — new Anthropic release, matches Fable-5-tier capability at half price. `opus-4-8`/`opus-4-7` kept as pinned aliases in `~/.claude/mcp_servers/ask_claude.py`. |
-| OpenAI | o3 | `o3` | |
-| Gemini | Flash-Lite (bulk tier) | `gemini-3.5-flash-lite` | ✓ live 200 on Vertex `global` 2026-09-01 (no `models/` prefix on Vertex). Replaced `gemini-3.1-flash-lite`, which was deprecated. |
-| Gemini | 3.8 Flash (reasoning tier) | `gemini-3.8-flash` | ✓ live on Vertex `global` **and** the Developer API, both confirmed by real call 2026-09-04. Replaced `gemini-3.7-flash` across all six reasoning slots. Same price as 3.7; cache floor re-checked and unchanged. |
-| Gemini | 3.7 Flash (superseded 2026-09-04) | `gemini-3.7-flash` | No longer routed. Kept in `spend_guard.yaml` pricing so historical traces still reconcile, and pinned as `3.7flash` in the `ask_gemini` MCP. |
-
-> **A catalogue listing is not availability — and "not available" is a dated observation, not a
-> standing fact.** `gemini-3.8-flash` returned `200 GA` from the Vertex **catalogue** and `404`
-> from `generateContent` on `global` on 2026-09-01; on 2026-09-04 it answered a live call on both
-> Vertex and the Developer API, three days later. So confirm with a live call before wiring a
-> model in — **and re-confirm before writing one off.** `gemini-3.5-pro` remains catalogue-only.
-> `scripts/check_model_availability.py` does both, **weekly** (monthly until 2026-09-04).
-
-**Vertex note:** AI Studio uses `models/gemini-*` prefix; Vertex drops the prefix. The orchestrator strips it automatically when `GOOGLE_CLOUD_PROJECT` is set.
-
----
-
-## Key design decisions
-
-**The only list is [CLAUDE.md](CLAUDE.md) → Key Design Decisions.** *(Why this file no longer
-carries a second: `archive/PROJECT_LOG.md` § 2026-08-03.)*
+The only list is [CLAUDE.md](CLAUDE.md) → Key Design Decisions.

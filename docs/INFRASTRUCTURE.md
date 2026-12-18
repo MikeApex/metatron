@@ -187,7 +187,7 @@ default (`"daily"`) already passes every day.
 | Firewall | `metatron-net-allow-iap-ssh` — `tcp:22` from `35.235.240.0/20` (IAP range) only; no public ingress |
 | OS user | `md-homefolder` |
 | Repo path | `~/multi-model-mcp` |
-| Python | 3.11 |
+| Python | 3.14.11 in `.venv` since 2026-12-18, from a standalone `uv` (`~/uvtool/bin/uv`); Debian's system 3.11 remains for the OS. `.venv-311` is the rollback until ≈12-25 |
 | System packages | `python3.11`, `python3.11-venv`, `ffmpeg` |
 
 > The external-IP trap and the do-not-record-ephemeral-values rule live in
@@ -591,7 +591,7 @@ Follow this order. Each step depends on the ones before it.
 **7. Repo on VM**
 - Option A (from GitHub after step 6): `git clone git@github.com:<account>/metatron.git ~/multi-model-mcp`
 - Option B (initial transfer before GitHub exists): `git archive HEAD | gcloud compute scp - metatron-vm:~/repo.tar --zone=us-central1-a --tunnel-through-iap` then extract
-- Create `.venv` and install: `python3.11 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt`
+- Create `.venv` and install: Python 3.14 via `uv` since 2026-12-18 — the commands are in § Python environment (this step used `python3.11 -m venv` until then)
   — then the CPU-only PyTorch step exactly as `deploy.sh` runs it (§ GitHub and the deploy pipeline);
   a bare `pip install -r` pulls the 2.7 GB CUDA build.
 - Playwright's browser — pip installs only the driver. Without these, `fetch_rendered` returns its
@@ -885,9 +885,11 @@ Adds ~25 s to a deploy. The verdict function is tested in `tests/test_deploy_ver
 
 ```bash
 cd ~/multi-model-mcp
-python3.11 -m venv .venv
+# Python 3.14 since 2026-12-18 (match the Mac). uv lives in its own venv at ~/uvtool.
+~/uvtool/bin/uv python install 3.14
+~/uvtool/bin/uv venv --seed --relocatable --python 3.14 .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements.txt   # CPU torch: see the prep log ~/py_upgrade_prep_2026-12-17.log
 ```
 
 `requirements.txt` is committed and regenerated from the venv when dependencies
