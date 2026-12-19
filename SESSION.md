@@ -52,6 +52,10 @@ disk 77%) and the 3.11-compatibility guard go ≈12-25: [DEV_BACKLOG.md](DEV_BAC
   [whatsapp-clean-room.md](.claude/rules/whatsapp-clean-room.md).
 - **Pending hours decisions (C-codes in plan § 15)** are raised as their work comes up, before its
   walkthrough is written: [mike-time.md](.claude/rules/mike-time.md).
+- **Gemini 4 caching change (from 2027-01-12; nothing live affected):** a prompt hook flags any
+  Gemini 4 mention until the heavy-model and 2.13 picks are made. Mike's call on the prefix
+  hashes is raised before any adoption. The facts:
+  [tests-and-spend.md](.claude/rules/tests-and-spend.md) § Adopting or checking a model.
 - **Backlog:** [DEV_BACKLOG.md](DEV_BACKLOG.md) is the fresh Mark 3 intake (9 items); the old
   backlog is at `git show ae0bef0:DEV_BACKLOG.md`.
 

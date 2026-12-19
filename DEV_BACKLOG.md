@@ -36,6 +36,9 @@ against current code first. Priority is Mike's call; an item that needs his hour
 ## Machine log
 
 *What the runtime noticed about itself; collapsed by signature, ⚠ at ×3. Never hand-edited.*
+- **[a specialist missed a signal it should have caught]** Coordinator missed routing the Sam Hubbard invoice reminder to Finance and Relationships; the user message 'Reminder to invoice Sam Hubbard in the new year for outstanding hours.' required Finance (invoicing) and Relationships (Sam Hubbard).  
+  `2026-12-18T12:32:41.650657Z`
+
 - **[user corrected a prior turn]** [from iva] User corrected a misheard voice recording regarding diabetes supplies, stating she does not have diabetes, and asked about the weather forecast for today.  
   `2026-12-18T10:01:54.585914Z`
 
