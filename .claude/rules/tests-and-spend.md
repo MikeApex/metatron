@@ -70,3 +70,13 @@ rewrite it when Mark 3's replace them.)
   an entry that omits `cache_storage_per_hour` bills cache storage at **zero** — and a re-check of
   the Vertex cache token floor, which is per model. The public pricing page is not the billing SKU
   catalogue. `routing*.yaml` is the only copy of the live model IDs.
+- **A Gemini 4 (or newer) model carries a caching change from 2027-01-12** (Google notice to
+  Mike, read 2026-12-19). On these models only, the project's ephemeral implicit cache will
+  (a) store one-way prompt-prefix hashes, token counts and timestamps at rest (no prompt text;
+  deleted ≤4 days after TTL; no residency promise on the `global` endpoint we call), and (b) bill
+  **cache writes**, so price any Gemini 4 candidate with them. Whether the hashes are acceptable
+  under the 09-25 ruling that declined durable prefix storage is **Mike's call, raised before
+  adoption** (recommendation: accept; a hash is not content). To refuse, send per-request
+  `cacheControl.mode: "OFF"` on Gemini 4 calls only, at 1.0× input. **Never the project switch
+  `cacheConfig` `disableCache: true`**: it turns caching off for every model, 3.8 Flash
+  included, whose implicit hits Mirror's prompt order is built for (plan § 19 call 4).
